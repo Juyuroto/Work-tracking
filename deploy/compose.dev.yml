@@ -1,0 +1,22 @@
+# Postgres de dev seul : l'API (go run) et le front (npm run dev) tournent sur l'hôte.
+# Lancer avec `make dev-db` ; POSTGRES_PASSWORD est lu dans deploy/.env (dossier du fichier compose).
+name: worktracking-dev
+services:
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: worktracking
+      POSTGRES_DB: worktracking
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant, copier deploy/.env.example vers deploy/.env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    # Depuis Postgres 18, l'image range ses données sous /var/lib/postgresql/<version>/docker.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U worktracking -d worktracking"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  pgdata:
