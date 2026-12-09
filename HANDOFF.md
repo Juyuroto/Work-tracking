@@ -5,8 +5,9 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 ## État
 
 - Branche `v2`, créée le 2026-12-09 depuis `main` (`992779d`).
-- Étape en cours (SPEC §11) : **3. Migrations + requêtes sqlc + store testé.**
+- Étape en cours (SPEC §11) : **4. Auth (users, sessions, tokens, scopes) testée.**
 - Fini :
+  - Étape 3 : migrations goose embarquées (`api/db/migrations/`, appliquées au démarrage de l'API), requêtes sqlc (`api/db/queries/`), store dans `api/internal/store/` (code sqlc + `store.go`, `offers.go`), testé sur Postgres 19 via testcontainers. `main.go` lit `DATABASE_URL`, ouvre un pool pgx, migre, puis sert.
   - Étape 2 : `openapi/openapi.yaml` (OpenAPI 3.0.3, tout SPEC §5) ; serveur Go généré (chi + strict-server) dans `api/internal/http/oapi/`, client Go du CLI dans `cli/wt/internal/client/`, types TS + client `openapi-fetch` dans `web/src/lib/api/` ; `make gen` (déterministe) et job CI `gen`. Aucun handler implémenté (étape 5), serveur généré pas encore branché dans `main.go`.
   - Étape 1 : module Go racine + `api/cmd/api` (chi, `GET /api/v1/healthz`, slog JSON, arrêt propre) ; `web/` Next.js 16 TS strict (page vide) ; `Makefile` (`lint`, `test`, `build`, `dev-db`, `dev-db-down`) ; `deploy/compose.dev.yml` (Postgres 19) ; `deploy/.env.example` ; CI minimale (`.github/workflows/ci.yml`). `make lint` et `make test` verts. CI jamais exécutée (rien n'est poussé).
 
@@ -32,6 +33,7 @@ Règles de travail (priment sur SPEC §0 et la consigne v2, choix d'Alain du 202
 - Ne jamais toucher à la VM 107 ni à la base de prod v1. Le test d'import v1 utilise une base SQLite créée avec le schéma de `backend/db.py` (sur `main`).
 - Suppressions : uniquement avec l'accord d'Alain, une par une.
 - Code Go → agent `back`, code front → agent `front`, Docker/CI/Makefile → agent `infra` (un hook bloque les écritures directes de Claude sur `.go`/`.tsx`).
+- **Code sans aucun commentaire** (demande d'Alain du 2026-12-09) : ni doc comments, ni commentaires de ligne/bloc, ni `# vX` après les SHA d'actions. Restent seulement les directives lues par les outils : `//go:generate`, `//go:embed`, `//go:build`, `//nolint`, annotations goose (`-- +goose Up`…) et sqlc (`-- name: …`), en-têtes « Code generated » des fichiers générés (non modifiés à la main). Les explications vont ici ou dans les messages de commit. golangci-lint : preset d'exclusion `comments` pour que revive ne réclame pas de doc comments. À rappeler dans chaque brief d'agent.
 
 Choix techniques :
 - **Go 1.27.5** (dernière stable au 2026-12-09). Fedora 43 livre Go 1.26 avec `GOTOOLCHAIN=local` : le Makefile exporte `GOTOOLCHAIN=auto`, Go télécharge alors 1.27.5 tout seul (pas de sudo).
@@ -65,6 +67,22 @@ Contrat OpenAPI (étape 2) :
 - Pas encore de validation automatique des requêtes contre le contrat (bornes, enums, longueurs) : à l'étape 5, soit valider dans les handlers, soit `embedded-spec` + middleware de validation (kin-openapi est déjà dans `go.mod`). Choisir la plus simple.
 - Front : `web/src/lib/api/client.ts` exporte `api = createClient<paths>({ baseUrl })`, base vide dans le navigateur, `process.env.API_BASE_URL` côté serveur (non `NEXT_PUBLIC_`). À l'étape 7 : erreur explicite si `API_BASE_URL` manque côté serveur ; à l'étape 8 : l'ajouter au compose et à `.env.example`.
 
+Base et store (étape 3) :
+- Dépendances : pgx/v5 v5.13.0, goose/v3 v3.30.2 (bibliothèque), testcontainers-go v0.45.0 + module postgres ; sqlc v1.31.1 en `tool` dans `go.mod` (compile avec cgo : `gcc` requis, présent en local et sur `ubuntu-latest`).
+- Schéma : enums Postgres (`create type … as enum`) aux valeurs exactes de §3 ; trigger commun `set_updated_at` ; fonction `like_escape` pour les recherches `ilike` (`%` et `_` échappés, compatible avec l'index trigramme) ; `profile` à une seule ligne via `singleton boolean unique check (singleton)`, initialisée par la migration `00002` avec le JSON de §4 ; `offers.found_at not null default now()`.
+- Code sqlc généré directement dans le paquet `store` ; `store.Store` embarque `*Queries` (constructeur `NewStore`, car sqlc génère déjà `New`). Pas d'interface.
+- Erreurs : `store.ErrNotFound` (= `pgx.ErrNoRows`), `ErrConflict`, `ErrInvalidURL` ; aides `IsUniqueViolation`, `IsForeignKeyViolation` (pour les 409/422 de l'étape 5).
+- `NormalizeURL` : schéma et hôte en minuscules, ports 80/443, userinfo, fragment, `utm_*` et paramètres de tracking (gclid, fbclid, msclkid…) retirés, paramètres triés, `/` final retiré ; non http(s) → `ErrInvalidURL`. Fingerprint = SHA-256 hex de lower(entreprise) + lower(titre) + lower(ville), espaces normalisés, **fixé à la création** (pas recalculé si le titre, l'entreprise ou la ville changent ensuite : choix de simplicité, le recalcul pourrait entrer en collision avec une autre offre).
+- `UpsertOffer(ctx, InsertOfferParams)` → `(Offer, created, error)` : normalise l'URL, calcule le fingerprint, sérialise les upserts par `pg_advisory_xact_lock` (pas de doublon ni d'erreur brute sous concurrence). Ne met jamais à jour `kind` (absent de la liste du contrat). `tech` : `nil` = non fourni, `[]` = vider.
+- `RetainOffer`, `DiscardOffer`, `ExpireOffer`, `FinishAgentRun` : seules fonctions à appeler pour ces transitions (pas les requêtes `Mark…` brutes) ; `ErrConflict` si l'offre n'est pas `nouvelle` (ou run déjà fini), `ErrNotFound` sinon. Entreprise du retain créée ou retrouvée par `insert … on conflict (name) do update … returning id` (sans course).
+- Pagination keyset (le store prend `limit+1` pour détecter la page suivante ; la clé du curseur est celle de la dernière ligne gardée ; encodage opaque à faire côté HTTP) : companies, contacts, applications, interactions, tokens → `AfterID`, id croissant ; agent_runs → `BeforeID`, id décroissant ; offres `sort=score` → `AfterScore` (`offer.ScoreKey()`, -1 sans score) + `AfterID`, ordre `coalesce(score,-1) desc, id desc` ; `sort=recent` → `AfterUpdatedAt` + `AfterID`, ordre `updated_at desc, id desc`.
+- PUT : passer les champs optionnels absents à `nil` (ils sont vidés) ; `Status` nil sur une candidature → `a_postuler`.
+- Auth : `GetSessionByHash` ignore les sessions expirées ; `GetAPITokenByHash` ignore les jetons révoqués (`ListAPITokens` les liste) ; `CreateUser` attend un hash déjà calculé (argon2id, étape 4) ; `TouchAPIToken` écrit `last_used_at` au plus une fois par minute ; `DeleteExpiredSessions` existe mais rien ne l'appelle encore.
+- Dashboard : `ListDueFollowups(ctx, today)` prend la date du jour calculée en Europe/Paris côté Go ; exclut `refus` et `sans_reponse` en plus de `next_action_on <= today`. `ListNewOffersAboveThreshold` (score ≥ `score_min_notification`, 80 par défaut) prend une limite.
+- Profil lu et écrit en `[]byte` JSON ; validation contre le schéma à l'étape 5.
+- Tests : `TestMain` démarre un conteneur `postgres:19-alpine` par paquet et le termine à la fin. **Fedora/SELinux** : le conteneur Ryuk de testcontainers meurt sans `TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true` ; `make test` l'exporte. La CI lance `go test` directement (Ryuk marche sur `ubuntu-latest`).
+- Pas de verrou de session goose : une seule instance de l'API à la fois (sinon `goose.WithSessionLocker`). L'index `(status, score desc)` demandé par §3 existe mais le tri `coalesce(score,-1)` ne l'utilise pas (négligeable pour un utilisateur).
+
 Incohérences relevées dans SPEC.md :
 - §0 « commits poussés régulièrement » : remplacé par « pas de push » (règle d'Alain).
 - §5 range « Santé : `/healthz`, `/readyz`, `/metrics` » sous le préfixe `/api/v1`, mais §9 dit que Caddy route `/api/*` et ne route pas `/metrics`. Interprétation retenue (à appliquer à l'étape 2) : ces trois routes à la racine de l'API, hors `/api/v1`, donc jamais exposées par Caddy. Pour l'instant healthz est sous `/api/v1/healthz`.
@@ -76,15 +94,12 @@ Incohérences relevées dans SPEC.md :
 
 - **Créer et commiter `deploy/.env.example`** (le sandbox de Claude refuse tout fichier `.env.*`, même un exemple). Contenu :
   ```
-  # Interface d'écoute de Caddy (prod) ; 127.0.0.1 pour un test local.
   BIND_ADDR=127.0.0.1
-  # Nom de domaine servi par Caddy (tls internal).
   DOMAIN=worktracking.example.test
-  # Mot de passe Postgres : openssl rand -hex 32
   POSTGRES_PASSWORD=change-me
-  # Clé de signature des sessions : openssl rand -hex 32
   SESSION_SECRET=change-me
   ```
+  (`BIND_ADDR` : interface d'écoute de Caddy ; `DOMAIN` : nom servi en `tls internal` ; les deux secrets : `openssl rand -hex 32`.)
   Puis `git add deploy/.env.example && git commit -m "[CONFIG] Add deploy env example"`.
 - Optionnel : `sudo dnf install postgresql` pour avoir `psql` sur l'hôte (sinon `docker compose -f deploy/compose.dev.yml exec postgres psql -U worktracking`).
 - Pousser quand tu veux : `git push -u origin v2` (et `main`, qui a 4 commits locaux de restes v1). La CI n'a jamais tourné : à surveiller au premier push.
@@ -97,11 +112,12 @@ Prérequis : Go (n'importe quelle version récente : `GOTOOLCHAIN=auto` téléch
 ```sh
 cp deploy/.env.example deploy/.env      # puis remplacer les valeurs factices
 make dev-db                             # Postgres 19 sur 127.0.0.1:5432 (make dev-db-down pour arrêter)
-GOTOOLCHAIN=auto go run ./api/cmd/api   # API sur :8080 (API_ADDR pour changer)
+DATABASE_URL="postgres://worktracking:<mot de passe de deploy/.env>@127.0.0.1:5432/worktracking?sslmode=disable" \
+  GOTOOLCHAIN=auto go run ./api/cmd/api # API sur 127.0.0.1:8080 (API_ADDR pour changer), migre au démarrage
 npm --prefix web run dev                # front sur http://localhost:3000
 make gen                                # régénère Go + TS depuis openapi/openapi.yaml (à lancer après chaque modif du contrat)
 make lint                               # golangci-lint + eslint + tsc
-make test                               # go test + node --test
+make test                               # go test (testcontainers : Docker requis) + node --test
 make build                              # bin/api + build Next
 ```
 
