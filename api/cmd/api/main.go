@@ -27,7 +27,7 @@ func main() {
 func run() error {
 	addr := os.Getenv("API_ADDR")
 	if addr == "" {
-		addr = ":8080"
+		addr = "127.0.0.1:8080"
 	}
 
 	srv := &http.Server{
@@ -65,7 +65,7 @@ func run() error {
 
 func newRouter() http.Handler {
 	r := chi.NewRouter()
-	r.Get("/api/v1/healthz", func(w http.ResponseWriter, _ *http.Request) {
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 	return r
