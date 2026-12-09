@@ -1,0 +1,9 @@
+.profile-form {
+  display: grid;
+  gap: var(--space-5);
+  max-width: var(--form-max-width);
+}
+
+.profile-form__score {
+  max-width: var(--auth-max-width);
+}

@@ -1,12 +1,78 @@
 :root {
   color-scheme: dark;
 
-  --color-bg: #0b1220;
-  --color-text: #e2e8f0;
+  --color-bg: #161616;
+  --color-surface: #242424;
+  --color-surface-sunken: #1e1e1e;
+  --color-field-bg: #2a2a2a;
+  --color-text: #cecece;
+  --color-title: #ffffff;
+  --color-text-muted: #a0a0a0;
+  --color-border: #353535;
+  --color-border-strong: #929292;
+  --color-accent: #8585f6;
+  --color-accent-hover: #b1b1f9;
+  --color-accent-active: #a3a3f8;
+  --color-on-accent: #161616;
+  --color-focus: #4d9bff;
+  --color-danger: #ff5655;
+  --color-on-danger: #161616;
 
-  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-line-height: 1.5;
+  --tone-neutral-fg: #e5e5e5;
+  --tone-neutral-bg: #353535;
+  --tone-info-fg: #b1b1f9;
+  --tone-info-bg: #1d2437;
+  --tone-success-fg: #6fdc96;
+  --tone-success-bg: #1f3d29;
+  --tone-warning-fg: #ffc078;
+  --tone-warning-bg: #3a2a12;
+  --tone-danger-fg: #ffb4b3;
+  --tone-danger-bg: #391c1c;
 
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+  --line-height-base: 1.5;
+  --line-height-tight: 1.25;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
   --space-4: 1rem;
-  --space-8: 2rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-pill: 62.5rem;
+  --border-width: 1px;
+  --border-width-strong: 2px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  --duration-fast: 150ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --transition-colors: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+
+  --size-touch: 2.75rem;
+  --container-max: 64rem;
+  --form-max-width: 40rem;
+  --auth-max-width: 24rem;
+  --textarea-min-height: 5rem;
+  --opacity-disabled: 0.6;
+  --z-skip-link: 10;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+  }
 }

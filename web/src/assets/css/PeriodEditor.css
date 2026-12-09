@@ -1,0 +1,63 @@
+.period-editor {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.period-editor__legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--color-title);
+  font-weight: var(--font-weight-medium);
+}
+
+.period-editor__items {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.period-editor__item {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+}
+
+.period-editor__title {
+  color: var(--color-title);
+  font-weight: var(--font-weight-medium);
+}
+
+.period-editor__fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.period-editor__empty {
+  color: var(--color-text-muted);
+}
+
+.period-editor__error {
+  color: var(--tone-danger-fg);
+  font-size: var(--font-size-sm);
+}
+
+@media (min-width: 768px) {
+  .period-editor__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .period-editor__fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

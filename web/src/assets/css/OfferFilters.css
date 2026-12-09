@@ -1,0 +1,20 @@
+.offer-filters {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.offer-filters__submit {
+  display: grid;
+  align-items: end;
+}
+
+@media (min-width: 768px) {
+  .offer-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+

@@ -1,0 +1,24 @@
+.notice {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--notice-fg);
+  border-radius: var(--radius-sm);
+  background: var(--notice-bg);
+  color: var(--notice-fg);
+}
+
+.notice--danger {
+  --notice-fg: var(--tone-danger-fg);
+  --notice-bg: var(--tone-danger-bg);
+}
+
+.notice--success {
+  --notice-fg: var(--tone-success-fg);
+  --notice-bg: var(--tone-success-bg);
+}
+
+.notice--info {
+  --notice-fg: var(--tone-info-fg);
+  --notice-bg: var(--tone-info-bg);
+}

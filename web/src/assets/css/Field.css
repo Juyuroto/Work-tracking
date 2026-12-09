@@ -1,0 +1,20 @@
+.field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.field__label {
+  color: var(--color-title);
+  font-weight: var(--font-weight-medium);
+}
+
+.field__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.field__error {
+  color: var(--tone-danger-fg);
+  font-size: var(--font-size-sm);
+}
