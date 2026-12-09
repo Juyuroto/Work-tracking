@@ -1,8 +1,6 @@
-import Icon from '@/components/ui/Icon';
 import StatTile from '@/components/ui/StatTile';
 import type { Token } from '@/lib/api/types';
-import { formatDateTime } from '@/lib/format';
-import { relativeTime } from './relative';
+import { formatRelative } from '@/lib/format';
 import '@/assets/css/TokenStats.css';
 
 export default function TokenStats({ tokens }: { tokens: Token[] }) {
@@ -13,17 +11,9 @@ export default function TokenStats({ tokens }: { tokens: Token[] }) {
     .sort()
     .at(-1);
   return (
-    <div className="grid-tiles">
-      <StatTile label={active.length > 1 ? 'Jetons actifs' : 'Jeton actif'} value={active.length} icon="KeyRound" tone="success" />
-      <div className="token-stats__tile">
-        <span className="icon-pill tone-info">
-          <Icon name="Clock" />
-        </span>
-        <span className="token-stats__value">
-          {lastUsed ? <time dateTime={lastUsed} title={formatDateTime(lastUsed)}>{relativeTime(lastUsed)}</time> : 'Jamais'}
-        </span>
-        <span className="token-stats__label">Dernière utilisation</span>
-      </div>
+    <div className="token-stats">
+      <StatTile label={active.length > 1 ? 'Jetons actifs' : 'Jeton actif'} value={active.length} icon="KeyRound" tone="success" size="compact" />
+      <StatTile label="Dernière utilisation" value={lastUsed ? formatRelative(lastUsed) : 'Jamais'} icon="Clock" tone="info" size="compact" />
     </div>
   );
 }

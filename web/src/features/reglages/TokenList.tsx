@@ -4,9 +4,8 @@ import Badge from '@/components/ui/Badge';
 import ConfirmDelete from '@/components/ui/ConfirmDelete';
 import Icon from '@/components/ui/Icon';
 import type { Token } from '@/lib/api/types';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatRelative } from '@/lib/format';
 import { useRevokeToken } from './hooks';
-import { relativeTime } from './relative';
 import { SCOPE_ICONS } from './scopes';
 import '@/assets/css/TokenList.css';
 
@@ -19,7 +18,7 @@ interface TokenListProps {
 function Moment({ iso, prefix }: { iso: string; prefix: string }) {
   return (
     <>
-      {prefix} <time dateTime={iso} title={formatDateTime(iso)}>{relativeTime(iso)}</time>
+      {prefix} <time dateTime={iso} title={formatDateTime(iso)}>{formatRelative(iso)}</time>
     </>
   );
 }
@@ -51,7 +50,7 @@ export default function TokenList({ tokens, onRevoked, onRevokeDone }: TokenList
               </li>
             ))}
           </ul>
-          <ul className="token-card__meta">
+          <ul className="token-card__meta meta-list">
             <li className="meta">
               <Icon name="Calendar" size="sm" />
               <span><Moment iso={token.created_at} prefix="Créé" /></span>
