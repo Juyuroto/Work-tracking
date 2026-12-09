@@ -2,17 +2,17 @@
 
 import PageHeader from '@/components/layout/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
-import Icon from '@/components/ui/Icon';
 import LiveRegion from '@/components/ui/LiveRegion';
 import LoadMore from '@/components/ui/LoadMore';
 import QueryState from '@/components/ui/QueryState';
 import Skeleton from '@/components/ui/Skeleton';
 import StatTile from '@/components/ui/StatTile';
+import { formatRelative } from '@/lib/format';
 import { RUN_KIND_LABELS } from '@/lib/labels';
 import { RUN_KIND_ICONS } from '@/lib/visual';
 import { useAgentRuns } from './hooks';
 import RunCard from './RunCard';
-import { relativeTime, runStats } from './runs';
+import { runStats } from './runs';
 import '@/assets/css/ActivityView.css';
 
 const loadingSkeleton = (
@@ -20,8 +20,8 @@ const loadingSkeleton = (
     <div className="grid-tiles">
       <Skeleton shape="tile" count={4} />
     </div>
-    <div className="grid-cards">
-      <Skeleton shape="card" count={3} />
+    <div className="activity-view__grid">
+      <Skeleton shape="card" count={6} />
     </div>
   </div>
 );
@@ -52,16 +52,16 @@ export default function ActivityView() {
                 />
               )}
               {stats.last && (
-                <div className="activity-view__last">
-                  <span className="icon-pill icon-pill--sm tone-info">
-                    <Icon name={RUN_KIND_ICONS[stats.last.kind]} size="sm" />
-                  </span>
-                  <span className="activity-view__last-value">{relativeTime(stats.last.started_at)}</span>
-                  <span className="activity-view__last-label">Dernier passage · {RUN_KIND_LABELS[stats.last.kind].toLowerCase()}</span>
-                </div>
+                <StatTile
+                  label={`Dernier passage · ${RUN_KIND_LABELS[stats.last.kind].toLowerCase()}`}
+                  value={formatRelative(stats.last.started_at)}
+                  icon={RUN_KIND_ICONS[stats.last.kind]}
+                  tone="info"
+                  size="compact"
+                />
               )}
             </div>
-            <ul className="grid-cards">
+            <ul className="activity-view__grid">
               {runs.map((run) => (
                 <li key={run.id}>
                   <RunCard run={run} />

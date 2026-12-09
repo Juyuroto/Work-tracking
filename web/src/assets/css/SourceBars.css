@@ -1,6 +1,6 @@
 .source-bars {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -8,9 +8,9 @@
 
 .source-bars__item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 6rem) minmax(2rem, 1fr) auto;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-2);
 }
 
 .source-bars__name {
@@ -30,8 +30,6 @@
 }
 
 .source-bars__chart {
-  grid-column: 1 / -1;
-  grid-row: 2;
   width: 100%;
   height: var(--space-3);
 }

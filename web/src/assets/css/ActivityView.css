@@ -1,29 +1,14 @@
 .activity-view,
 .activity-view__skeleton {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-3);
 }
 
-.activity-view__last {
+.activity-view__grid {
   display: grid;
-  min-width: 0;
-  align-content: start;
-  justify-items: start;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--elevation-1);
-}
-
-.activity-view__last-value {
-  color: var(--color-title);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-}
-
-.activity-view__last-label {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
