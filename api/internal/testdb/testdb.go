@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
+	"github.com/Juyuroto/Work-tracking/api/db"
 	"github.com/Juyuroto/Work-tracking/api/internal/store"
 )
 
@@ -43,8 +45,24 @@ func Run(m *testing.M, pool **pgxpool.Pool) int {
 
 func Reset(t *testing.T, pool *pgxpool.Pool) *store.Store {
 	t.Helper()
-	_, err := pool.Exec(t.Context(), `truncate users, sessions, api_tokens restart identity cascade`)
+	ctx := t.Context()
+	_, err := pool.Exec(ctx, `truncate users, sessions, api_tokens, companies, contacts, applications, interactions, offers, agent_runs restart identity cascade`)
 	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := db.FS.ReadFile("migrations/00002_profile_initial.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, ok := strings.CutPrefix(string(raw), "-- +goose Up")
+	up, down, found := strings.Cut(body, "-- +goose Down")
+	if !ok || !found || !strings.Contains(up, "insert into profile") || !strings.Contains(down, "delete from profile") {
+		t.Fatal("migration 00002_profile_initial.sql: format inattendu (marqueurs goose Up/Down ou insert into profile introuvables)")
+	}
+	if _, err := pool.Exec(ctx, `delete from profile`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, up); err != nil {
 		t.Fatal(err)
 	}
 	return store.NewStore(pool)

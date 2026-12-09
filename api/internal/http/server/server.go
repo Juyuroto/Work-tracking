@@ -1,7 +1,9 @@
 package server
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -20,6 +22,7 @@ const (
 	dummyPhrase      = "mot-de-passe-factice"
 
 	maxConcurrentVerify = 2
+	readyTimeout        = 2 * time.Second
 )
 
 var (
@@ -34,6 +37,9 @@ type Server struct {
 	limiter     *limiter
 	dummyHash   string
 	verifySlots chan struct{}
+	metrics     *metrics
+	paris       *time.Location
+	now         func() time.Time
 }
 
 func New(st *store.Store) (http.Handler, error) {
@@ -46,14 +52,36 @@ func build(st *store.Store) (*Server, http.Handler, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("hash factice: %w", err)
 	}
+	doc, err := oapi.GetSpec()
+	if err != nil {
+		return nil, nil, fmt.Errorf("contrat embarqué: %w", err)
+	}
+	validate, err := newValidator(doc)
+	if err != nil {
+		return nil, nil, fmt.Errorf("validateur: %w", err)
+	}
+	m, err := newMetrics(doc)
+	if err != nil {
+		return nil, nil, fmt.Errorf("métriques: %w", err)
+	}
+	paris, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		return nil, nil, fmt.Errorf("fuseau Europe/Paris: %w", err)
+	}
 	s := &Server{
 		store:       st,
 		limiter:     newLimiter(loginMaxAttempts, loginWindow),
 		dummyHash:   dummy,
 		verifySlots: make(chan struct{}, maxConcurrentVerify),
+		metrics:     m,
+		paris:       paris,
+		now:         time.Now,
 	}
 
 	r := chi.NewRouter()
+	r.Use(m.observe)
+	r.Get("/readyz", s.readyz)
+	r.Method(http.MethodGet, "/metrics", m.handler())
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
 		problem.Write(w, req, problem.New(http.StatusNotFound, "Ressource introuvable"))
 	})
@@ -66,7 +94,7 @@ func build(st *store.Store) (*Server, http.Handler, error) {
 	})
 	oapi.HandlerWithOptions(strict, oapi.ChiServerOptions{
 		BaseRouter:       r,
-		Middlewares:      []oapi.MiddlewareFunc{s.authenticate},
+		Middlewares:      []oapi.MiddlewareFunc{validate, s.authenticate},
 		ErrorHandlerFunc: problem.BadRequest,
 	})
 
@@ -75,4 +103,20 @@ func build(st *store.Store) (*Server, http.Handler, error) {
 		problem.Write(w, req, problem.New(http.StatusForbidden, "Requête cross-origin refusée"))
 	}))
 	return s, csrf.Handler(http.MaxBytesHandler(r, maxBodyBytes)), nil
+}
+
+func (s *Server) today() time.Time {
+	n := s.now().In(s.paris)
+	return time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), readyTimeout)
+	defer cancel()
+	if err := s.store.Ping(ctx); err != nil {
+		slog.ErrorContext(ctx, "base injoignable", "error", err)
+		problem.Write(w, r, problem.New(http.StatusServiceUnavailable, "Base de données injoignable"))
+		return
+	}
+	w.WriteHeader(http.StatusOK)
 }

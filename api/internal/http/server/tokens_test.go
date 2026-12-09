@@ -46,7 +46,7 @@ func TestTokenLifecycle(t *testing.T) {
 		t.Fatalf("next_cursor attendu null: %s", list.Body)
 	}
 
-	if rec := e.do(http.MethodGet, "/api/v1/offers", "", withBearer(created.Secret)); rec.Code != http.StatusNotImplemented {
+	if rec := e.do(http.MethodGet, "/api/v1/offers", "", withBearer(created.Secret)); rec.Code != http.StatusOK {
 		t.Fatalf("jeton valide: %d %s", rec.Code, rec.Body)
 	}
 	revoke := e.do(http.MethodDelete, "/api/v1/tokens/"+strconv.FormatInt(created.Token.ID, 10), "", withCookie(cookie))
@@ -124,9 +124,15 @@ func TestScopes(t *testing.T) {
 	wantProblem(t, e.do(http.MethodPost, "/api/v1/offers", offer, withBearer("wt_inconnu")), http.StatusUnauthorized)
 	wantProblem(t, e.do(http.MethodPost, "/api/v1/offers", offer, withBearer(readOnly)), http.StatusForbidden)
 	wantProblem(t, e.do(http.MethodPost, "/api/v1/offers", "pas du json", withBearer(readOnly)), http.StatusForbidden)
-	wantProblem(t, e.do(http.MethodPost, "/api/v1/offers", offer, withBearer(writer)), http.StatusNotImplemented)
-	wantProblem(t, e.do(http.MethodPost, "/api/v1/offers", offer, withCookie(cookie)), http.StatusNotImplemented)
-	wantProblem(t, e.do(http.MethodGet, "/api/v1/offers", "", withBearer(readOnly)), http.StatusNotImplemented)
+	if rec := e.do(http.MethodPost, "/api/v1/offers", offer, withBearer(writer)); rec.Code != http.StatusCreated {
+		t.Fatalf("écriture avec offers:write: %d %s", rec.Code, rec.Body)
+	}
+	if rec := e.do(http.MethodPost, "/api/v1/offers", offer, withCookie(cookie)); rec.Code != http.StatusOK {
+		t.Fatalf("écriture en session: %d %s", rec.Code, rec.Body)
+	}
+	if rec := e.do(http.MethodGet, "/api/v1/offers", "", withBearer(readOnly)); rec.Code != http.StatusOK {
+		t.Fatalf("lecture avec offers:read: %d %s", rec.Code, rec.Body)
+	}
 }
 
 func TestBearerOnSessionOnlyRoutes(t *testing.T) {

@@ -392,7 +392,7 @@ func TestDashboard(t *testing.T) {
 	mk(ApplicationStatusEnvoyee, ptr(day(2026, 12, 10)))
 	mk(ApplicationStatusEnvoyee, nil)
 	mk(ApplicationStatusRefus, ptr(day(2026, 12, 1)))
-	due, err := s.ListDueFollowups(ctx, today)
+	due, err := s.ListDueFollowups(ctx, ListDueFollowupsParams{Today: today, MaxRows: 50})
 	if err != nil || len(due) != 2 {
 		t.Fatalf("relances dues : %d %v", len(due), err)
 	}

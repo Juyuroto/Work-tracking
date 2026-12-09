@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	_ "time/tzdata"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 

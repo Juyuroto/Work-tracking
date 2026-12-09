@@ -44,4 +44,5 @@ limit $1;
 -- name: ListDueFollowups :many
 select * from applications
 where next_action_on <= sqlc.arg('today')::date and status not in ('refus', 'sans_reponse')
-order by next_action_on, id;
+order by next_action_on, id
+limit sqlc.arg('max_rows');

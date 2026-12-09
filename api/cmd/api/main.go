@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -97,5 +98,7 @@ func newRouter(api http.Handler) http.Handler {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.Handle("/api/v1/", api)
+	mux.Handle("GET /readyz", api)
+	mux.Handle("GET /metrics", api)
 	return mux
 }

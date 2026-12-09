@@ -175,10 +175,16 @@ const listDueFollowups = `-- name: ListDueFollowups :many
 select id, company_id, offer_id, title, kind, url, status, applied_on, next_action, next_action_on, cv_version, cover_letter, notes, created_at, updated_at from applications
 where next_action_on <= $1::date and status not in ('refus', 'sans_reponse')
 order by next_action_on, id
+limit $2
 `
 
-func (q *Queries) ListDueFollowups(ctx context.Context, today time.Time) ([]Application, error) {
-	rows, err := q.db.Query(ctx, listDueFollowups, today)
+type ListDueFollowupsParams struct {
+	Today   time.Time
+	MaxRows int32
+}
+
+func (q *Queries) ListDueFollowups(ctx context.Context, arg ListDueFollowupsParams) ([]Application, error) {
+	rows, err := q.db.Query(ctx, listDueFollowups, arg.Today, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
