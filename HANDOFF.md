@@ -5,8 +5,9 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 ## État
 
 - Branche `v2`, créée le 2026-12-09 depuis `main` (`992779d`).
-- Étape en cours (SPEC §11) : **2. `openapi.yaml` complet V1 + génération (Go, TS).**
+- Étape en cours (SPEC §11) : **3. Migrations + requêtes sqlc + store testé.**
 - Fini :
+  - Étape 2 : `openapi/openapi.yaml` (OpenAPI 3.0.3, tout SPEC §5) ; serveur Go généré (chi + strict-server) dans `api/internal/http/oapi/`, client Go du CLI dans `cli/wt/internal/client/`, types TS + client `openapi-fetch` dans `web/src/lib/api/` ; `make gen` (déterministe) et job CI `gen`. Aucun handler implémenté (étape 5), serveur généré pas encore branché dans `main.go`.
   - Étape 1 : module Go racine + `api/cmd/api` (chi, `GET /api/v1/healthz`, slog JSON, arrêt propre) ; `web/` Next.js 16 TS strict (page vide) ; `Makefile` (`lint`, `test`, `build`, `dev-db`, `dev-db-down`) ; `deploy/compose.dev.yml` (Postgres 19) ; `deploy/.env.example` ; CI minimale (`.github/workflows/ci.yml`). `make lint` et `make test` verts. CI jamais exécutée (rien n'est poussé).
 
 ## Reste à faire
@@ -45,11 +46,30 @@ Choix techniques :
 - Dev : Postgres seul en conteneur (`make dev-db`, projet compose `worktracking-dev`, `127.0.0.1:5432`, volume monté sur `/var/lib/postgresql`, disposition des images ≥ 18) ; API (`go run`) et front (`npm run dev`) sur l'hôte. `deploy/.env` est lu automatiquement (dossier du fichier compose).
 - Front : Next 16.5.1, React 19.3.1, TypeScript 5.9.3 (`eslint-config-next` 16.5.1 exige TS < 6.1), ESLint 10 ; `strict` + `noUncheckedIndexedAccess` ; alias `@/*` → `src/*` ; tests `node --test` + type stripping de Node ≥ 22.18 (sans dépendance ; Vitest/Testing Library seulement si des composants doivent être testés) ; thème sombre seul ; profil « perso » des normes front (site privé) ; `poweredByHeader: false`. À faire plus tard : en-têtes de sécurité/CSP (étape 7), `output: 'standalone'` (étape 8).
 - Agents : l'agent `infra` ne peut pas écrire de fichiers (hook `garde-infra.sh`) : il propose, Claude écrit.
-- À l'étape 2 : `API_ADDR` par défaut `127.0.0.1:8080` au lieu de `:8080` (relecture), le conteneur passera `API_ADDR=:8080`.
+- `API_ADDR` par défaut `127.0.0.1:8080` (relecture) : **le compose de l'étape 8 doit passer `API_ADDR=:8080`**, sinon Caddy ne joint pas l'API.
+
+Contrat OpenAPI (étape 2) :
+- OpenAPI 3.0.3 (compatibilité oapi-codegen). Chemins complets sous `/api/v1`, pas de `servers` : `WT_URL` / la base du client = l'origine seule.
+- Génération : oapi-codegen v2.9.0 déclaré en `tool` dans `go.mod` (`go tool oapi-codegen` via `//go:generate`, même version partout) ; openapi-typescript 7.13.0 (dev) + openapi-fetch 0.17.0, versions exactes. Fichiers générés commités : `*.gen.go`, `web/src/lib/api/schema.ts` (exclu d'ESLint). `make gen` = `go generate $(GO_PKGS)` + `npm --prefix web run gen` ; la CI vérifie qu'il ne change rien.
+- Sécurité : `cookieAuth` (cookie `wt_session`, toutes les opérations) et `bearerAuth` avec scopes. `compatibility.enable-auth-scopes-on-context: true` (marqué déprécié par oapi-codegen) met `oapi.BearerAuthScopes` dans le contexte des handlers générés. **Le middleware d'auth (étape 4) doit être passé dans `ChiServerOptions.Middlewares`, pas `r.Use`** (un middleware chi global tourne avant le routage et ne voit pas ces clés). Règle : clé absente = route publique (`POST /auth/login` seulement) ; session valide = tout ; bearer = seulement si l'opération déclare `BearerAuthScopes` et que le jeton a tous ces scopes, sinon 403.
+- Scopes bearer : `offers:read` (GET /offers, /offers/{id}, /offers/exists), `offers:write` (POST /offers, PATCH /offers/{id}, POST /offers/{id}/expire), `profile:read` (GET /profile), `runs:write` (POST et PATCH /agent-runs), `applications:read` (GET /applications, /applications/{id}). Tout le reste est réservé à la session, y compris **`retain` et `discard`** (l'agent ne décide pas à la place d'Alain) et `GET /agent-runs`, `/dashboard`.
+- CRUD companies, contacts, applications, interactions : `PUT /{id}` = remplacement complet (un champ absent est vidé, comme en v1), corps = schéma `XCreate`. `PATCH /applications/{id}/status` pour le kanban. Offres : `PATCH /offers/{id}` partiel, qui ne touche jamais `status` ni `discard_reason` (ils changent par `retain`, `discard`, `expire`).
+- Champs requis à la création : company `name` ; contact `name` ; application `company_id`, `title`, `kind` (`status` = `a_postuler` par défaut) ; interaction `application_id`, `happened_on`, `kind` ; offre `url`, `title`, `company_name`, `kind`, `source` ; run `kind` (début), `status` (fin). Champs texte optionnels omis plutôt que nullables (`*string` en Go). Ids `int64`.
+- Upsert `POST /offers` : cherche par `url` puis `fingerprint` ; si trouvée, met à jour les champs descriptifs fournis (titre, entreprise, ville, remote, dates, durée, description, tech, score, score_reason, source), jamais `status`, `discard_reason`, `url`, `found_at` → 200 `{created: false, offer}` ; sinon 201 `{created: true, offer}`.
+- `POST /offers/{id}/expire` (agent, passage du soir) et `retain` : 409 si l'offre n'est pas `nouvelle`. `retain` → 201 `{offer, application}`. `discard {reason}` → 200.
+- Listes : pagination `cursor` opaque + `limit` (1..200, défaut 50), réponse `{items, next_cursor}` (`next_cursor` null en fin). Filtres : companies `q` ; contacts `company_id`, `q` ; applications `status`, `company_id` ; interactions `application_id`, `contact_id` ; offers `status`, `kind`, `min_score`, `q`, `sort` (`score` par défaut, `recent` = `updated_at` décroissant, pour que l'agent lise les `discard_reason` récents) ; agent-runs `kind`, du plus récent au plus ancien.
+- Codes : création 201, `DELETE` 204, `DELETE /tokens/{id}` révoque (`revoked_at`). Login 200 `{id, email}` + `Set-Cookie`, 429 avec `Retry-After` (secondes) ; logout 204. `GET /offers/exists?url=` → `{exists, offer?}`. `POST /tokens` → `{token, secret}` (secret uniquement ici). Un `PATCH /agent-runs/{id}` sur un run fini → 409.
+- Erreurs : `Problem` RFC 9457 (`type`, `title`, `status`, `detail`, `instance`, + `errors[{field, message}]` pour les 422), réponses communes 400/401/403/404/409/422/429.
+- Dashboard : `applications_by_status`, `offers_by_status`, `new_offers` (score ≥ `score_min_notification`), `due_followups` (`next_action_on` ≤ aujourd'hui). Pour « Aujourd'hui », le front lit aussi `GET /applications?status=a_postuler` et `GET /agent-runs?limit=1`.
+- Profil typé selon §4 (`debut`/`fin` au format `YYYY-MM`, `score_min_notification` 0..100, `additionalProperties: false`).
+- Pas encore de validation automatique des requêtes contre le contrat (bornes, enums, longueurs) : à l'étape 5, soit valider dans les handlers, soit `embedded-spec` + middleware de validation (kin-openapi est déjà dans `go.mod`). Choisir la plus simple.
+- Front : `web/src/lib/api/client.ts` exporte `api = createClient<paths>({ baseUrl })`, base vide dans le navigateur, `process.env.API_BASE_URL` côté serveur (non `NEXT_PUBLIC_`). À l'étape 7 : erreur explicite si `API_BASE_URL` manque côté serveur ; à l'étape 8 : l'ajouter au compose et à `.env.example`.
 
 Incohérences relevées dans SPEC.md :
 - §0 « commits poussés régulièrement » : remplacé par « pas de push » (règle d'Alain).
 - §5 range « Santé : `/healthz`, `/readyz`, `/metrics` » sous le préfixe `/api/v1`, mais §9 dit que Caddy route `/api/*` et ne route pas `/metrics`. Interprétation retenue (à appliquer à l'étape 2) : ces trois routes à la racine de l'API, hors `/api/v1`, donc jamais exposées par Caddy. Pour l'instant healthz est sous `/api/v1/healthz`.
+- §5 parle de patcher « score, notes… » sur une offre, mais la table `offers` de §3 n'a pas de colonne `notes` : pas de `notes` sur les offres.
+- §8 demande que le passage du soir « vérifie les offres expirées » sans endpoint en §5 : ajout de `POST /offers/{id}/expire` (scope `offers:write`).
 - §9 demande `SESSION_SECRET` dans `.env.example`, alors que les sessions de §1/§3 sont des jetons aléatoires stockés hachés (aucun secret de signature requis). Gardé dans `.env.example` ; à l'étape 4, l'utiliser seulement s'il sert (sinon le retirer et le noter ici).
 
 ## Bloquants pour Alain
@@ -79,6 +99,7 @@ cp deploy/.env.example deploy/.env      # puis remplacer les valeurs factices
 make dev-db                             # Postgres 19 sur 127.0.0.1:5432 (make dev-db-down pour arrêter)
 GOTOOLCHAIN=auto go run ./api/cmd/api   # API sur :8080 (API_ADDR pour changer)
 npm --prefix web run dev                # front sur http://localhost:3000
+make gen                                # régénère Go + TS depuis openapi/openapi.yaml (à lancer après chaque modif du contrat)
 make lint                               # golangci-lint + eslint + tsc
 make test                               # go test + node --test
 make build                              # bin/api + build Next
