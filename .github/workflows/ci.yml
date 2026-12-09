@@ -54,3 +54,54 @@ jobs:
         run: |
           git status --porcelain
           test -z "$(git status --porcelain)"
+
+  images:
+    needs: [go, web, gen]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            context: .
+            file: api/Dockerfile
+          - name: web
+            context: web
+            file: web/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          load: true
+          push: false
+          tags: worktracking-${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }},mode=max
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: worktracking-${{ matrix.name }}:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push scanned image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          ref="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/worktracking-$NAME"
+          docker tag "worktracking-$NAME:ci" "$ref:$GITHUB_SHA"
+          docker tag "worktracking-$NAME:ci" "$ref:latest"
+          docker push --all-tags "$ref"
