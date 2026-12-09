@@ -23,12 +23,36 @@
 }
 
 .company-detail__tiles {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--grid-tile-min)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  gap: var(--space-2);
 }
 
 .company-detail__blocks {
+  display: grid;
   align-items: start;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-4);
+}
+
+.company-detail__main {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.company-detail__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-hover);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (min-width: 1280px) {
+  .company-detail__blocks {
+    grid-template-columns: 2fr 1fr;
+  }
 }
 
 .company-detail__infos {
@@ -103,9 +127,6 @@
   color: var(--color-text-muted);
 }
 
-#candidatures,
-#contacts,
-#modifier,
-#suppression {
+.company-detail__anchor {
   scroll-margin-top: var(--space-4);
 }

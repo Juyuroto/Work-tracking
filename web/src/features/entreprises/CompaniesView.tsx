@@ -49,7 +49,7 @@ export default function CompaniesView() {
             )}
           </EmptyState>
         ) : (
-          <ul className="grid-cards">
+          <ul className="grid-cards company-list">
             {companies.map((company) => (
               <CompanyCard key={company.id} company={company} applications={applicationCounts?.get(company.id) ?? (applicationCounts ? 0 : undefined)} contacts={contactCounts?.get(company.id) ?? (contactCounts ? 0 : undefined)} />
             ))}

@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { buttonClasses } from '@/components/ui/Button';
-import ButtonLink from '@/components/ui/ButtonLink';
+import { useEffect, useRef, useState } from 'react';
+import Button, { buttonClasses } from '@/components/ui/Button';
 import CompanyAvatar from '@/components/ui/CompanyAvatar';
 import ConfirmDelete from '@/components/ui/ConfirmDelete';
 import Icon from '@/components/ui/Icon';
+import LiveRegion from '@/components/ui/LiveRegion';
 import NotFoundNotice from '@/components/ui/NotFoundNotice';
 import QueryState from '@/components/ui/QueryState';
 import Section from '@/components/ui/Section';
@@ -17,12 +18,46 @@ import { APPLICATION_KIND_LABELS, APPLICATION_STATUS_LABELS, APPLICATION_STATUSE
 import { safeHttpUrl } from '@/lib/url';
 import { APPLICATION_KIND_ICONS, APPLICATION_STATUS_ICONS } from '@/lib/visual';
 import { useAllApplications } from '@/features/candidatures/hooks';
+import ContactActions from '@/features/contacts/ContactActions';
 import { useAllContacts } from '@/features/contacts/hooks';
 import CompanyForm from './CompanyForm';
 import { useCompany, useDeleteCompany } from './hooks';
 import '@/assets/css/CompanyDetail.css';
 
+const LIMIT = 5;
+
+function limited<T>(items: T[], expanded: boolean) {
+  return expanded ? items : items.slice(0, LIMIT);
+}
+
 export default function CompanyDetail({ id }: { id: number }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const editButton = useRef<HTMLButtonElement>(null);
+  const completeButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const [allApplications, setAllApplications] = useState(false);
+  const [allContacts, setAllContacts] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isEditing) panelRef.current?.querySelector<HTMLElement>('input, textarea, button')?.focus();
+  }, [isEditing]);
+
+  function closeEditor() {
+    setIsEditing(false);
+    requestAnimationFrame(() => (opener.current?.isConnected ? opener.current : editButton.current)?.focus());
+  }
+
+  function handleSaved() {
+    setAnnouncement('Entreprise enregistrée.');
+    closeEditor();
+  }
+
+  function openEditor(trigger: HTMLButtonElement | null) {
+    opener.current = trigger;
+    setAnnouncement('');
+    setIsEditing(true);
+  }
   const router = useRouter();
   const remove = useDeleteCompany(id);
   const company = useCompany(id, !remove.isSuccess);
@@ -54,7 +89,7 @@ export default function CompanyDetail({ id }: { id: number }) {
       {data && (
         <>
           <header className="company-detail__head">
-            <CompanyAvatar name={data.name} size="lg" />
+            <CompanyAvatar name={data.name} size="md" />
             <div className="company-detail__identity">
               <h1 className="company-detail__name">{data.name}</h1>
               <ul className="meta-list">
@@ -69,24 +104,42 @@ export default function CompanyDetail({ id }: { id: number }) {
               </ul>
             </div>
             <div className="company-detail__actions">
-              <ButtonLink href="#modifier" variant="secondary" icon="Pencil">
+              <Button ref={editButton} icon="Pencil" aria-expanded={isEditing} aria-controls="panneau-entreprise" onClick={() => (isEditing ? closeEditor() : openEditor(editButton.current))}>
                 Modifier
-              </ButtonLink>
-              <ButtonLink href="#suppression" variant="danger" icon="Trash2">
-                Supprimer
-              </ButtonLink>
+              </Button>
+              <ConfirmDelete
+                label="Supprimer"
+                ariaLabel="Supprimer l’entreprise"
+                warning="Supprimer cette entreprise supprime aussi ses candidatures et leurs échanges. Ses contacts sont conservés sans entreprise."
+                isPending={remove.isPending}
+                error={remove.error}
+                onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/entreprises') })}
+              />
             </div>
           </header>
 
-          <div className="grid-tiles company-detail__tiles">
-            <StatTile label="Candidatures" value={companyApplications.length} icon="Briefcase" href="#candidatures" isLoading={applications.isPending} />
-            {statusCounts.map(({ status, count }) => (
-              <StatTile key={status} label={APPLICATION_STATUS_LABELS[status]} value={count} icon={APPLICATION_STATUS_ICONS[status]} tone={status} />
-            ))}
-            <StatTile label="Contacts" value={companyContacts.length} icon="Users" tone="info" href="#contacts" isLoading={contacts.isPending} />
+          <LiveRegion>{announcement}</LiveRegion>
+
+          <div id="panneau-entreprise" ref={panelRef}>
+            {isEditing && (
+              <div className="card">
+                <Section title="Modifier l’entreprise" icon="Pencil">
+                  <CompanyForm company={data} onSaved={handleSaved} onCancel={closeEditor} />
+                </Section>
+              </div>
+            )}
           </div>
 
-          <div className="grid-cards company-detail__blocks">
+          <div className="grid-tiles company-detail__tiles">
+            <StatTile size="compact" label="Candidatures" value={companyApplications.length} icon="Briefcase" href="#candidatures" isLoading={applications.isPending} />
+            {statusCounts.map(({ status, count }) => (
+              <StatTile size="compact" key={status} label={APPLICATION_STATUS_LABELS[status]} value={count} icon={APPLICATION_STATUS_ICONS[status]} tone={status} />
+            ))}
+            <StatTile size="compact" label="Contacts" value={companyContacts.length} icon="Users" tone="info" href="#contacts" isLoading={contacts.isPending} />
+          </div>
+
+          <div className="company-detail__blocks">
+            <div className="company-detail__main">
             <div className="card">
               <Section title="Infos" icon="Building2">
                 <ul className="company-detail__infos">
@@ -119,13 +172,13 @@ export default function CompanyDetail({ id }: { id: number }) {
                 </ul>
                 {!website && !data.notes && infos.every(({ value }) => !value) && (
                   <p className="text-muted">
-                    <Link href="#modifier">Compléter la fiche</Link>
+                    <button ref={completeButton} type="button" className="company-detail__link" onClick={() => openEditor(completeButton.current)}>Compléter la fiche</button>
                   </p>
                 )}
               </Section>
             </div>
 
-            <div className="card" id="candidatures">
+            <div className="card company-detail__anchor" id="candidatures">
               <Section
                 title="Candidatures"
                 icon="Briefcase"
@@ -145,7 +198,7 @@ export default function CompanyDetail({ id }: { id: number }) {
                   </p>
                 ) : (
                   <ul className="company-detail__list">
-                    {companyApplications.map((item) => (
+                    {limited(companyApplications, allApplications).map((item) => (
                       <li key={item.id} className="card card--sunken card--interactive">
                         <h3 className="company-detail__mini-title clamp-2">
                           <Link className="card__link" href={`/candidatures/${item.id}`}>
@@ -167,10 +220,16 @@ export default function CompanyDetail({ id }: { id: number }) {
                     ))}
                   </ul>
                 )}
+                {companyApplications.length > LIMIT && (
+                  <Button variant="ghost" icon={allApplications ? 'ChevronDown' : 'ChevronRight'} aria-expanded={allApplications} onClick={() => setAllApplications(!allApplications)}>
+                    {allApplications ? 'Réduire' : `Voir les ${companyApplications.length - LIMIT} autres`}
+                  </Button>
+                )}
               </Section>
             </div>
+            </div>
 
-            <div className="card" id="contacts">
+            <div className="card company-detail__anchor" id="contacts">
               <Section
                 title="Contacts"
                 icon="Users"
@@ -190,7 +249,7 @@ export default function CompanyDetail({ id }: { id: number }) {
                   </p>
                 ) : (
                   <ul className="company-detail__list">
-                    {companyContacts.map((item) => (
+                    {limited(companyContacts, allContacts).map((item) => (
                       <li key={item.id} className="card card--sunken card--interactive company-detail__contact">
                         <CompanyAvatar name={item.name} size="md" />
                         <div className="company-detail__contact-text">
@@ -201,46 +260,22 @@ export default function CompanyDetail({ id }: { id: number }) {
                           </h3>
                           {item.role && <p className="meta">{item.role}</p>}
                         </div>
-                        <div className="company-detail__contact-actions">
-                        {item.email && (
-                          <a className={`${buttonClasses({ variant: 'ghost', iconOnly: true })} card__action`} href={`mailto:${item.email}`} aria-label={`Écrire à ${item.name}`}>
-                            <span className="button__label">
-                              <Icon name="Mail" />
-                            </span>
-                          </a>
-                        )}
-                        {item.phone && (
-                          <a className={`${buttonClasses({ variant: 'ghost', iconOnly: true })} card__action`} href={`tel:${item.phone}`} aria-label={`Appeler ${item.name}`}>
-                            <span className="button__label">
-                              <Icon name="Phone" />
-                            </span>
-                          </a>
-                        )}
+                        <div className="company-detail__contact-actions card__action">
+                          <ContactActions contact={item} />
                         </div>
                       </li>
                     ))}
                   </ul>
                 )}
+                {companyContacts.length > LIMIT && (
+                  <Button variant="ghost" icon={allContacts ? 'ChevronDown' : 'ChevronRight'} aria-expanded={allContacts} onClick={() => setAllContacts(!allContacts)}>
+                    {allContacts ? 'Réduire' : `Voir les ${companyContacts.length - LIMIT} autres`}
+                  </Button>
+                )}
               </Section>
             </div>
           </div>
 
-          <div className="card" id="modifier">
-            <Section title="Modifier l’entreprise" icon="Pencil">
-              <CompanyForm company={data} />
-            </Section>
-          </div>
-          <div className="card" id="suppression">
-            <Section title="Suppression" icon="Trash2">
-              <ConfirmDelete
-                label="Supprimer l’entreprise"
-                warning="Supprimer cette entreprise supprime aussi ses candidatures et leurs échanges. Ses contacts sont conservés sans entreprise."
-                isPending={remove.isPending}
-                error={remove.error}
-                onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/entreprises') })}
-              />
-            </Section>
-          </div>
         </>
       )}
     </QueryState>

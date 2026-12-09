@@ -23,7 +23,7 @@ export default function CompanyCard({ company, applications, contacts }: Company
   return (
     <li className="card card--interactive company-card">
       <div className="company-card__head">
-        <CompanyAvatar name={company.name} size="lg" />
+        <CompanyAvatar name={company.name} size="md" />
         <h2 className="company-card__title clamp-2">
           <Link className="card__link" href={`/entreprises/${company.id}`}>
             {company.name}
@@ -31,6 +31,7 @@ export default function CompanyCard({ company, applications, contacts }: Company
         </h2>
         <Icon name="ChevronRight" className="company-card__chevron" />
       </div>
+      <div className="company-card__foot">
       <ul className="meta-list">
         {details.map(({ icon, value }) =>
           value ? (
@@ -59,6 +60,7 @@ export default function CompanyCard({ company, applications, contacts }: Company
           )}
         </ul>
       )}
+      </div>
     </li>
   );
 }
