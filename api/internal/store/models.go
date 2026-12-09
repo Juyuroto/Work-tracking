@@ -476,12 +476,13 @@ type Profile struct {
 }
 
 type Session struct {
-	ID        int64
-	UserID    int64
-	TokenHash []byte
-	ExpiresAt time.Time
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID         int64
+	UserID     int64
+	TokenHash  []byte
+	ExpiresAt  time.Time
+	LastSeenAt time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type User struct {

@@ -35,12 +35,14 @@ create table users (
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
 );
+create unique index users_single on users ((true));
 
 create table sessions (
     id bigint generated always as identity primary key,
     user_id bigint not null references users (id) on delete cascade,
     token_hash bytea not null unique,
     expires_at timestamptz not null,
+    last_seen_at timestamptz not null default now(),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
 );

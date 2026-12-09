@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Juyuroto/Work-tracking/api/internal/http/server"
 	"github.com/Juyuroto/Work-tracking/api/internal/store"
 )
 
@@ -21,13 +21,13 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 
-	if err := run(); err != nil {
+	if err := run(os.Args[1:]); err != nil {
 		logger.Error("arrêt sur erreur", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -44,6 +44,18 @@ func run() error {
 		return err
 	}
 
+	if len(args) > 0 {
+		if args[0] != "create-user" {
+			return fmt.Errorf("commande inconnue %q (disponible : create-user)", args[0])
+		}
+		return createUser(ctx, store.NewStore(pool), args[1:], os.Stdin, os.Stderr)
+	}
+
+	api, err := server.New(store.NewStore(pool))
+	if err != nil {
+		return err
+	}
+
 	addr := os.Getenv("API_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -51,7 +63,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           newRouter(),
+		Handler:           newRouter(api),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -79,10 +91,11 @@ func run() error {
 	return nil
 }
 
-func newRouter() http.Handler {
-	r := chi.NewRouter()
-	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+func newRouter(api http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	return r
+	mux.Handle("/api/v1/", api)
+	return mux
 }

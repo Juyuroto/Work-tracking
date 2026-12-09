@@ -35,7 +35,7 @@ paths:
           description: Session ouverte
           headers:
             Set-Cookie:
-              description: wt_session=...; HttpOnly; Secure; SameSite=Strict
+              description: __Host-wt_session=...; HttpOnly; Secure; SameSite=Strict
               schema:
                 type: string
           content:
@@ -1119,7 +1119,7 @@ components:
     cookieAuth:
       type: apiKey
       in: cookie
-      name: wt_session
+      name: __Host-wt_session
       description: Session utilisateur (tous les droits).
     bearerAuth:
       type: http

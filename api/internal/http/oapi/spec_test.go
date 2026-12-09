@@ -56,3 +56,22 @@ func TestDecisionsAreSessionOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestBearerAlwaysDeclaresScopes(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromFile(specPath)
+	if err != nil {
+		t.Fatalf("chargement: %v", err)
+	}
+	for path, item := range doc.Paths.Map() {
+		for method, op := range item.Operations() {
+			if op.Security == nil {
+				continue
+			}
+			for _, req := range *op.Security {
+				if scopes, ok := req["bearerAuth"]; ok && len(scopes) == 0 {
+					t.Errorf("%s %s : bearerAuth sans scope", method, path)
+				}
+			}
+		}
+	}
+}

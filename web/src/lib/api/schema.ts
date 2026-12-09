@@ -823,7 +823,7 @@ export interface operations {
             /** @description Session ouverte */
             200: {
                 headers: {
-                    /** @description wt_session=...; HttpOnly; Secure; SameSite=Strict */
+                    /** @description __Host-wt_session=...; HttpOnly; Secure; SameSite=Strict */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };

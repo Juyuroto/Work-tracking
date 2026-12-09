@@ -10,6 +10,17 @@ import (
 	"time"
 )
 
+const countUsers = `-- name: CountUsers :one
+select count(*) from users
+`
+
+func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countUsers)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAPIToken = `-- name: CreateAPIToken :one
 insert into api_tokens (name, token_hash, scopes) values ($1, $2, $3) returning id, name, token_hash, scopes, last_used_at, revoked_at, created_at, updated_at
 `
@@ -37,7 +48,7 @@ func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) 
 }
 
 const createSession = `-- name: CreateSession :one
-insert into sessions (user_id, token_hash, expires_at) values ($1, $2, $3) returning id, user_id, token_hash, expires_at, created_at, updated_at
+insert into sessions (user_id, token_hash, expires_at) values ($1, $2, $3) returning id, user_id, token_hash, expires_at, last_seen_at, created_at, updated_at
 `
 
 type CreateSessionParams struct {
@@ -54,6 +65,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.UserID,
 		&i.TokenHash,
 		&i.ExpiresAt,
+		&i.LastSeenAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -126,7 +138,7 @@ func (q *Queries) GetAPITokenByHash(ctx context.Context, tokenHash []byte) (ApiT
 const getSessionByHash = `-- name: GetSessionByHash :one
 select s.id, s.user_id, s.expires_at, u.email
 from sessions s join users u on u.id = s.user_id
-where s.token_hash = $1 and s.expires_at > now()
+where s.token_hash = $1 and s.expires_at > now() and s.last_seen_at > now() - interval '7 days'
 `
 
 type GetSessionByHashRow struct {
@@ -250,5 +262,15 @@ where id = $1 and (last_used_at is null or last_used_at < now() - interval '1 mi
 
 func (q *Queries) TouchAPIToken(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, touchAPIToken, id)
+	return err
+}
+
+const touchSession = `-- name: TouchSession :exec
+update sessions set last_seen_at = now()
+where id = $1 and last_seen_at < now() - interval '1 minute'
+`
+
+func (q *Queries) TouchSession(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, touchSession, id)
 	return err
 }
