@@ -13,7 +13,7 @@
 }
 
 .company-detail__name {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .company-detail__actions {
@@ -68,7 +68,7 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .company-detail__info > .icon {
@@ -100,7 +100,6 @@
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
-  overflow-wrap: anywhere;
 }
 
 .company-detail__contact {
@@ -112,12 +111,6 @@
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.company-detail__contact-actions {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: var(--space-2);
 }
 
 .company-detail__empty {

@@ -2,3 +2,22 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   gap: var(--space-3);
 }
+
+.contact-list .entity-list__item {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.contact-list .entity-list__title,
+.contact-list .entity-list__meta,
+.contact-list .meta span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-list .meta {
+  min-width: 0;
+}

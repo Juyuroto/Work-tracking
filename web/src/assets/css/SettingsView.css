@@ -1,5 +1,5 @@
 .settings-view__announcement {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .settings-view__announcement:has(:not(:empty)) {

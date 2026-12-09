@@ -18,7 +18,6 @@ import { APPLICATION_KIND_LABELS, APPLICATION_STATUS_LABELS, APPLICATION_STATUSE
 import { safeHttpUrl } from '@/lib/url';
 import { APPLICATION_KIND_ICONS, APPLICATION_STATUS_ICONS } from '@/lib/visual';
 import { useAllApplications } from '@/features/candidatures/hooks';
-import ContactActions from '@/features/contacts/ContactActions';
 import { useAllContacts } from '@/features/contacts/hooks';
 import CompanyForm from './CompanyForm';
 import { useCompany, useDeleteCompany } from './hooks';
@@ -253,15 +252,12 @@ export default function CompanyDetail({ id }: { id: number }) {
                       <li key={item.id} className="card card--sunken card--interactive company-detail__contact">
                         <CompanyAvatar name={item.name} size="md" />
                         <div className="company-detail__contact-text">
-                          <h3 className="company-detail__mini-title">
+                          <h3 className="company-detail__mini-title truncate">
                             <Link className="card__link" href={`/contacts/${item.id}`}>
                               {item.name}
                             </Link>
                           </h3>
-                          {item.role && <p className="meta">{item.role}</p>}
-                        </div>
-                        <div className="company-detail__contact-actions card__action">
-                          <ContactActions contact={item} />
+                          {item.role && <p className="meta truncate">{item.role}</p>}
                         </div>
                       </li>
                     ))}

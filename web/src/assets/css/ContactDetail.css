@@ -13,7 +13,7 @@
 }
 
 .contact-detail__name {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .contact-detail__role {
@@ -64,7 +64,7 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .contact-detail__row .icon {
@@ -96,7 +96,7 @@
 
 .contact-detail__company-name {
   font-weight: var(--font-weight-bold);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .contact-detail__company-meta,
@@ -108,7 +108,7 @@
 .contact-detail__notes {
   max-width: 70ch;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .contact-detail__saved {

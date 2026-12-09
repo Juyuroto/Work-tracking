@@ -32,7 +32,7 @@
 }
 
 .application-detail__title {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .application-detail__meta {
@@ -111,7 +111,7 @@
 .application-block__strong {
   color: var(--color-title);
   font-weight: var(--font-weight-bold);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .application-block__links,
@@ -128,7 +128,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .application-block__facts .icon {
@@ -152,7 +152,7 @@
 .application-block__letter {
   max-width: var(--measure);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .application-block__letter {

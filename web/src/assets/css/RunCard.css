@@ -1,5 +1,5 @@
 .run-card {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   display: grid;
   height: 100%;
   align-content: start;

@@ -12,7 +12,6 @@ import QueryState from '@/components/ui/QueryState';
 import SearchForm from '@/components/ui/SearchForm';
 import { useAllCompanies } from '@/features/entreprises/hooks';
 import { optionalId } from '@/lib/form';
-import ContactActions from './ContactActions';
 import { useContacts } from './hooks';
 import type { ContactFilters } from './hooks';
 import '@/assets/css/ContactsView.css';
@@ -80,7 +79,6 @@ export default function ContactsView() {
                 meta: contact.role ?? '',
                 avatar: contact.name,
                 details: companyName ? [{ icon: 'Building2' as const, text: companyName }] : [],
-                badge: <ContactActions contact={contact} />,
               };
             })}
           />

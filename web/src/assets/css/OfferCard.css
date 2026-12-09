@@ -1,6 +1,6 @@
 .offer-card {
   --offer-tone: var(--score-none);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   gap: var(--space-2);
   padding: var(--space-3);
   border-top: var(--border-width-accent) solid var(--offer-tone);

@@ -3,7 +3,7 @@
   padding: var(--space-3);
   border-left: var(--border-width-accent) solid var(--pill-fg);
   border-radius: var(--radius-md);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .application-card__head {

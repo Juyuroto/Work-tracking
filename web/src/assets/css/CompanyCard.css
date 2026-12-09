@@ -9,7 +9,7 @@
   min-width: 0;
   font-size: var(--font-size-lg);
   line-height: var(--line-height-tight);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .company-card__chevron {

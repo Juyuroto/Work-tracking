@@ -18,7 +18,6 @@ import InteractionsSection from '@/features/echanges/InteractionsSection';
 import { useCompany } from '@/features/entreprises/hooks';
 import type { IconName } from '@/lib/icons.ts';
 import { safeHttpUrl } from '@/lib/url';
-import ContactActions from './ContactActions';
 import ContactForm from './ContactForm';
 import { useContact, useDeleteContact } from './hooks';
 import '@/assets/css/ContactDetail.css';
@@ -83,7 +82,6 @@ export default function ContactDetail({ id }: { id: number }) {
                 </p>
               )}
             </div>
-            <ContactActions contact={data} />
           </header>
           <div className="contact-detail__manage">
             <Button ref={editButton} icon="Pencil" aria-expanded={isEditing} aria-controls={editId} onClick={() => (isEditing ? closeEditor() : (setSavedMessage(''), setIsEditing(true)))}>
