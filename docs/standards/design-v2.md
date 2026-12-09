@@ -171,7 +171,7 @@ Entrées (8 : au-delà de 7, voir note) : Aujourd'hui `LayoutDashboard`, Offres 
 - Mobile (< 768px) : barre du bas fixe 64px, fond `bg-nav`, `elevation-3`. 5 entrées : Aujourd'hui, Offres, Candidatures, Entreprises, « Plus » (`Ellipsis`) qui ouvre une feuille depuis le bas (Contacts, Activité, Profil, Réglages, Déconnexion), 4 lignes de 56px. Chaque onglet : colonne icône 24px + libellé 12px/500, largeur 20 %, hauteur 64px.
 - États : défaut icône+texte `text-muted` (7.28:1) ; survol (desktop) fond `surface` ; actif (`aria-current="page"`) fond `accent-soft`, icône et texte `#b1b1f9`, barre latérale de 3px `accent` à gauche (desktop) ou trait de 3px au-dessus (mobile) ; focus anneau ; pressé fond `surface-raised`.
 - Note 8 > 7 entrées : acceptable car regroupées 5 + 3 en secondaire sur desktop et repliées sous « Plus » sur mobile.
-- Remplace l'en-tête actuel `.app-nav` (ligne défilante). La page garde `max-width` et marge gauche = largeur de barre.
+- Remplace l'en-tête actuel `.app-nav` (ligne défilante). La page prend toute la largeur restante (marge gauche = largeur de barre), sans `max-width`.
 
 ### 3.2 En-tête de page (`PageHeader`)
 
@@ -251,7 +251,7 @@ Blocs fond `#2a2a2a` rayon 8px aux dimensions finales de la carte (pas de saut d
 
 ## 4. Mise en page par page
 
-Conteneur : `.page` avec marge gauche = barre (desktop), padding 16px (360), 24px (768), 32px (1280), `max-width` 72rem, gap vertical 24px (32px desktop). Mobile : padding-bas = 64px (barre) + 16px.
+Conteneur : `.page` avec marge gauche = barre (desktop), padding 16px (360), 24px (768), 32px (1280), **pleine largeur : aucun `max-width` ni centrage** (demande d'Alain) ; grilles en `repeat(auto-fill, minmax(<min>, 1fr))` qui ajoutent des colonnes sur grand écran ; seuls les longs paragraphes et les champs d'un formulaire seul restent limités à ~70ch dans leur bloc pleine largeur ; gap vertical 24px (32px desktop). Mobile : padding-bas = 64px (barre) + 16px.
 
 ### 4.1 Connexion
 
