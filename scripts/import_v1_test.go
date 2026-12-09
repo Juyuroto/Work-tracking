@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -67,15 +66,11 @@ func runMain(m *testing.M) int {
 
 func v1Schema(t *testing.T) string {
 	t.Helper()
-	raw, err := os.ReadFile("../backend/db.py")
+	raw, err := os.ReadFile("testdata/v1_schema.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile(`(?s)SCHEMA = """(.*?)"""`).FindSubmatch(raw)
-	if m == nil {
-		t.Fatal("SCHEMA introuvable dans backend/db.py")
-	}
-	return string(m[1])
+	return string(raw)
 }
 
 func newV1(t *testing.T, data string) string {
