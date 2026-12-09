@@ -12,8 +12,5 @@ data/
 *.bak
 *.pem
 *.key
-__pycache__/
-.venv/
-/compose.dev.yml
 /bin/
 *.dump
