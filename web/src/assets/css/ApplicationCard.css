@@ -1,21 +1,61 @@
-.application-card {
-  display: grid;
+.application-card.card {
   gap: var(--space-2);
   padding: var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  border-left: var(--border-width-accent) solid var(--pill-fg);
+  border-radius: var(--radius-md);
   overflow-wrap: anywhere;
+}
+
+.application-card__company {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.application-card__company-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.application-card__offer {
+  display: inline-grid;
+  place-items: center;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  margin: calc((var(--size-touch) - var(--icon-sm)) / -2);
+  border-radius: var(--radius-pill);
+  color: var(--color-accent);
+}
+
+.application-card__offer:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
 }
 
 .application-card__title {
   font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
 }
 
-.application-card__meta,
+.application-card__link {
+  display: inline-block;
+  padding-block: var(--space-1);
+}
+
+.application-card__due {
+  justify-self: start;
+  font-weight: var(--font-weight-bold);
+}
+
 .application-card__next {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  align-items: flex-start;
+}
+
+.application-card__next .icon {
+  margin-top: var(--space-1);
 }
 
 .application-card__move {
@@ -24,8 +64,7 @@
   gap: var(--space-2);
 }
 
-.application-card__link {
-  display: inline-flex;
-  align-items: center;
+.application-card__move .control {
   min-height: var(--size-touch);
+  padding-block: 0;
 }

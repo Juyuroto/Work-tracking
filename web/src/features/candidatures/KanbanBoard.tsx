@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/ui/Icon';
 import LiveRegion from '@/components/ui/LiveRegion';
 import Notice from '@/components/ui/Notice';
 import { errorMessage } from '@/lib/api/errors';
 import type { Application, ApplicationStatus } from '@/lib/api/types';
 import { todayInParis } from '@/lib/format';
 import { APPLICATION_STATUS_LABELS, APPLICATION_STATUSES } from '@/lib/labels';
+import { APPLICATION_STATUS_ICONS } from '@/lib/visual';
 import ApplicationCard from './ApplicationCard';
 import { useMoveApplication } from './hooks';
 import { groupByStatus } from './kanban';
@@ -57,17 +59,32 @@ export default function KanbanBoard({ applications, companyNames, statusFilter }
       <LiveRegion className="sr-only">
         <span key={announcement.count}>{announcement.message}</span>
       </LiveRegion>
-      <div className="kanban-board">
+      <div className={statusFilter ? 'kanban-board kanban-board--single' : 'kanban-board'}>
         {visible.map((status) => {
           const titleId = `kanban-${status}`;
           return (
-            <section className="kanban-board__column" key={status} aria-labelledby={titleId}>
-              <h2 className="kanban-board__title" id={titleId}>
-                {APPLICATION_STATUS_LABELS[status]}
-                <span className="kanban-board__count"> ({columns[status].length})</span>
-              </h2>
+            <section
+              className={columns[status].length === 0 ? `card card--sunken kanban-board__column kanban-board__column--empty tone-${status}` : `card card--sunken kanban-board__column tone-${status}`}
+              key={status}
+              aria-labelledby={titleId}
+            >
+              <header className="kanban-board__header">
+                <span className="icon-pill icon-pill--sm">
+                  <Icon name={APPLICATION_STATUS_ICONS[status]} size="sm" />
+                </span>
+                <h2 className="kanban-board__title" id={titleId}>
+                  {APPLICATION_STATUS_LABELS[status]}
+                </h2>
+                <span className="kanban-board__count">
+                  <span className="sr-only">Nombre de candidatures : </span>
+                  {columns[status].length}
+                </span>
+              </header>
               {columns[status].length === 0 ? (
-                <p className="kanban-board__empty">Aucune candidature</p>
+                <p className="kanban-board__empty">
+                  <Icon name="Inbox" size="sm" />
+                  Aucune
+                </p>
               ) : (
                 <ul className="kanban-board__cards">
                   {columns[status].map((application) => (

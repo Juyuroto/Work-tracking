@@ -8,7 +8,7 @@ export default function NewApplicationView({ defaultCompanyId }: { defaultCompan
   const router = useRouter();
   return (
     <>
-      <PageHeader title="Nouvelle candidature" />
+      <PageHeader title="Nouvelle candidature" icon="PenLine" />
       <ApplicationForm
         defaultCompanyId={defaultCompanyId}
         cancelHref="/candidatures"

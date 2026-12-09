@@ -3,9 +3,13 @@ import { useState } from 'react';
 import type { Ref } from 'react';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
+import CompanyAvatar from '@/components/ui/CompanyAvatar';
+import Icon from '@/components/ui/Icon';
 import type { Application, ApplicationStatus } from '@/lib/api/types';
 import { formatDay } from '@/lib/format';
 import { APPLICATION_KIND_LABELS, APPLICATION_STATUS_LABELS, APPLICATION_STATUSES } from '@/lib/labels';
+import { safeHttpUrl } from '@/lib/url';
+import { APPLICATION_KIND_ICONS } from '@/lib/visual';
 import { isDue } from './kanban';
 import '@/assets/css/ApplicationCard.css';
 
@@ -20,23 +24,55 @@ interface ApplicationCardProps {
 export default function ApplicationCard({ application, companyName, today, statusRef, onMove }: ApplicationCardProps) {
   const [target, setTarget] = useState<ApplicationStatus>(application.status);
   const due = isDue(application.next_action_on, today);
+  const offerUrl = application.url ? safeHttpUrl(application.url) : undefined;
+  const nextAction = [application.next_action, application.next_action_on && formatDay(application.next_action_on)].filter(Boolean).join(' · ');
   return (
-    <article className="application-card">
-      <h3 className="application-card__title">
-        <Link className="application-card__link" href={`/candidatures/${application.id}`}>{application.title}</Link>
+    <article className={`application-card card card--interactive tone-${application.status}`}>
+      <div className="application-card__company">
+        <CompanyAvatar name={companyName ?? application.title} size="sm" />
+        <span className="application-card__company-name truncate">{companyName}</span>
+        {offerUrl && (
+          <a
+            className="application-card__offer card__action"
+            href={offerUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Offre d’origine de ${application.title} (nouvel onglet)`}
+          >
+            <Icon name="ExternalLink" size="sm" />
+          </a>
+        )}
+      </div>
+      <h3 className="application-card__title clamp-2">
+        <Link className="application-card__link card__link" href={`/candidatures/${application.id}`}>{application.title}</Link>
       </h3>
-      <p className="application-card__meta">
-        {[companyName, APPLICATION_KIND_LABELS[application.kind], application.applied_on && `Envoyée le ${formatDay(application.applied_on)}`]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      {(application.next_action || application.next_action_on) && (
-        <p className="application-card__next">
-          {due && <Badge tone="warning">À faire</Badge>}{' '}
-          {[application.next_action, application.next_action_on && formatDay(application.next_action_on)].filter(Boolean).join(' · ')}
+      {due && (
+        <p className="application-card__due">
+          <Badge tone="warning" icon="AlarmClock">
+            À faire
+          </Badge>
         </p>
       )}
-      <div className="application-card__move">
+      <div className="meta-list">
+        <Badge tone="neutral" icon={APPLICATION_KIND_ICONS[application.kind]}>
+          {APPLICATION_KIND_LABELS[application.kind]}
+        </Badge>
+        {application.applied_on && (
+          <span className="meta">
+            <Icon name="Send" size="sm" />
+            <span className="sr-only">Envoyée le </span>
+            {formatDay(application.applied_on)}
+          </span>
+        )}
+      </div>
+      {nextAction && (
+        <p className="meta application-card__next">
+          <Icon name="CalendarClock" size="sm" />
+          <span className="sr-only">Prochaine action : </span>
+          {nextAction}
+        </p>
+      )}
+      <div className="application-card__move card__action">
         <select
           ref={statusRef}
           className="control"
@@ -50,9 +86,14 @@ export default function ApplicationCard({ application, companyName, today, statu
             </option>
           ))}
         </select>
-        <Button aria-label={`Déplacer ${application.title}`} disabled={target === application.status} onClick={() => onMove(target)}>
-          Déplacer
-        </Button>
+        <Button
+          icon="MoveRight"
+          iconOnly
+          variant="secondary"
+          aria-label={`Déplacer ${application.title}`}
+          disabled={target === application.status}
+          onClick={() => onMove(target)}
+        />
       </div>
     </article>
   );
