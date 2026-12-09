@@ -6,7 +6,7 @@ import Field from '@/components/ui/Field';
 import Icon from '@/components/ui/Icon';
 import type { IconName } from '@/lib/icons.ts';
 import { OFFER_KIND_LABELS, OFFER_STATUS_LABELS } from '@/lib/labels';
-import { filtersFromForm, MIN_SCORE_CHOICES } from './filters';
+import { activeFilterCount, filtersFromForm, MIN_SCORE_CHOICES } from './filters';
 import type { OfferFilters as Filters } from './filters';
 import '@/assets/css/OfferFilters.css';
 
@@ -26,7 +26,21 @@ export default function OfferFilters({ filters, onChange }: OfferFiltersProps) {
     onChange(filtersFromForm(new FormData(event.currentTarget)));
   }
 
+  const active = activeFilterCount(filters);
+
   return (
+    <details className="offer-filters-wrap">
+      <summary className="offer-filters-wrap__summary">
+        <Icon name="SlidersHorizontal" size="sm" />
+        Filtres
+        {active > 0 && (
+          <span className="offer-filters-wrap__count">
+            {active}
+            <span className="sr-only"> actif{active > 1 ? 's' : ''}</span>
+          </span>
+        )}
+        <Icon name="ChevronDown" size="sm" className="offer-filters-wrap__chevron" />
+      </summary>
     <form className="offer-filters" onSubmit={handleSubmit} role="search" aria-label="Filtrer les offres">
       <Field label="Recherche" icon="Search">
         {(props) => (
@@ -36,7 +50,7 @@ export default function OfferFilters({ filters, onChange }: OfferFiltersProps) {
       <Field label="Statut" icon="Sparkles">
         {(props) => (
           <select {...props} className="control" name="status" defaultValue={filters.status}>
-            <option value="">Tous</option>
+            <option value="">Tous statuts</option>
             {Object.entries(OFFER_STATUS_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -48,7 +62,7 @@ export default function OfferFilters({ filters, onChange }: OfferFiltersProps) {
       <Field label="Type" icon="GraduationCap">
         {(props) => (
           <select {...props} className="control" name="kind" defaultValue={filters.kind}>
-            <option value="">Tous</option>
+            <option value="">Tous types</option>
             {Object.entries(OFFER_KIND_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -62,7 +76,7 @@ export default function OfferFilters({ filters, onChange }: OfferFiltersProps) {
           <select {...props} className="control" name="min_score" defaultValue={String(filters.minScore)}>
             {MIN_SCORE_CHOICES.map((score) => (
               <option key={score} value={score}>
-                {score === 0 ? 'Aucun' : `${score} et plus`}
+                {score === 0 ? 'Tout score' : `Score ${score}+`}
               </option>
             ))}
           </select>
@@ -84,9 +98,10 @@ export default function OfferFilters({ filters, onChange }: OfferFiltersProps) {
       </fieldset>
       <div className="offer-filters__submit">
         <Button type="submit" variant="primary" icon="Search">
-          Rechercher
+          Filtrer
         </Button>
       </div>
     </form>
+    </details>
   );
 }

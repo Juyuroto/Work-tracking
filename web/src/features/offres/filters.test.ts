@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countLabel, DEFAULT_FILTERS, filtersFromForm, offersQuery, PAGE_SIZE } from './filters.ts';
+import { activeFilterCount, countLabel, DEFAULT_FILTERS, filtersFromForm, offersQuery, PAGE_SIZE } from './filters.ts';
 
 function formData(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -42,4 +42,9 @@ test('countLabel accorde au pluriel et signale la suite', () => {
   assert.equal(countLabel(0, false), 'Aucune offre ne correspond à ces filtres.');
   assert.equal(countLabel(1, false), '1 offre affichée.');
   assert.equal(countLabel(20, true), '20 offres affichées, d’autres sont disponibles.');
+});
+
+test('activeFilterCount ignore les valeurs par défaut', () => {
+  assert.equal(activeFilterCount(DEFAULT_FILTERS), 0);
+  assert.equal(activeFilterCount({ status: '', kind: 'stage', minScore: 60, q: 'go', sort: 'recent' }), 5);
 });

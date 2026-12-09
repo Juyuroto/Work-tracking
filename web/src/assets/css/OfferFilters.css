@@ -2,19 +2,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--elevation-1);
+  gap: var(--space-2);
+  padding: var(--space-3);
 }
 
 .offer-filters > .field {
-  flex: 1 1 10rem;
+  flex: 1 1 9rem;
 }
 
 .offer-filters > .field:first-child {
-  flex: 2 1 16rem;
+  flex: 2 1 14rem;
 }
 
 .offer-filters__sort {
@@ -83,4 +80,75 @@
 .offer-filters__submit {
   display: grid;
   flex: 0 0 auto;
+}
+
+.offer-filters-wrap {
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-1);
+}
+
+.offer-filters-wrap__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch);
+  padding: 0 var(--space-4);
+  color: var(--color-title);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+
+.offer-filters-wrap__summary::-webkit-details-marker {
+  display: none;
+}
+
+.offer-filters-wrap__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--icon-lg);
+  height: var(--icon-lg);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.offer-filters-wrap__chevron {
+  margin-left: auto;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.offer-filters-wrap[open] .offer-filters-wrap__chevron {
+  transform: rotate(180deg);
+}
+
+.offer-filters .field__label,
+.offer-filters__legend {
+  position: absolute;
+  width: var(--border-width);
+  height: var(--border-width);
+  margin: calc(var(--border-width) * -1);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.offer-filters__sort {
+  position: relative;
+}
+
+@supports selector(::details-content) {
+  @media (min-width: 1024px) {
+    .offer-filters-wrap::details-content {
+      content-visibility: visible;
+    }
+
+    .offer-filters-wrap__summary {
+      display: none;
+    }
+  }
 }

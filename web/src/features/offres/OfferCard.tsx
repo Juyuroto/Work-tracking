@@ -9,14 +9,13 @@ import Notice from '@/components/ui/Notice';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { errorMessage } from '@/lib/api/errors';
 import type { Offer } from '@/lib/api/types';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatDay, formatRelative } from '@/lib/format';
 import { OFFER_KIND_LABELS, OFFER_REMOTE_LABELS } from '@/lib/labels';
 import { scoreLevel } from '@/lib/score';
 import { safeHttpUrl } from '@/lib/url';
 import { OFFER_KIND_ICONS, offerSourceIcon, REMOTE_ICONS } from '@/lib/visual';
 import DiscardForm from './DiscardForm';
 import { useDiscardOffer, useRetainOffer } from './hooks';
-import { relativeTime } from './relativeDate';
 import ScoreBadge from './ScoreBadge';
 import '@/assets/css/OfferCard.css';
 
@@ -30,7 +29,7 @@ interface OfferCardProps {
   onAnnounce: (announcement: OfferAnnouncement) => void;
 }
 
-const LONG_REASON = 110;
+const VISIBLE_TECH = 4;
 
 export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   const [isDiscarding, setIsDiscarding] = useState(false);
@@ -41,7 +40,13 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   const discardFormId = useId();
   const titleId = `offer-${offer.id}-title`;
   const dateIso = offer.found_at ?? offer.published_on ?? offer.created_at;
-  const isLongReason = (offer.score_reason?.length ?? 0) > LONG_REASON;
+  const dateDetails = [
+    offer.published_on && `Publiée le ${formatDay(offer.published_on)}`,
+    offer.found_at && `Trouvée le ${formatDate(offer.found_at)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const hiddenTech = Math.max(0, offer.tech.length - VISIBLE_TECH);
 
   function handleRetain() {
     retain.mutate(undefined, {
@@ -107,30 +112,29 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
         )}
       </ul>
 
-      {offer.score_reason &&
-        (isLongReason ? (
-          <details className="offer-card__reason">
-            <summary className="offer-card__reason-summary">
-              <Icon name="Info" size="sm" />
-              <span>Raison du score</span>
-              <Icon name="ChevronDown" size="sm" className="offer-card__reason-chevron" />
-            </summary>
-            <p>{offer.score_reason}</p>
-          </details>
-        ) : (
-          <p className="offer-card__reason offer-card__reason--short">
+      {offer.score_reason && (
+        <details className="offer-card__reason">
+          <summary className="offer-card__reason-summary">
             <Icon name="Info" size="sm" />
-            <span>{offer.score_reason}</span>
-          </p>
-        ))}
+            <span>Raison du score</span>
+            <Icon name="ChevronDown" size="sm" className="offer-card__reason-chevron" />
+          </summary>
+          <p>{offer.score_reason}</p>
+        </details>
+      )}
 
       {offer.tech.length > 0 && (
-        <ul className="chip-list" aria-label="Technologies">
-          {offer.tech.map((tech) => (
-            <li className="chip" key={tech}>
+        <ul className="chip-list offer-card__tech" aria-label="Technologies">
+          {offer.tech.map((tech, index) => (
+            <li className={index < VISIBLE_TECH ? 'chip' : 'chip offer-card__tech-item--extra'} key={tech}>
               {tech}
             </li>
           ))}
+          {hiddenTech > 0 && (
+            <li className="chip" aria-hidden="true">
+              +{hiddenTech}
+            </li>
+          )}
         </ul>
       )}
 
@@ -142,9 +146,10 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
         </span>
         <span className="meta">
           <Icon name="Clock" size="sm" />
-          <time dateTime={dateIso} title={formatDate(dateIso)}>
-            {relativeTime(dateIso)}
+          <time dateTime={dateIso} title={dateDetails || formatDate(dateIso)}>
+            {formatRelative(dateIso)}
           </time>
+          {dateDetails && <span className="sr-only"> ({dateDetails})</span>}
         </span>
       </p>
 

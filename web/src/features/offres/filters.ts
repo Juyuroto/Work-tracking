@@ -50,3 +50,13 @@ export function countLabel(count: number, hasMore: boolean): string {
   const plural = count > 1 ? 's' : '';
   return `${count} offre${plural} affichée${plural}${hasMore ? ', d’autres sont disponibles' : ''}.`;
 }
+
+export function activeFilterCount(filters: OfferFilters): number {
+  return [
+    filters.q !== '',
+    filters.kind !== '',
+    filters.minScore > 0,
+    filters.status !== DEFAULT_FILTERS.status,
+    filters.sort !== DEFAULT_FILTERS.sort,
+  ].filter(Boolean).length;
+}

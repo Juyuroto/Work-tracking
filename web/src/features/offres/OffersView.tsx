@@ -65,7 +65,7 @@ export default function OffersView() {
         error={isFetchNextPageError ? null : error}
         onRetry={() => void refetch()}
         skeleton={
-          <div className="grid-cards offers-view__skeletons" aria-hidden="true">
+          <div className="grid-cards offers-view__grid offers-view__skeletons" aria-hidden="true">
             <Skeleton shape="card" count={6} />
           </div>
         }
@@ -74,7 +74,7 @@ export default function OffersView() {
           <EmptyState icon="SearchX" title="Aucune offre" description="Aucune offre ne correspond à ces filtres." />
         )}
         {offers.length > 0 && (
-          <ul className="grid-cards">
+          <ul className="grid-cards offers-view__grid">
             {offers.map((offer) => (
               <li className="offers-view__item" key={offer.id}>
                 <OfferCard offer={offer} onAnnounce={setAnnouncement} />

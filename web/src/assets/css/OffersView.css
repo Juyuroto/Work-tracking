@@ -49,3 +49,8 @@
   display: grid;
   min-width: 0;
 }
+
+.offers-view__grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-3);
+}
