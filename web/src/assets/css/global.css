@@ -1,0 +1,15 @@
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  line-height: var(--font-line-height);
+}
+
+main {
+  padding: var(--space-8) var(--space-4);
+}
