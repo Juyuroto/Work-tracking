@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
-import Checkbox from '@/components/ui/Checkbox';
 import FormFeedback from '@/components/ui/FormFeedback';
+import Icon from '@/components/ui/Icon';
 import TextField from '@/components/ui/TextField';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import type { Scope, TokenCreated } from '@/lib/api/types';
 import { useCreateToken } from './hooks';
-import { ALL_SCOPES, SCOPE_LABELS, toggleScope, tokenBody, validateToken } from './scopes';
+import { ALL_SCOPES, SCOPE_ICONS, SCOPE_LABELS, toggleScope, tokenBody, validateToken } from './scopes';
 import '@/assets/css/TokenForm.css';
 
 export default function TokenForm({ onCreated }: { onCreated: (created: TokenCreated) => void }) {
@@ -23,12 +23,13 @@ export default function TokenForm({ onCreated }: { onCreated: (created: TokenCre
       onCreated(created);
       create.reset();
       form.reset();
+      setScopes(ALL_SCOPES);
     },
   });
   const scopesError = form.errors.scopes;
 
   return (
-    <form className="token-form" onSubmit={form.handleSubmit} noValidate>
+    <form className="token-form card" onSubmit={form.handleSubmit} noValidate>
       <TextField label="Nom du jeton" required value={form.values.name} onChange={form.setField('name')} error={form.errors.name} hint="Par exemple « agent VPS »." />
       <fieldset className="token-form__scopes" aria-describedby={scopesError ? 'token-scopes-error' : undefined}>
         <legend className="token-form__legend">Droits accordés (au moins un obligatoire)</legend>
@@ -37,17 +38,26 @@ export default function TokenForm({ onCreated }: { onCreated: (created: TokenCre
             {scopesError}
           </p>
         )}
-        {ALL_SCOPES.map((scope) => (
-          <Checkbox
-            key={scope}
-            label={SCOPE_LABELS[scope]}
-            checked={scopes.includes(scope)}
-            onChange={(event) => {
-              form.clearError('scopes');
-              setScopes((current) => toggleScope(current, scope, event.target.checked));
-            }}
-          />
-        ))}
+        <div className="token-form__grid">
+          {ALL_SCOPES.map((scope) => (
+            <label className="scope-tile" key={scope}>
+              <input
+                className="scope-tile__input"
+                type="checkbox"
+                checked={scopes.includes(scope)}
+                onChange={(event) => {
+                  form.clearError('scopes');
+                  setScopes((current) => toggleScope(current, scope, event.target.checked));
+                }}
+              />
+              <span className="scope-tile__icon icon-pill icon-pill--sm">
+                <Icon name={SCOPE_ICONS[scope]} size="sm" />
+              </span>
+              <span className="scope-tile__label">{SCOPE_LABELS[scope]}</span>
+              <Icon name="Check" size="sm" className="scope-tile__mark" />
+            </label>
+          ))}
+        </div>
       </fieldset>
       <FormFeedback
         errors={form.errors}
@@ -57,7 +67,7 @@ export default function TokenForm({ onCreated }: { onCreated: (created: TokenCre
         savedMessage=""
       />
       <div>
-        <Button type="submit" variant="primary" pending={form.isPending} pendingLabel="Création…">
+        <Button type="submit" variant="primary" icon="Plus" pending={form.isPending} pendingLabel="Création…">
           Créer le jeton
         </Button>
       </div>

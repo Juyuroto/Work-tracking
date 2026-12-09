@@ -9,3 +9,9 @@
   background: var(--tone-success-bg);
   color: var(--tone-success-fg);
 }
+
+.settings-view__stack {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}

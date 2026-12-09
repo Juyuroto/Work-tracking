@@ -1,5 +1,6 @@
 import type { FieldErrors } from '../../lib/api/errors.ts';
 import type { Scope, TokenCreate } from '@/lib/api/types.ts';
+import type { IconName } from '@/lib/icons.ts';
 
 export const ALL_SCOPES: Scope[] = ['offers:read', 'offers:write', 'profile:read', 'runs:write', 'applications:read'];
 
@@ -9,6 +10,14 @@ export const SCOPE_LABELS: Record<Scope, string> = {
   'profile:read': 'Lire le profil',
   'runs:write': 'Enregistrer les passages de l’agent',
   'applications:read': 'Lire les candidatures',
+};
+
+export const SCOPE_ICONS: Record<Scope, IconName> = {
+  'offers:read': 'Search',
+  'offers:write': 'Pencil',
+  'profile:read': 'UserRound',
+  'runs:write': 'Bot',
+  'applications:read': 'Kanban',
 };
 
 export function toggleScope(selected: Scope[], scope: Scope, checked: boolean): Scope[] {
