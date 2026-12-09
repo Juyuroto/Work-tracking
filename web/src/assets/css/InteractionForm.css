@@ -1,0 +1,93 @@
+.interaction-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.interaction-form__wide {
+  grid-column: 1 / -1;
+}
+
+.interaction-form__kinds {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.interaction-form__legend {
+  padding: 0;
+  color: var(--color-title);
+  font-weight: var(--font-weight-medium);
+}
+
+.interaction-form__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.interaction-chip {
+  position: relative;
+  display: inline-flex;
+}
+
+.interaction-chip__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.interaction-chip__face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width-strong) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-title);
+  transition: var(--transition-colors);
+}
+
+.interaction-chip__input:hover + .interaction-chip__face {
+  background: var(--color-surface-hover);
+}
+
+.interaction-chip__input:checked + .interaction-chip__face {
+  border-color: var(--pill-fg);
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+  font-weight: var(--font-weight-bold);
+}
+
+.interaction-chip__input:focus-visible + .interaction-chip__face {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.interaction-chip__check {
+  display: none;
+}
+
+.interaction-chip__input:checked + .interaction-chip__face .interaction-chip__check {
+  display: inline-flex;
+}
+
+.interaction-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}

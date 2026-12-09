@@ -1,17 +1,21 @@
 'use client';
 
+import { useId } from 'react';
 import Button from '@/components/ui/Button';
 import FormFeedback from '@/components/ui/FormFeedback';
+import Icon from '@/components/ui/Icon';
 import SelectField from '@/components/ui/SelectField';
 import TextField from '@/components/ui/TextField';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import type { Application, Contact, Interaction } from '@/lib/api/types';
 import { todayInParis } from '@/lib/format';
-import { INTERACTION_KIND_LABELS, options } from '@/lib/labels';
-import { emptyInteraction, interactionToValues, validateInteraction, valuesToInteraction } from './form';
+import { INTERACTION_KIND_LABELS } from '@/lib/labels';
+import { INTERACTION_ICONS } from '@/lib/visual';
+import { KIND_TONES } from './kinds';
+import { INTERACTION_KINDS, emptyInteraction, interactionToValues, validateInteraction, valuesToInteraction } from './form';
 import { useSaveInteraction } from './hooks';
 import type { InteractionScope } from './hooks';
-import '@/assets/css/EntityForm.css';
+import '@/assets/css/InteractionForm.css';
 
 interface InteractionFormProps {
   scope: InteractionScope;
@@ -21,9 +25,11 @@ interface InteractionFormProps {
   companyNames: Map<number, string>;
   onSaved: () => void;
   onCancel?: () => void;
+  ariaLabel: string;
 }
 
-export default function InteractionForm({ scope, interaction, applications, contacts, companyNames, onSaved, onCancel }: InteractionFormProps) {
+export default function InteractionForm({ scope, interaction, applications, contacts, companyNames, onSaved, onCancel, ariaLabel }: InteractionFormProps) {
+  const kindName = useId();
   const mutation = useSaveInteraction(interaction?.id);
   const form = useEntityForm({
     initial: interaction
@@ -41,7 +47,7 @@ export default function InteractionForm({ scope, interaction, applications, cont
   const { values, setField, errors } = form;
 
   return (
-    <form className="entity-form" onSubmit={form.handleSubmit} noValidate>
+    <form className="interaction-form" aria-label={ariaLabel} onSubmit={form.handleSubmit} noValidate>
       {scope.applicationId === undefined && (
         <SelectField
           label="Candidature"
@@ -63,15 +69,46 @@ export default function InteractionForm({ scope, interaction, applications, cont
           options={contacts.map((item) => ({ value: item.id, label: item.name }))}
         />
       )}
-      <TextField label="Date" type="date" required value={values.happened_on} onChange={setField('happened_on')} error={errors.happened_on} />
-      <SelectField label="Type" value={values.kind} onChange={setField('kind')} error={errors.kind} options={options(INTERACTION_KIND_LABELS)} />
-      <TextField label="Résumé" multiline value={values.summary} onChange={setField('summary')} error={errors.summary} />
-      <FormFeedback errors={errors} unplaced={form.unplaced} error={form.error} isSaved={false} savedMessage="" />
-      <div className="entity-form__actions">
-        <Button type="submit" variant="primary" pending={form.isPending} pendingLabel="Enregistrement…">
+      <TextField label="Date" icon="Calendar" type="date" required value={values.happened_on} onChange={setField('happened_on')} error={errors.happened_on} />
+      <fieldset className="interaction-form__kinds interaction-form__wide">
+        <legend className="interaction-form__legend">Type</legend>
+        <div className="interaction-form__chips">
+          {INTERACTION_KINDS.map((kind) => (
+            <label key={kind} className={`interaction-chip tone-${KIND_TONES[kind]}`}>
+              <input
+                className="interaction-chip__input"
+                type="radio"
+                name={kindName}
+                value={kind}
+                checked={values.kind === kind}
+                onChange={() => setField('kind')(kind)}
+              />
+              <span className="interaction-chip__face">
+                <Icon name={INTERACTION_ICONS[kind]} />
+                {INTERACTION_KIND_LABELS[kind]}
+                <span className="interaction-chip__check">
+                  <Icon name="Check" size="sm" />
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="interaction-form__wide">
+        <TextField label="Résumé" icon="FileText" multiline value={values.summary} onChange={setField('summary')} error={errors.summary} />
+      </div>
+      <div className="interaction-form__wide">
+        <FormFeedback errors={errors} unplaced={form.unplaced} error={form.error} isSaved={false} savedMessage="" />
+      </div>
+      <div className="interaction-form__actions interaction-form__wide">
+        <Button type="submit" variant="primary" icon={interaction ? 'Save' : 'Plus'} pending={form.isPending} pendingLabel="Enregistrement…">
           {interaction ? 'Enregistrer l’échange' : 'Ajouter l’échange'}
         </Button>
-        {onCancel && <Button onClick={onCancel}>Annuler</Button>}
+        {onCancel && (
+          <Button icon="X" onClick={onCancel}>
+            Annuler
+          </Button>
+        )}
       </div>
     </form>
   );
