@@ -5,8 +5,10 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 ## État
 
 - Branche `v2`, créée le 2026-12-09 depuis `main` (`992779d`).
-- Étape en cours (SPEC §11) : **7. Front : connexion, Offres, Profil, Activité, puis Candidatures/Entreprises/Contacts, puis Aujourd'hui, Réglages.**
+- Étape en cours (SPEC §11) : **9. Dossier `agent/`** (reste de l'étape 8 : la partie CI de SPEC §10, voir « Étape 8 » plus bas).
 - Fini :
+  - Étape 8 (`cb7dce0`..`89cd1ce`) : images `api` (distroless nonroot, binaires `/api` et `/import-v1`) et `web` (Next standalone, `node`), `deploy/compose.yml` durci, `deploy/Caddyfile`, rôle Postgres applicatif, `deploy/backup.sh` + unités systemd, `scripts/import_v1.go` testé (testcontainers), `make up/down/logs`. Stack de prod testée en local de bout en bout (projet `worktracking-test`, puis supprimé) : migrations, connexion via Caddy, cookie `__Host-`, CSP à nonce, HSTS unique, en-têtes `/api`, `/metrics` en 404, HTTP→HTTPS, web sans accès à Postgres.
+  - Avant l'étape 8 : passe « scroll minimal » (`03ea7c9`..`66b1372`) et retrait des boutons mail/appel des cartes contact (`89596df`, demande d'Alain : les coordonnées restent dans la fiche contact).
   - Étape 7, passe A : socle du front (TanStack Query, client `openapi-fetch`, proxy d'auth, CSP à nonce, en-têtes, rewrite `/api` en dev, thème sombre) + pages Connexion, Offres, Profil, Activité.
   - Étape 7, passe B : Candidatures (kanban + création + fiche), Entreprises, Contacts, Échanges (sur les fiches candidature et contact).
   - Étape 7, passe C : Aujourd'hui (`/`, arrivée après connexion) et Réglages (`/reglages`, jetons API). Front fonctionnellement complet.
@@ -127,6 +129,15 @@ Endpoints (étape 5) :
 CLI `wt` (étape 6) :
 - Bibliothèque standard seulement (`flag`), méthodes brutes du client généré ; renvoie tel quel le JSON de l'API (validation des valeurs faite par l'API → 422 renvoyé en JSON).
 - Env obligatoires : `WT_URL` (origine sans `/api/v1`, `/` final toléré ; `http://` refusé sauf boucle locale, pour que le jeton ne circule jamais en clair) et `WT_TOKEN`. Le jeton n'apparaît jamais dans une sortie. `--id` ≤ 0 → erreur d'usage.
+- **Étape 8 (déploiement)** :
+  - Contexte de build de l'API = racine (`go.mod`), image `gcr.io/distroless/static:nonroot` avec `/api` (entrée) et `/import-v1`. Web : `output: 'standalone'`, `API_BASE_URL` absent au build (sinon le rewrite `/api` serait figé dans l'image).
+  - Postgres : `POSTGRES_USER=worktracking` reste superuser (init, `backup.sh`) ; l'API et l'import utilisent `worktracking_app` (NOSUPERUSER, propriétaire de la base), créé par `deploy/postgres-init/10-app-role.sh` **uniquement au premier démarrage** (volume vide). `pg_trgm` et `citext` sont des extensions « trusted » : le propriétaire de la base peut les créer.
+  - Réseaux : `backend` en `internal: true` (postgres, api) et `frontend` (caddy, api, web) ; seul Caddy publie des ports.
+  - Caddy : `header >Strict-Transport-Security` (le `>` remplace l'en-tête de Next au lieu de le doubler) ; en-têtes `nosniff`, `no-referrer`, `no-store`, CSP `default-src 'none'` sur `/api/*` ; `/metrics` en 404. Montages en `:z` (SELinux de Fedora, sans effet ailleurs).
+  - Sauvegarde : `deploy/backup.sh` (`pg_dump -Fc`, rotation 14 jours, dumps en 600) ; unité `User=worktracking` avec `StateDirectory=worktracking-backups` (`/var/lib/worktracking-backups`), `UMask=0077`, `NoNewPrivileges=yes`. L'utilisateur doit être dans le groupe docker, donc root de fait : `deploy/` doit appartenir à root et ne pas être modifiable par d'autres. Recommandé : une copie hors VPS (chiffrée).
+  - Import v1 (ponctuel) : `docker compose -f deploy/compose.yml --env-file deploy/.env run --rm --entrypoint /import-v1 -v /chemin/copie-v1.db:/in/v1.db:ro,z api -sqlite /in/v1.db` (après un premier `make up`, qui applique les migrations). Idempotent par clés naturelles (la k-ième ligne v1 d'une clé ↔ la k-ième ligne v2) ; une ligne modifiée dans v2 après import serait recréée par un second import. Les échanges v1 sans candidature sont ignorés et comptés (décision d'Alain).
+  - Risques résiduels acceptés (audit secu) : Caddy tourne en root dans son conteneur (`cap_drop: ALL` + `NET_BIND_SERVICE`, `read_only`, `no-new-privileges`) ; option : `userns-remap` dans le démon Docker du VPS. Les IP du bridge restent joignables depuis l'hôte : sur le VPS, interdire à `claude-runner` les ports internes (`nft add rule inet filter output meta skuid "claude-runner" tcp dport { 3000, 5432, 8080 } reject`) et **ne pas** mettre `claude-runner` dans le groupe docker ; l'API fait confiance à `X-Forwarded-For` (rate limit du login contournable en appel direct, d'où la règle).
+  - Reste de l'étape 8 (SPEC §10) : dans la CI, build des images, scan Trivy (échec sur CRITICAL), push GHCR sur `main` ; épingler les images (tag précis + digest) avec une mise à jour automatique (Dependabot, à valider par Alain).
 - **Étape 9** : Caddy en `tls internal` signe avec sa propre autorité ; sur le VPS, `wt` doit lui faire confiance : soit installer le certificat racine de Caddy dans le magasin système, soit `SSL_CERT_FILE=/chemin/caddy-root.crt` dans l'`EnvironmentFile` du service (Go lit cette variable sous Linux).
 - **Étape 9, décisions d'Alain (2026-12-10)** : l'app tourne sur le même VPS que le Claude Code qui exécute l'agent, et c'est Claude qui va chercher les données (les offres ; « Retenir » crée l'entreprise et la candidature, contacts et échanges restent manuels). Écart à la SPEC (Discord est en « V2 ») : notification Discord **en envoi seul** par webhook, pour avertir Alain. `run.sh` poste à la fin de chaque passage les nouvelles offres au-dessus du seuil et le résumé ; l'URL du webhook est un secret (`DISCORD_WEBHOOK_URL` dans l'`EnvironmentFile` de l'agent sur le VPS, valeur factice seulement dans le repo) ; si la variable est vide, pas d'envoi ; un échec d'envoi ne fait pas échouer le run. Lecture des messages et réponses (bot Discord) : plus tard, après la mise en ligne.
 - Succès = 2xx (200 et 201 pour `offers add`) : corps JSON sur stdout + retour à la ligne. Erreur : `{"error","status","problem"}` sur stderr (`error` = `detail` du problem, sinon `title`, sinon la ligne de statut ; `status` 0 pour une erreur réseau ou de saisie ; `problem` null sans corps JSON). Codes de sortie : 0 succès ; 1 erreur API, réseau ou entrée ; 2 syntaxe ou environnement (sans requête réseau). `wt help` : usage en texte sur stdout.
@@ -187,14 +198,16 @@ Incohérences relevées dans SPEC.md :
 
 ## Bloquants pour Alain
 
-- **Créer et commiter `deploy/.env.example`** (le sandbox de Claude refuse tout fichier `.env.*`, même un exemple). Contenu :
+- **Créer et commiter `deploy/.env.example`** (les réglages de Claude refusent tout fichier `.env.*`, même un exemple). Contenu :
   ```
   BIND_ADDR=127.0.0.1
   DOMAIN=worktracking.example.test
   POSTGRES_PASSWORD=change-me
+  POSTGRES_APP_PASSWORD=change-me
   ```
-  (`BIND_ADDR` : interface d'écoute de Caddy ; `DOMAIN` : nom servi en `tls internal` ; `POSTGRES_PASSWORD` : `openssl rand -hex 32`.)
+  (`BIND_ADDR` : interface d'écoute de Caddy ; `DOMAIN` : nom servi en `tls internal` ; les deux mots de passe en `openssl rand -hex 32`, car ils sont insérés tels quels dans `DATABASE_URL`, sans encodage.)
   Puis `git add deploy/.env.example && git commit -m "[CONFIG] Add deploy env example"`.
+- **Avant le déploiement sur le VPS** : choisir `BIND_ADDR` (127.0.0.1 derrière un tunnel, IP VPN, ou IP publique) ; avec `tls internal`, ton navigateur doit faire confiance à l'autorité de Caddy (`docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt`), sinon avertissement à chaque visite.
 - Optionnel : `sudo dnf install postgresql` pour avoir `psql` sur l'hôte (sinon `docker compose -f deploy/compose.dev.yml exec postgres psql -U worktracking`).
 - Pousser quand tu veux : `git push -u origin v2` (et `main`, qui a 4 commits locaux de restes v1). La CI n'a jamais tourné : à surveiller au premier push.
 - Question non bloquante : la norme projet front `docs/standards/frontend.md` décrit la v1 (JavaScript). La mettre à jour pour la v2 (TypeScript strict, TanStack Query, openapi-fetch) avant l'étape 7 ?
@@ -212,7 +225,8 @@ API_BASE_URL=http://127.0.0.1:8080 npm --prefix web run dev   # front sur http:/
 make gen                                # régénère Go + TS depuis openapi/openapi.yaml (à lancer après chaque modif du contrat)
 make lint                               # golangci-lint + eslint + tsc
 make test                               # go test (testcontainers : Docker requis) + node --test
-make build                              # bin/api + bin/wt (statiques) + build Next
+make build                              # bin/api + bin/wt + bin/import-v1 (statiques) + build Next
+make up / make down / make logs        # stack de prod (deploy/compose.yml + deploy/.env)
 ```
 
 Dans le sandbox de Claude Code : les commandes `docker` (et plus tard les tests testcontainers) doivent tourner hors sandbox ; lancer le lint avec `GOLANGCI_LINT_CACHE=$TMPDIR/glc`.
