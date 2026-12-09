@@ -2,14 +2,19 @@
 export GOTOOLCHAIN := auto
 
 # Pas ./... : node_modules contient un paquet Go (flatted) que go compilerait.
-GO_PKGS := ./api/...
+GO_PKGS := ./api/... ./cli/...
 
-.PHONY: lint test build dev-db dev-db-down
+.PHONY: gen lint test build dev-db dev-db-down
 
 # Réinstalle les dépendances web quand le lockfile change (machine vierge comprise).
 web/node_modules: web/package-lock.json
 	npm --prefix web ci
 	@touch $@
+
+# Régénère le serveur et le client Go (oapi-codegen via go tool) et les types TS (openapi-typescript).
+gen: web/node_modules
+	go generate $(GO_PKGS)
+	npm --prefix web run gen
 
 lint: web/node_modules
 	golangci-lint run $(GO_PKGS)
