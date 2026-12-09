@@ -3,14 +3,20 @@
 import { useId, useRef, useState } from 'react';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
+import CompanyAvatar from '@/components/ui/CompanyAvatar';
+import Icon from '@/components/ui/Icon';
 import Notice from '@/components/ui/Notice';
+import StatusBadge from '@/components/ui/StatusBadge';
 import { errorMessage } from '@/lib/api/errors';
 import type { Offer } from '@/lib/api/types';
-import { formatDate, formatDay } from '@/lib/format';
-import { OFFER_KIND_LABELS, OFFER_REMOTE_LABELS, OFFER_STATUS_LABELS } from '@/lib/labels';
+import { formatDate } from '@/lib/format';
+import { OFFER_KIND_LABELS, OFFER_REMOTE_LABELS } from '@/lib/labels';
+import { scoreLevel } from '@/lib/score';
 import { safeHttpUrl } from '@/lib/url';
+import { OFFER_KIND_ICONS, offerSourceIcon, REMOTE_ICONS } from '@/lib/visual';
 import DiscardForm from './DiscardForm';
 import { useDiscardOffer, useRetainOffer } from './hooks';
+import { relativeTime } from './relativeDate';
 import ScoreBadge from './ScoreBadge';
 import '@/assets/css/OfferCard.css';
 
@@ -24,6 +30,8 @@ interface OfferCardProps {
   onAnnounce: (announcement: OfferAnnouncement) => void;
 }
 
+const LONG_REASON = 110;
+
 export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   const [isDiscarding, setIsDiscarding] = useState(false);
   const retain = useRetainOffer(offer.id);
@@ -31,8 +39,9 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   const url = safeHttpUrl(offer.url);
   const discardButton = useRef<HTMLButtonElement>(null);
   const discardFormId = useId();
-  const place = [offer.city, offer.remote && OFFER_REMOTE_LABELS[offer.remote]].filter(Boolean).join(' · ');
   const titleId = `offer-${offer.id}-title`;
+  const dateIso = offer.found_at ?? offer.published_on ?? offer.created_at;
+  const isLongReason = (offer.score_reason?.length ?? 0) > LONG_REASON;
 
   function handleRetain() {
     retain.mutate(undefined, {
@@ -51,13 +60,15 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   }
 
   return (
-    <article className="offer-card" aria-labelledby={titleId}>
+    <article className={`card offer-card offer-card--${scoreLevel(offer.score).tone}`} aria-labelledby={titleId}>
       <div className="offer-card__head">
+        <CompanyAvatar name={offer.company_name} />
         <div className="offer-card__heading">
-          <h2 id={titleId} className="offer-card__title">
+          <h2 id={titleId} className="offer-card__title clamp-2">
             {url ? (
               <a href={url} target="_blank" rel="noopener noreferrer">
                 {offer.title}
+                <Icon name="ExternalLink" size="sm" className="offer-card__external" />
                 <span className="sr-only"> (nouvel onglet)</span>
               </a>
             ) : (
@@ -66,42 +77,94 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
           </h2>
           <p className="offer-card__company">{offer.company_name}</p>
         </div>
-        <div className="offer-card__badges">
-          <ScoreBadge score={offer.score} />
-          {offer.status !== 'nouvelle' && <Badge tone={offer.status === 'retenue' ? 'success' : 'neutral'}>{OFFER_STATUS_LABELS[offer.status]}</Badge>}
-        </div>
+        <ScoreBadge score={offer.score} />
       </div>
 
-      <p className="offer-card__meta">
-        {[OFFER_KIND_LABELS[offer.kind], place].filter(Boolean).join(' · ')}
-      </p>
-      {offer.score_reason && <p className="offer-card__reason">{offer.score_reason}</p>}
+      <ul className="chip-list" aria-label="Caractéristiques">
+        <li>
+          <Badge tone="neutral" icon={OFFER_KIND_ICONS[offer.kind]}>
+            {OFFER_KIND_LABELS[offer.kind]}
+          </Badge>
+        </li>
+        {offer.city && (
+          <li>
+            <Badge tone="neutral" icon="MapPin">
+              {offer.city}
+            </Badge>
+          </li>
+        )}
+        {offer.remote && (
+          <li>
+            <Badge tone="neutral" icon={REMOTE_ICONS[offer.remote]}>
+              {OFFER_REMOTE_LABELS[offer.remote]}
+            </Badge>
+          </li>
+        )}
+        {offer.status !== 'nouvelle' && (
+          <li>
+            <StatusBadge kind="offer" status={offer.status} />
+          </li>
+        )}
+      </ul>
+
+      {offer.score_reason &&
+        (isLongReason ? (
+          <details className="offer-card__reason">
+            <summary className="offer-card__reason-summary">
+              <Icon name="Info" size="sm" />
+              <span>Raison du score</span>
+              <Icon name="ChevronDown" size="sm" className="offer-card__reason-chevron" />
+            </summary>
+            <p>{offer.score_reason}</p>
+          </details>
+        ) : (
+          <p className="offer-card__reason offer-card__reason--short">
+            <Icon name="Info" size="sm" />
+            <span>{offer.score_reason}</span>
+          </p>
+        ))}
+
       {offer.tech.length > 0 && (
-        <ul className="offer-card__tech" aria-label="Technologies">
+        <ul className="chip-list" aria-label="Technologies">
           {offer.tech.map((tech) => (
-            <li className="offer-card__chip" key={tech}>
+            <li className="chip" key={tech}>
               {tech}
             </li>
           ))}
         </ul>
       )}
-      <p className="offer-card__meta">
-        Source : {offer.source}
-        {offer.published_on && ` · Publiée le ${formatDay(offer.published_on)}`}
-        {offer.found_at && ` · Trouvée le ${formatDate(offer.found_at)}`}
+
+      <p className="meta-list">
+        <span className="meta">
+          <Icon name={offerSourceIcon(offer.source)} size="sm" />
+          <span className="sr-only">Source : </span>
+          {offer.source}
+        </span>
+        <span className="meta">
+          <Icon name="Clock" size="sm" />
+          <time dateTime={dateIso} title={formatDate(dateIso)}>
+            {relativeTime(dateIso)}
+          </time>
+        </span>
       </p>
+
       {offer.status === 'ecartee' && offer.discard_reason && (
-        <p className="offer-card__meta">Raison de l’écart : {offer.discard_reason}</p>
+        <p className="meta-list">
+          <span className="meta">
+            <Icon name="EyeOff" size="sm" />
+            Raison de l’écart : {offer.discard_reason}
+          </span>
+        </p>
       )}
 
       {retain.isError && <Notice tone="danger">{errorMessage(retain.error)}</Notice>}
 
       {offer.status === 'nouvelle' && (
         <div className="offer-card__actions">
-          <Button variant="primary" onClick={handleRetain} pending={retain.isPending} aria-label={`Retenir ${offer.title}`} pendingLabel="Enregistrement…" disabled={discard.isPending}>
+          <Button variant="primary" icon="Check" onClick={handleRetain} pending={retain.isPending} aria-label={`Retenir ${offer.title}`} pendingLabel="Enregistrement…" disabled={discard.isPending}>
             Retenir
           </Button>
-          <Button ref={discardButton} variant="danger" aria-label={`Écarter ${offer.title}`} onClick={() => setIsDiscarding((value) => !value)} aria-expanded={isDiscarding} aria-controls={isDiscarding ? discardFormId : undefined} disabled={retain.isPending}>
+          <Button ref={discardButton} icon="X" aria-label={`Écarter ${offer.title}`} onClick={() => setIsDiscarding((value) => !value)} aria-expanded={isDiscarding} aria-controls={isDiscarding ? discardFormId : undefined} disabled={retain.isPending}>
             Écarter
           </Button>
         </div>

@@ -1,20 +1,86 @@
 .offer-filters {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow: var(--elevation-1);
+}
+
+.offer-filters > .field {
+  flex: 1 1 10rem;
+}
+
+.offer-filters > .field:first-child {
+  flex: 2 1 16rem;
+}
+
+.offer-filters__sort {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.offer-filters__legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.offer-filters__segments {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-field-bg);
+}
+
+.offer-filters__segment {
+  position: relative;
+  display: grid;
+}
+
+.offer-filters__radio {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.offer-filters__segment-face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--size-touch) - 2 * var(--space-1) - 2 * var(--border-width));
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  transition: var(--transition-colors);
+}
+
+.offer-filters__radio:checked + .offer-filters__segment-face {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+.offer-filters__radio:focus-visible + .offer-filters__segment-face {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .offer-filters__submit {
   display: grid;
-  align-items: end;
+  flex: 0 0 auto;
 }
-
-@media (min-width: 768px) {
-  .offer-filters {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
