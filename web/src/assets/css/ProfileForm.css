@@ -1,9 +1,26 @@
 .profile-form {
   display: grid;
-  gap: var(--space-5);
-  max-width: var(--form-max-width);
+  gap: var(--page-gap);
+}
+
+.profile-form__grid {
+  align-items: start;
 }
 
 .profile-form__score {
   max-width: var(--auth-max-width);
+}
+
+.profile-form__threshold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.profile-form__level {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-title);
+  font-weight: var(--font-weight-medium);
 }

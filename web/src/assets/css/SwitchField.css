@@ -1,0 +1,66 @@
+.switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+  color: var(--color-title);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.switch__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.switch__track {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 3.5rem;
+  height: 2rem;
+  padding: var(--space-1);
+  border: var(--border-width-strong) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-field-bg);
+  transition: var(--transition-colors);
+}
+
+.switch__knob {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-round);
+  background: var(--color-text-muted);
+  color: var(--color-bg);
+  transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.switch__input:checked + .switch__track {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.switch__input:checked + .switch__track .switch__knob {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  transform: translateX(1.5rem);
+}
+
+.switch__input:focus-visible + .switch__track {
+  outline: var(--border-width-accent) solid var(--color-focus);
+  outline-offset: var(--border-width-strong);
+}
+
+.switch__state {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

@@ -7,32 +7,56 @@
   border: 0;
 }
 
-.period-editor__legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-  color: var(--color-title);
-  font-weight: var(--font-weight-medium);
-}
-
 .period-editor__items {
-  display: grid;
   gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .period-editor__item {
   display: grid;
   gap: var(--space-3);
+  align-content: start;
+  min-width: 0;
   padding: var(--space-3);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
 }
 
+.period-editor__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .period-editor__title {
+  flex: 1;
   color: var(--color-title);
+  font-weight: var(--font-weight-medium);
+}
+
+.period-editor__timeline {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.period-editor__cells {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-accent);
+}
+
+.period-editor__cell {
+  flex: 1;
+  max-width: 1.5rem;
+  height: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+}
+
+.period-editor__range {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }
 
@@ -48,16 +72,4 @@
 .period-editor__error {
   color: var(--tone-danger-fg);
   font-size: var(--font-size-sm);
-}
-
-@media (min-width: 768px) {
-  .period-editor__fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1280px) {
-  .period-editor__fields {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }

@@ -1,0 +1,41 @@
+.profile-card {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-1);
+  animation: rise-in var(--duration-base) var(--ease-out);
+}
+
+.profile-card--wide {
+  grid-column: 1 / -1;
+}
+
+.profile-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.profile-card__title {
+  font-size: var(--font-size-lg);
+}
+
+.profile-card__body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.profile-card__body .list-editor__legend {
+  position: absolute;
+  width: var(--border-width);
+  height: var(--border-width);
+  margin: calc(var(--border-width) * -1);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
