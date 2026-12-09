@@ -1,0 +1,94 @@
+.contact-detail__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.contact-detail__identity {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: min(100%, 12rem);
+}
+
+.contact-detail__name {
+  overflow-wrap: anywhere;
+}
+
+.contact-detail__role {
+  color: var(--color-text-muted);
+}
+
+.contact-detail__company {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.contact-detail__grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--grid-card-min)), 1fr));
+  align-items: start;
+}
+
+.contact-detail__rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contact-detail__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.contact-detail__row .icon {
+  color: var(--color-accent);
+}
+
+.contact-detail__application {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.contact-detail__company-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+  color: var(--color-title);
+  text-decoration: none;
+}
+
+.contact-detail__company-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.contact-detail__company-name {
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.contact-detail__company-meta,
+.contact-detail__empty {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.contact-detail__notes {
+  max-width: 70ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

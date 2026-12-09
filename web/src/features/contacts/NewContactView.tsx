@@ -8,7 +8,7 @@ export default function NewContactView({ defaultCompanyId }: { defaultCompanyId?
   const router = useRouter();
   return (
     <>
-      <PageHeader title="Nouveau contact" />
+      <PageHeader title="Nouveau contact" icon="Users" />
       <ContactForm defaultCompanyId={defaultCompanyId} cancelHref="/contacts" onSaved={(contact) => router.push(`/contacts/${contact.id}`)} />
     </>
   );
