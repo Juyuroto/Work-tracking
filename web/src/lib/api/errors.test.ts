@@ -53,6 +53,7 @@ test('errorMessage donne un message français sans détail interne', () => {
 test('isApiError reconnaît l’erreur même venant d’une autre instance du module', () => {
   class OtherApiError extends Error {
     status = 401;
+    fields = {};
     constructor() {
       super('x');
       this.name = 'ApiError';
@@ -61,6 +62,10 @@ test('isApiError reconnaît l’erreur même venant d’une autre instance du mo
   assert.equal(isApiError(new ApiError(401, 'x')), true);
   assert.equal(isApiError(new OtherApiError()), true);
   assert.equal(isApiError(new Error('x')), false);
+  const withoutFields = new Error('x');
+  withoutFields.name = 'ApiError';
+  Object.assign(withoutFields, { status: 400 });
+  assert.equal(isApiError(withoutFields), false);
   assert.equal(isApiError('ApiError'), false);
   assert.equal(errorMessage(new OtherApiError()), 'Votre session a expiré. Reconnectez-vous.');
 });

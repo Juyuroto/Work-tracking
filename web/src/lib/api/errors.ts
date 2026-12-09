@@ -71,7 +71,7 @@ export function errorMessage(error: unknown): string {
 }
 
 export function isApiError(error: unknown): error is ApiError {
-  return error instanceof Error && error.name === 'ApiError' && typeof (error as Partial<ApiError>).status === 'number';
+  return error instanceof Error && error.name === 'ApiError' && typeof (error as Partial<ApiError>).status === 'number' && isRecord((error as Partial<ApiError>).fields);
 }
 
 export function isNotFound(error: unknown): boolean {
