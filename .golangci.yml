@@ -1,0 +1,21 @@
+version: "2"
+
+linters:
+  # En plus des défauts (errcheck, govet, ineffassign, staticcheck, unused) :
+  enable:
+    - gosec      # failles courantes (socle sécurité)
+    - errorlint  # %w, errors.Is/As
+    - bodyclose  # fuite de corps de réponse HTTP
+    - revive     # conventions de style Go (docs, nommage)
+    - noctx      # requêtes HTTP sans contexte
+  exclusions:
+    paths:
+      - node_modules  # package Go embarqué dans une dépendance JS
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    paths:
+      - node_modules
