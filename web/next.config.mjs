@@ -12,6 +12,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 const nextConfig = {
+  output: 'standalone',
   poweredByHeader: false,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

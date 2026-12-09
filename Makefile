@@ -1,8 +1,10 @@
 export GOTOOLCHAIN := auto
 
-GO_PKGS := ./api/... ./cli/...
+GO_PKGS := ./api/... ./cli/... ./scripts/...
 
-.PHONY: gen lint test build dev-db dev-db-down
+.PHONY: gen lint test build dev-db dev-db-down up down logs
+
+COMPOSE := docker compose -f deploy/compose.yml --env-file deploy/.env
 
 web/node_modules: web/package-lock.json
 	npm --prefix web ci
@@ -24,6 +26,7 @@ test: web/node_modules
 
 build: web/node_modules
 	CGO_ENABLED=0 go build -o bin/ ./api/cmd/api ./cli/wt
+	CGO_ENABLED=0 go build -o bin/import-v1 ./scripts
 	npm --prefix web run build
 
 dev-db:
@@ -31,3 +34,12 @@ dev-db:
 
 dev-db-down:
 	docker compose -f deploy/compose.dev.yml down
+
+up:
+	$(COMPOSE) up -d --build
+
+down:
+	$(COMPOSE) down
+
+logs:
+	$(COMPOSE) logs -f
