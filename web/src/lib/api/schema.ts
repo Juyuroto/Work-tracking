@@ -547,7 +547,20 @@ export interface components {
             size?: string;
             notes?: string;
         };
-        Company: components["schemas"]["CompanyCreate"] & components["schemas"]["Entity"];
+        Company: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            name: string;
+            sector?: string;
+            city?: string;
+            website?: string;
+            size?: string;
+            notes?: string;
+        };
         CompanyPage: {
             items: components["schemas"]["Company"][];
             next_cursor: string | null;
@@ -563,7 +576,23 @@ export interface components {
             source?: string;
             notes?: string;
         };
-        Contact: components["schemas"]["ContactCreate"] & components["schemas"]["Entity"];
+        Contact: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: int64 */
+            company_id?: number;
+            name: string;
+            role?: string;
+            email?: string;
+            phone?: string;
+            linkedin?: string;
+            source?: string;
+            notes?: string;
+        };
         ContactPage: {
             items: components["schemas"]["Contact"][];
             next_cursor: string | null;
@@ -586,7 +615,30 @@ export interface components {
             cover_letter?: string;
             notes?: string;
         };
-        Application: components["schemas"]["ApplicationCreate"] & Record<string, never> & components["schemas"]["Entity"];
+        Application: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: int64 */
+            company_id: number;
+            /** Format: int64 */
+            offer_id?: number;
+            title: string;
+            kind: components["schemas"]["ApplicationKind"];
+            url?: string;
+            status: components["schemas"]["ApplicationStatus"];
+            /** Format: date */
+            applied_on?: string;
+            next_action?: string;
+            /** Format: date */
+            next_action_on?: string;
+            cv_version?: string;
+            cover_letter?: string;
+            notes?: string;
+        };
         ApplicationStatusUpdate: {
             status: components["schemas"]["ApplicationStatus"];
         };
@@ -604,7 +656,22 @@ export interface components {
             kind: components["schemas"]["InteractionKind"];
             summary?: string;
         };
-        Interaction: components["schemas"]["InteractionCreate"] & components["schemas"]["Entity"];
+        Interaction: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: int64 */
+            application_id: number;
+            /** Format: int64 */
+            contact_id?: number;
+            /** Format: date */
+            happened_on: string;
+            kind: components["schemas"]["InteractionKind"];
+            summary?: string;
+        };
         InteractionPage: {
             items: components["schemas"]["Interaction"][];
             next_cursor: string | null;
@@ -627,7 +694,7 @@ export interface components {
             score?: number;
             score_reason?: string;
         };
-        OfferCreate: components["schemas"]["OfferUpdate"] & {
+        OfferCreate: {
             /**
              * Format: uri
              * @description Normalisée côté serveur (sans tracking ni fragment).
@@ -635,8 +702,51 @@ export interface components {
             url: string;
             /** Format: date-time */
             found_at?: string;
+            title: string;
+            company_name: string;
+            city?: string;
+            remote?: components["schemas"]["OfferRemote"];
+            kind: components["schemas"]["OfferKind"];
+            source: string;
+            /** Format: date */
+            published_on?: string;
+            /** Format: date */
+            start_on?: string;
+            duration_months?: number;
+            description?: string;
+            tech?: string[];
+            score?: number;
+            score_reason?: string;
         };
-        Offer: components["schemas"]["OfferCreate"] & components["schemas"]["Entity"] & {
+        Offer: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /**
+             * Format: uri
+             * @description Normalisée côté serveur (sans tracking ni fragment).
+             */
+            url: string;
+            /** Format: date-time */
+            found_at?: string;
+            title: string;
+            company_name: string;
+            city?: string;
+            remote?: components["schemas"]["OfferRemote"];
+            kind: components["schemas"]["OfferKind"];
+            source: string;
+            /** Format: date */
+            published_on?: string;
+            /** Format: date */
+            start_on?: string;
+            duration_months?: number;
+            description?: string;
+            tech: string[];
+            score?: number;
+            score_reason?: string;
             fingerprint: string;
             status: components["schemas"]["OfferStatus"];
             discard_reason?: string;

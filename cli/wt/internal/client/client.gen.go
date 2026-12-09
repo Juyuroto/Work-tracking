@@ -426,13 +426,6 @@ type DiscardRequest struct {
 	Reason string `json:"reason"`
 }
 
-// Entity defines model for Entity.
-type Entity struct {
-	CreatedAt time.Time `json:"created_at"`
-	Id        int64     `json:"id"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
 // Interaction defines model for Interaction.
 type Interaction struct {
 	ApplicationId int64              `json:"application_id"`

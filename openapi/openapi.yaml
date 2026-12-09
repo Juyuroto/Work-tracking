@@ -1358,9 +1358,31 @@ components:
         notes:
           type: string
     Company:
-      allOf:
-        - $ref: '#/components/schemas/CompanyCreate'
-        - $ref: '#/components/schemas/Entity'
+      type: object
+      required: [id, created_at, updated_at, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        name:
+          type: string
+          minLength: 1
+        sector:
+          type: string
+        city:
+          type: string
+        website:
+          type: string
+        size:
+          type: string
+        notes:
+          type: string
     CompanyPage:
       type: object
       required: [items, next_cursor]
@@ -1395,9 +1417,36 @@ components:
         notes:
           type: string
     Contact:
-      allOf:
-        - $ref: '#/components/schemas/ContactCreate'
-        - $ref: '#/components/schemas/Entity'
+      type: object
+      required: [id, created_at, updated_at, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        company_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+        role:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        linkedin:
+          type: string
+        source:
+          type: string
+        notes:
+          type: string
     ContactPage:
       type: object
       required: [items, next_cursor]
@@ -1443,11 +1492,47 @@ components:
         notes:
           type: string
     Application:
-      allOf:
-        - $ref: '#/components/schemas/ApplicationCreate'
-        - type: object
-          required: [status]
-        - $ref: '#/components/schemas/Entity'
+      type: object
+      required: [id, created_at, updated_at, company_id, title, kind, status]
+      properties:
+        id:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        company_id:
+          type: integer
+          format: int64
+        offer_id:
+          type: integer
+          format: int64
+        title:
+          type: string
+          minLength: 1
+        kind:
+          $ref: '#/components/schemas/ApplicationKind'
+        url:
+          type: string
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        applied_on:
+          type: string
+          format: date
+        next_action:
+          type: string
+        next_action_on:
+          type: string
+          format: date
+        cv_version:
+          type: string
+        cover_letter:
+          type: string
+        notes:
+          type: string
     ApplicationStatusUpdate:
       type: object
       required: [status]
@@ -1483,9 +1568,31 @@ components:
         summary:
           type: string
     Interaction:
-      allOf:
-        - $ref: '#/components/schemas/InteractionCreate'
-        - $ref: '#/components/schemas/Entity'
+      type: object
+      required: [id, created_at, updated_at, application_id, happened_on, kind]
+      properties:
+        id:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        application_id:
+          type: integer
+          format: int64
+        contact_id:
+          type: integer
+          format: int64
+        happened_on:
+          type: string
+          format: date
+        kind:
+          $ref: '#/components/schemas/InteractionKind'
+        summary:
+          type: string
     InteractionPage:
       type: object
       required: [items, next_cursor]
@@ -1537,31 +1644,112 @@ components:
         score_reason:
           type: string
     OfferCreate:
-      allOf:
-        - $ref: '#/components/schemas/OfferUpdate'
-        - type: object
-          required: [url, title, company_name, kind, source]
-          properties:
-            url:
-              type: string
-              format: uri
-              description: Normalisée côté serveur (sans tracking ni fragment).
-            found_at:
-              type: string
-              format: date-time
+      type: object
+      required: [url, title, company_name, kind, source]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Normalisée côté serveur (sans tracking ni fragment).
+        found_at:
+          type: string
+          format: date-time
+        title:
+          type: string
+          minLength: 1
+        company_name:
+          type: string
+          minLength: 1
+        city:
+          type: string
+        remote:
+          $ref: '#/components/schemas/OfferRemote'
+        kind:
+          $ref: '#/components/schemas/OfferKind'
+        source:
+          type: string
+        published_on:
+          type: string
+          format: date
+        start_on:
+          type: string
+          format: date
+        duration_months:
+          type: integer
+          minimum: 0
+        description:
+          type: string
+        tech:
+          type: array
+          items:
+            type: string
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        score_reason:
+          type: string
     Offer:
-      allOf:
-        - $ref: '#/components/schemas/OfferCreate'
-        - $ref: '#/components/schemas/Entity'
-        - type: object
-          required: [fingerprint, status, tech]
-          properties:
-            fingerprint:
-              type: string
-            status:
-              $ref: '#/components/schemas/OfferStatus'
-            discard_reason:
-              type: string
+      type: object
+      required: [id, created_at, updated_at, url, title, company_name, kind, source, fingerprint, status, tech]
+      properties:
+        id:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        url:
+          type: string
+          format: uri
+          description: Normalisée côté serveur (sans tracking ni fragment).
+        found_at:
+          type: string
+          format: date-time
+        title:
+          type: string
+          minLength: 1
+        company_name:
+          type: string
+          minLength: 1
+        city:
+          type: string
+        remote:
+          $ref: '#/components/schemas/OfferRemote'
+        kind:
+          $ref: '#/components/schemas/OfferKind'
+        source:
+          type: string
+        published_on:
+          type: string
+          format: date
+        start_on:
+          type: string
+          format: date
+        duration_months:
+          type: integer
+          minimum: 0
+        description:
+          type: string
+        tech:
+          type: array
+          items:
+            type: string
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        score_reason:
+          type: string
+        fingerprint:
+          type: string
+        status:
+          $ref: '#/components/schemas/OfferStatus'
+        discard_reason:
+          type: string
     OfferPage:
       type: object
       required: [items, next_cursor]
