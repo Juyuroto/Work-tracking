@@ -11,6 +11,9 @@ test('la CSP est stricte : nonce, pas d’unsafe-inline, pas d’unsafe-eval en 
   assert.ok(!csp.includes('unsafe-eval'));
 });
 
-test('unsafe-eval seulement en développement', () => {
-  assert.ok(buildCsp('abc123', true).includes("'unsafe-eval'"));
+test('en développement : unsafe-eval et styles inline sans nonce pour les outils de Next', () => {
+  const csp = buildCsp('abc123', true);
+  assert.ok(csp.includes("'unsafe-eval'"));
+  assert.ok(csp.includes("style-src 'self' 'unsafe-inline'"));
+  assert.ok(!csp.includes("style-src 'self' 'nonce-"));
 });
