@@ -7,7 +7,8 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 - Branche `v2`, créée le 2026-12-09 depuis `main` (`992779d`).
 - Étape en cours (SPEC §11) : **7. Front : connexion, Offres, Profil, Activité, puis Candidatures/Entreprises/Contacts, puis Aujourd'hui, Réglages.**
 - Fini :
-  - Étape 7, passe A : socle du front (TanStack Query, client `openapi-fetch`, proxy d'auth, CSP à nonce, en-têtes, rewrite `/api` en dev, thème sombre) + pages Connexion, Offres, Profil, Activité. Restent : passe B (Candidatures kanban + fiche/lettre, Entreprises, Contacts, échanges) et passe C (Aujourd'hui, Réglages/jetons).
+  - Étape 7, passe A : socle du front (TanStack Query, client `openapi-fetch`, proxy d'auth, CSP à nonce, en-têtes, rewrite `/api` en dev, thème sombre) + pages Connexion, Offres, Profil, Activité. Reste la passe C (Aujourd'hui, Réglages/jetons).
+  - Étape 7, passe B : Candidatures (kanban + création + fiche), Entreprises, Contacts, Échanges (sur les fiches candidature et contact).
   - Étape 6 : CLI `wt` (`cli/wt/`), binaire statique, testé de bout en bout contre la vraie API (13 tests). `make build` produit `bin/api` et `bin/wt` (`CGO_ENABLED=0`).
   - Étape 5 : toutes les opérations du contrat implémentées (`api/internal/http/server/`, un fichier par domaine), validation des requêtes contre le contrat, `/readyz` et `/metrics`, ~137 tests et sous-tests HTTP de bout en bout.
   - Étape 4 : auth complète (`api/internal/auth/`, `api/internal/http/server/`, `api/internal/http/problem/`), serveur généré branché sous `/api/v1`, `api create-user`. Login, logout, me et tokens implémentés ; les autres opérations répondent 501 en attendant l'étape 5.
@@ -152,6 +153,14 @@ Front (étape 7) :
 - Offres : filtres en état local (pas dans l'URL), statut `nouvelle` et tri score par défaut, 20 par page ; Retenir met à jour le cache et affiche un lien vers `/candidatures/{id}` ; Écarter : formulaire dans la carte, choix rapides, raison envoyée « Choix : précision », « Autre » exige une précision.
 - Profil : validation client en plus de l'API (début `AAAA-MM` requis, fin ≥ début, seuil entier 0..100) ; 422 affichées sous le champ (chemin pointé) ou dans le résumé ; éléments de liste vides retirés à l'envoi.
 - `web/AGENTS.md` (créé par `next dev`) commité, comme en v1.
+- Passe B :
+  - Kanban : toutes les candidatures chargées (200 par page, 20 pages au plus, `collectPages`) puis regroupées côté client (`groupByStatus`) ; pas de glisser-déposer : `select` « Nouveau statut » + bouton « Déplacer » par carte ; `PATCH …/status` optimiste avec retour arrière, focus rendu à la carte, annonce `LiveRegion` ; filtre « Afficher » par statut ; badge « À faire » si `next_action_on` est dû (date de Paris, `todayInParis`/`isDue`).
+  - Fiches Entreprise et Contact : candidatures et contacts liés filtrés côté client à partir des listes complètes (pas d'endpoints imbriqués ni de jointures dans le contrat).
+  - Suppression : confirmation en ligne non bloquante (`ConfirmDelete`, pas de `window.confirm`). PUT d'une candidature : `offer_id` conservé (un champ absent est vidé). 409 sur le nom d'une entreprise affiché sous le champ.
+  - Invalidations : candidature créée/modifiée/déplacée → `applications` + `dashboard` ; supprimée → + `interactions` ; entreprise supprimée → toutes les racines (`invalidateRoots`) ; échange → `interactions`.
+  - `isApiError` (par `name` et `status`) remplace `instanceof ApiError` : en dev Turbopack, deux spécificateurs (`./errors.ts` et `@/lib/api/errors`) donnaient deux instances de la classe → la connexion affichait une erreur générique sur un 401.
+  - CSP en dev : `style-src 'self' 'unsafe-inline'` sans nonce (les outils de dev de Next injectent des styles sans nonce) ; prod inchangée.
+  - Écart avec la v1 (voulu par SPEC §4) : un échange a toujours une candidature (`application_id` obligatoire). **Étape 8, import v1** : décider quoi faire des échanges v1 rattachés seulement à un contact (les ignorer en le signalant dans le rapport d'import, le plus simple).
 - Accessibilité : `LiveRegion` (`role="status"` toujours dans le DOM, seul le texte change) pour les annonces ; zone d'annonce de `OffersView` (indépendante de la liste) qui reçoit le focus après Retenir/Écarter ; focus rendu au bouton Écarter après Annuler, à l'élément voisin ou à « Ajouter » après « Retirer » ; boutons d'action avec le titre de l'offre dans `aria-label` ; navigation sur une ligne défilante en mobile. HSTS (`max-age=31536000`, sans `includeSubDomains`) posé par Next en production seulement.
 - À vérifier dans un navigateur (rien n'y a été testé) : connexion et cookie sur `localhost:3000`, 401/422/429, offres (filtres, « Charger plus », Retenir, Écarter, 409), profil, activité, focus et annonces au lecteur d'écran, rendu à 360px et 1280px, champ mois sur Firefox, console sans erreur CSP.
 
