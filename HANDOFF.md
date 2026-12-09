@@ -7,6 +7,7 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 - Branche `v2`, créée le 2026-12-09 depuis `main` (`992779d`).
 - Étape en cours (SPEC §11) : **7. Front : connexion, Offres, Profil, Activité, puis Candidatures/Entreprises/Contacts, puis Aujourd'hui, Réglages.**
 - Fini :
+  - Étape 7, passe A : socle du front (TanStack Query, client `openapi-fetch`, proxy d'auth, CSP à nonce, en-têtes, rewrite `/api` en dev, thème sombre) + pages Connexion, Offres, Profil, Activité. Restent : passe B (Candidatures kanban + fiche/lettre, Entreprises, Contacts, échanges) et passe C (Aujourd'hui, Réglages/jetons).
   - Étape 6 : CLI `wt` (`cli/wt/`), binaire statique, testé de bout en bout contre la vraie API (13 tests). `make build` produit `bin/api` et `bin/wt` (`CGO_ENABLED=0`).
   - Étape 5 : toutes les opérations du contrat implémentées (`api/internal/http/server/`, un fichier par domaine), validation des requêtes contre le contrat, `/readyz` et `/metrics`, ~137 tests et sous-tests HTTP de bout en bout.
   - Étape 4 : auth complète (`api/internal/auth/`, `api/internal/http/server/`, `api/internal/http/problem/`), serveur généré branché sous `/api/v1`, `api create-user`. Login, logout, me et tokens implémentés ; les autres opérations répondent 501 en attendant l'étape 5.
@@ -54,6 +55,7 @@ Choix techniques :
 - `API_ADDR` par défaut `127.0.0.1:8080` (relecture) : **le compose de l'étape 8 doit passer `API_ADDR=:8080`**, sinon Caddy ne joint pas l'API.
 
 Contrat OpenAPI (étape 2) :
+- Schémas à plat (`type: object` + `properties` + `required`), jamais d'`allOf` : avec un `required` sans `properties`, openapi-typescript génère des types faux (champs requis devenus optionnels, `Record<string, never>`). Les réponses (`Offer`, `Application`, `Company`, `Contact`, `Interaction`) répètent les champs de leur `XCreate` + `id`, `created_at`, `updated_at`.
 - OpenAPI 3.0.3 (compatibilité oapi-codegen). Chemins complets sous `/api/v1`, pas de `servers` : `WT_URL` / la base du client = l'origine seule.
 - Génération : oapi-codegen v2.9.0 déclaré en `tool` dans `go.mod` (`go tool oapi-codegen` via `//go:generate`, même version partout) ; openapi-typescript 7.13.0 (dev) + openapi-fetch 0.17.0, versions exactes. Fichiers générés commités : `*.gen.go`, `web/src/lib/api/schema.ts` (exclu d'ESLint). `make gen` = `go generate $(GO_PKGS)` + `npm --prefix web run gen` ; la CI vérifie qu'il ne change rien.
 - Sécurité : `cookieAuth` (cookie `wt_session`, toutes les opérations) et `bearerAuth` avec scopes. `compatibility.enable-auth-scopes-on-context: true` (marqué déprécié par oapi-codegen) met `oapi.BearerAuthScopes` dans le contexte des handlers générés. **Le middleware d'auth (étape 4) doit être passé dans `ChiServerOptions.Middlewares`, pas `r.Use`** (un middleware chi global tourne avant le routage et ne voit pas ces clés). Règle : clé absente = route publique (`POST /auth/login` seulement) ; session valide = tout ; bearer = seulement si l'opération déclare `BearerAuthScopes` et que le jeton a tous ces scopes, sinon 403.
@@ -139,6 +141,20 @@ CLI `wt` (étape 6) :
   wt runs finish --id 7 --status ok --summary "texte" --sources '{"wttj":{"seen":10,"added":2}}' --added 2 [--error "texte"]
   ```
 
+Front (étape 7) :
+- Dépendance : `@tanstack/react-query` 5.108.7 (exacte). Pas d'outillage de test de composants (la norme projet v1 l'écarte) : tests de logique pure en `node --test` (mapping profil, erreurs 422, filtres, pagination, CSP, dates, URL, raison d'écart). `tsconfig` : `verbatimModuleSyntax`, `erasableSyntaxOnly`, `allowImportingTsExtensions` (pour que `node --test` importe les `.ts`) ; les modules testés s'importent en relatif avec l'extension `.ts`, l'alias `@/` seulement pour des imports de types.
+- Organisation : `src/features/<domaine>/` (vues, hooks, logique + tests), `src/components/{ui,layout}/`, un CSS par composant dans `src/assets/css/`, groupe de routes `src/app/(app)/` pour les pages connectées. UI : `Button` (`pending`), `Field` (render-prop label/aide/erreur), `Checkbox`, `Notice`, `Badge`, `ListEditor`, `LoadMore`, `QueryState`, `PageHeader`, `AppNav`, `Providers` ; classes `.page`, `.control`.
+- Données : chargées côté client uniquement ; `useInfiniteQuery` pour les listes (modèle : `features/offres/hooks.ts`) ; `staleTime` 30 s, pas de refetch au focus, retry seulement sur 5xx. `unwrap` (`lib/api/request.ts`) lève une `ApiError` (`status`, `fields`, `retryAfter`) ; `errorMessage`/`errorsUnder` (`lib/api/errors.ts`) ; `nextPageParam`/`flattenPages` (`lib/pagination.ts`) ; `lib/format.ts`, `lib/labels.ts`, `safeHttpUrl` (`lib/url.ts`, http/https seulement). Clés TanStack : `['offers','list',filters]`, `['dashboard']`, `['applications']`, `['profile']`, `['agent-runs','list']` ; retain invalide `dashboard` et `applications`.
+- Auth : `src/proxy.ts` (cookie absent → 307 vers `/connexion`, la vraie vérification reste dans l'API) ; tout 401 de l'API (sauf login) → `/connexion` (middleware du client) ; déconnexion = vider le cache puis `/connexion` ; pas de paramètre de retour après connexion (arrivée sur `/offres`, puis « Aujourd'hui » après la passe C).
+- `client.ts` : base vide (même origine), partie serveur supprimée (`API_BASE_URL` ne sert plus qu'au rewrite de dev).
+- Dev : rewrite `/api/:path*` → `${API_BASE_URL}/api/:path*` seulement si `API_BASE_URL` est défini (évalué au `next dev`/`build`) ; en prod, Caddy route `/api/*`. Le rewrite transmet `Origin`, `Cookie`, `Sec-Fetch-Site` et renvoie `Set-Cookie`. `__Host-wt_session` (`Secure`) accepté sur `http://localhost` par Chrome et Firefox, pas Safari.
+- CSP stricte à nonce posée par `proxy.ts` (`unsafe-eval` seulement en dev, pas de `upgrade-insecure-requests` pour garder `http://localhost`) → tout le front est rendu dynamiquement (`await connection()` dans le layout racine). Autres en-têtes dans `next.config.mjs`. HSTS à poser par Caddy (étape 8) ; Caddy doit transmettre `Host`, `Sec-Fetch-Site`, `X-Forwarded-Proto` (défaut).
+- Offres : filtres en état local (pas dans l'URL), statut `nouvelle` et tri score par défaut, 20 par page ; Retenir met à jour le cache et affiche un lien vers `/candidatures/{id}` ; Écarter : formulaire dans la carte, choix rapides, raison envoyée « Choix : précision », « Autre » exige une précision.
+- Profil : validation client en plus de l'API (début `AAAA-MM` requis, fin ≥ début, seuil entier 0..100) ; 422 affichées sous le champ (chemin pointé) ou dans le résumé ; éléments de liste vides retirés à l'envoi.
+- `web/AGENTS.md` (créé par `next dev`) commité, comme en v1.
+- Accessibilité : `LiveRegion` (`role="status"` toujours dans le DOM, seul le texte change) pour les annonces ; zone d'annonce de `OffersView` (indépendante de la liste) qui reçoit le focus après Retenir/Écarter ; focus rendu au bouton Écarter après Annuler, à l'élément voisin ou à « Ajouter » après « Retirer » ; boutons d'action avec le titre de l'offre dans `aria-label` ; navigation sur une ligne défilante en mobile. HSTS (`max-age=31536000`, sans `includeSubDomains`) posé par Next en production seulement.
+- À vérifier dans un navigateur (rien n'y a été testé) : connexion et cookie sur `localhost:3000`, 401/422/429, offres (filtres, « Charger plus », Retenir, Écarter, 409), profil, activité, focus et annonces au lecteur d'écran, rendu à 360px et 1280px, champ mois sur Firefox, console sans erreur CSP.
+
 Incohérences relevées dans SPEC.md :
 - §0 « commits poussés régulièrement » : remplacé par « pas de push » (règle d'Alain).
 - §5 range « Santé : `/healthz`, `/readyz`, `/metrics` » sous le préfixe `/api/v1`, mais §9 dit que Caddy route `/api/*` et ne route pas `/metrics`. Interprétation retenue (à appliquer à l'étape 2) : ces trois routes à la racine de l'API, hors `/api/v1`, donc jamais exposées par Caddy. Pour l'instant healthz est sous `/api/v1/healthz`.
@@ -169,7 +185,7 @@ cp deploy/.env.example deploy/.env      # puis remplacer les valeurs factices
 make dev-db                             # Postgres 19 sur 127.0.0.1:5432 (make dev-db-down pour arrêter)
 DATABASE_URL="postgres://worktracking:<mot de passe de deploy/.env>@127.0.0.1:5432/worktracking?sslmode=disable" \
   GOTOOLCHAIN=auto go run ./api/cmd/api # API sur 127.0.0.1:8080 (API_ADDR pour changer), migre au démarrage
-npm --prefix web run dev                # front sur http://localhost:3000
+API_BASE_URL=http://127.0.0.1:8080 npm --prefix web run dev   # front sur http://localhost:3000 (proxy /api vers l'API)
 make gen                                # régénère Go + TS depuis openapi/openapi.yaml (à lancer après chaque modif du contrat)
 make lint                               # golangci-lint + eslint + tsc
 make test                               # go test (testcontainers : Docker requis) + node --test
