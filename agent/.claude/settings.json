@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch",
+      "Read(./**)",
+      "Bash(wt profile get)",
+      "Bash(wt offers exists *)",
+      "Bash(wt offers add --data *)",
+      "Bash(wt offers list *)"
+    ],
+    "defaultMode": "dontAsk"
+  },
+  "disableAllHooks": true
+}

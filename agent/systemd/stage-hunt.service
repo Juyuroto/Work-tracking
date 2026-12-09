@@ -1,0 +1,34 @@
+[Unit]
+Description=Veille stage et alternance (Claude Code)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=claude-runner
+WorkingDirectory=/home/claude-runner/agents/stage-hunt
+EnvironmentFile=/etc/stage-hunt/env
+Environment=PATH=/home/claude-runner/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/claude-runner/agents/stage-hunt/run.sh
+TimeoutStartSec=45min
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/home/claude-runner
+ReadOnlyPaths=/home/claude-runner/agents
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+MemoryMax=2G
+TasksMax=1024
