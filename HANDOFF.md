@@ -5,8 +5,9 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 ## État
 
 - Branche `v2`, créée le 2026-12-09 depuis `main` (`992779d`).
-- Étape en cours (SPEC §11) : **4. Auth (users, sessions, tokens, scopes) testée.**
+- Étape en cours (SPEC §11) : **5. Endpoints CRUD + offres + profil + runs + dashboard, testés.**
 - Fini :
+  - Étape 4 : auth complète (`api/internal/auth/`, `api/internal/http/server/`, `api/internal/http/problem/`), serveur généré branché sous `/api/v1`, `api create-user`. Login, logout, me et tokens implémentés ; les autres opérations répondent 501 en attendant l'étape 5.
   - Étape 3 : migrations goose embarquées (`api/db/migrations/`, appliquées au démarrage de l'API), requêtes sqlc (`api/db/queries/`), store dans `api/internal/store/` (code sqlc + `store.go`, `offers.go`), testé sur Postgres 19 via testcontainers. `main.go` lit `DATABASE_URL`, ouvre un pool pgx, migre, puis sert.
   - Étape 2 : `openapi/openapi.yaml` (OpenAPI 3.0.3, tout SPEC §5) ; serveur Go généré (chi + strict-server) dans `api/internal/http/oapi/`, client Go du CLI dans `cli/wt/internal/client/`, types TS + client `openapi-fetch` dans `web/src/lib/api/` ; `make gen` (déterministe) et job CI `gen`. Aucun handler implémenté (étape 5), serveur généré pas encore branché dans `main.go`.
   - Étape 1 : module Go racine + `api/cmd/api` (chi, `GET /api/v1/healthz`, slog JSON, arrêt propre) ; `web/` Next.js 16 TS strict (page vide) ; `Makefile` (`lint`, `test`, `build`, `dev-db`, `dev-db-down`) ; `deploy/compose.dev.yml` (Postgres 19) ; `deploy/.env.example` ; CI minimale (`.github/workflows/ci.yml`). `make lint` et `make test` verts. CI jamais exécutée (rien n'est poussé).
@@ -83,12 +84,30 @@ Base et store (étape 3) :
 - Tests : `TestMain` démarre un conteneur `postgres:19-alpine` par paquet et le termine à la fin. **Fedora/SELinux** : le conteneur Ryuk de testcontainers meurt sans `TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true` ; `make test` l'exporte. La CI lance `go test` directement (Ryuk marche sur `ubuntu-latest`).
 - Pas de verrou de session goose : une seule instance de l'API à la fois (sinon `goose.WithSessionLocker`). L'index `(status, score desc)` demandé par §3 existe mais le tri `coalesce(score,-1)` ne l'utilise pas (négligeable pour un utilisateur).
 
+Auth (étape 4) :
+- Dépendances : golang.org/x/crypto (argon2), golang.org/x/term (saisie sans écho). Pas de x/time : limiteur maison.
+- argon2id, RFC 9106 §4 second jeu recommandé : m=64 MiB, t=3, p=4, sel 16 octets, clé 32 octets, format PHC ; `VerifyPassword` relit les paramètres du hash (évolutifs, bornés au parsing : m ≤ 256 MiB, t ≤ 10, p ≤ 16, sel ≥ 8 octets) ; `subtle.ConstantTimeCompare` ; minimum **15** caractères (norme d'Alain sans double facteur), sans liste de blocage. Au plus 2 vérifications argon2 simultanées (sémaphore), sinon 429 `Retry-After: 1`. Email inconnu vérifié contre un hash factice (même temps, même 401).
+- Sessions : 32 octets aléatoires, cookie `__Host-wt_session` (base64url sans padding) `HttpOnly; Secure; SameSite=Strict; Path=/`, 30 jours absolus et 7 jours d'inactivité (`sessions.last_seen_at`, mis à jour au plus une fois par minute) ; SHA-256 du texte en base. Le login purge les sessions expirées et supprime la session déjà présentée. Logout toujours 204 et cookie effacé, même avec une session expirée ou absente (bearer valide sur logout : 403).
+- Jetons API : `wt_` + 32 octets base64url, SHA-256 du texte complet en base, non rattachés à un utilisateur ; scopes dédoublonnés et triés ; nom 1..100 caractères, au moins un scope connu (sinon 422) ; révocation idempotente, 404 si id inconnu.
+- Middleware d'auth (dans `ChiServerOptions.Middlewares`) : session valide prioritaire sur Bearer ; bearer refusé si l'opération déclare des scopes vides (et `spec_test.go` interdit `bearerAuth: []` dans le contrat) ; Bearer valide mais non autorisé → 403 ; Bearer inconnu ou révoqué → 401 ; `TouchAPIToken` seulement en cas de succès. `auth.FromContext(ctx)` → `auth.Principal{UserID, Email, SessionHash, TokenID, Scopes}`, `IsSession()`.
+- CSRF : `http.CrossOriginProtection` (bibliothèque standard) autour du routeur, refus en problem+json. Sans `Sec-Fetch-Site` ni `Origin` (CLI, agent), la requête passe. **Caddy doit conserver le `Host` d'origine** (son défaut), sinon `Origin` ≠ `Host`.
+- Rate limit login : fenêtre fixe, 5 tentatives par minute et par IP, toutes tentatives comptées, 429 + `Retry-After` ; IPv6 groupées par /64 (IPv4 mappées ramenées en IPv4) ; pas de plafond global (risque de verrouiller Alain) ; map bornée (nettoyage au-delà de 1024 entrées). IP client = dernière valeur de `X-Forwarded-For` (ajoutée par Caddy, non falsifiable), sinon `RemoteAddr` : suppose l'API joignable uniquement via Caddy.
+- Corps limité à 1 MiB ; 404/405 de chi et erreurs de décodage en problem+json.
+- Erreurs : `api/internal/http/problem` — dans un handler strict, `return nil, problem.New(status, detail)` ou `problem.Unprocessable(fields...)` (422 avec `errors[]`) ; `problem.Handle` est le `ResponseErrorHandlerFunc` (erreur non typée → 500 générique logué) ; `problem.Write` hors handlers stricts.
+- `problem.ErrNotImplemented` → 501 : `api/internal/http/server/notimpl.go` a une ligne par opération pas encore écrite ; à l'étape 5, retirer la ligne et implémenter la méthode dans son fichier de domaine.
+- Curseurs : `encodeCursor`/`decodeCursor` (id en base64url) dans `tokens.go`, à généraliser à l'étape 5 ; limite hors 1..200 ou curseur invalide → 400.
+- Câblage : `server.New(*store.Store) (http.Handler, error)` ; `/healthz` dans `main.go`. Variables d'env : `DATABASE_URL` (obligatoire), `API_ADDR`.
+- Tests : helper partagé `api/internal/testdb` (`Run`, `Reset` qui ne vide que users, sessions, api_tokens : à étendre à l'étape 5).
+- Logs `slog` des événements d'auth, sans email, mot de passe, cookie, jeton ni `Authorization` : login réussi (user_id, IP) / refusé / limité, 401/403 du middleware (méthode, chemin, statut, token_id), jeton créé (id, nom, scopes) / révoqué (id).
+- Un seul utilisateur garanti par la base (`create unique index users_single on users ((true))`).
+- Audit sécu de l'étape 4 (agent secu, 2026-12-09) : rien de critique ni de haut ; points moyens/bas corrigés ci-dessus. Restent : **étape 8 — l'API ne doit faire confiance à `X-Forwarded-For` que parce que seul Caddy la joint (port jamais publié) ; fixer `mem_limit` de `api` ≥ 2 × 64 MiB + marge** ; jetons API sans expiration (révocation seulement) ; `create-user` sans confirmation de saisie ni commande de changement de mot de passe.
+
 Incohérences relevées dans SPEC.md :
 - §0 « commits poussés régulièrement » : remplacé par « pas de push » (règle d'Alain).
 - §5 range « Santé : `/healthz`, `/readyz`, `/metrics` » sous le préfixe `/api/v1`, mais §9 dit que Caddy route `/api/*` et ne route pas `/metrics`. Interprétation retenue (à appliquer à l'étape 2) : ces trois routes à la racine de l'API, hors `/api/v1`, donc jamais exposées par Caddy. Pour l'instant healthz est sous `/api/v1/healthz`.
 - §5 parle de patcher « score, notes… » sur une offre, mais la table `offers` de §3 n'a pas de colonne `notes` : pas de `notes` sur les offres.
 - §8 demande que le passage du soir « vérifie les offres expirées » sans endpoint en §5 : ajout de `POST /offers/{id}/expire` (scope `offers:write`).
-- §9 demande `SESSION_SECRET` dans `.env.example`, alors que les sessions de §1/§3 sont des jetons aléatoires stockés hachés (aucun secret de signature requis). Gardé dans `.env.example` ; à l'étape 4, l'utiliser seulement s'il sert (sinon le retirer et le noter ici).
+- §9 demande `SESSION_SECRET` dans `.env.example`, alors que les sessions de §1/§3 sont des jetons aléatoires stockés hachés : aucun secret de signature n'est nécessaire. **Retiré** (étape 4).
 
 ## Bloquants pour Alain
 
@@ -97,9 +116,8 @@ Incohérences relevées dans SPEC.md :
   BIND_ADDR=127.0.0.1
   DOMAIN=worktracking.example.test
   POSTGRES_PASSWORD=change-me
-  SESSION_SECRET=change-me
   ```
-  (`BIND_ADDR` : interface d'écoute de Caddy ; `DOMAIN` : nom servi en `tls internal` ; les deux secrets : `openssl rand -hex 32`.)
+  (`BIND_ADDR` : interface d'écoute de Caddy ; `DOMAIN` : nom servi en `tls internal` ; `POSTGRES_PASSWORD` : `openssl rand -hex 32`.)
   Puis `git add deploy/.env.example && git commit -m "[CONFIG] Add deploy env example"`.
 - Optionnel : `sudo dnf install postgresql` pour avoir `psql` sur l'hôte (sinon `docker compose -f deploy/compose.dev.yml exec postgres psql -U worktracking`).
 - Pousser quand tu veux : `git push -u origin v2` (et `main`, qui a 4 commits locaux de restes v1). La CI n'a jamais tourné : à surveiller au premier push.
