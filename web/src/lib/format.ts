@@ -25,3 +25,9 @@ export function formatDuration(startIso: string, endIso: string): string {
   if (minutes > 0) return `${minutes} min ${String(seconds).padStart(2, '0')} s`;
   return `${seconds} s`;
 }
+
+const isoDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE });
+
+export function todayInParis(now: Date = new Date()): string {
+  return isoDayFormat.format(now);
+}

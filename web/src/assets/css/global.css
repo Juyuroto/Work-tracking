@@ -123,3 +123,8 @@ a:hover {
     padding-inline: var(--space-6);
   }
 }
+
+.control--multiline {
+  min-height: var(--textarea-min-height);
+  resize: vertical;
+}

@@ -1,0 +1,3 @@
+.applications-view__filter {
+  max-width: var(--auth-max-width);
+}

@@ -1,5 +1,6 @@
 .field {
   display: grid;
+  min-width: 0;
   gap: var(--space-1);
   align-content: start;
 }

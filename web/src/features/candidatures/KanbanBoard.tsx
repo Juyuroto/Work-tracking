@@ -1,0 +1,95 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import LiveRegion from '@/components/ui/LiveRegion';
+import Notice from '@/components/ui/Notice';
+import { errorMessage } from '@/lib/api/errors';
+import type { Application, ApplicationStatus } from '@/lib/api/types';
+import { todayInParis } from '@/lib/format';
+import { APPLICATION_STATUS_LABELS, APPLICATION_STATUSES } from '@/lib/labels';
+import ApplicationCard from './ApplicationCard';
+import { useMoveApplication } from './hooks';
+import { groupByStatus } from './kanban';
+import '@/assets/css/KanbanBoard.css';
+
+interface KanbanBoardProps {
+  applications: Application[];
+  companyNames: Map<number, string>;
+  statusFilter: ApplicationStatus | '';
+}
+
+export default function KanbanBoard({ applications, companyNames, statusFilter }: KanbanBoardProps) {
+  const [announcement, setAnnouncement] = useState({ message: '', count: 0 });
+  const selects = useRef(new Map<number, HTMLSelectElement>());
+  const pendingFocus = useRef<{ id: number; status: ApplicationStatus } | null>(null);
+  const move = useMoveApplication({
+    onMoved: ({ title, status }) =>
+      setAnnouncement((previous) => ({
+        message: `« ${title} » déplacée vers ${APPLICATION_STATUS_LABELS[status]}.`,
+        count: previous.count + 1,
+      })),
+    onFailed: ({ id, previous }) => {
+      pendingFocus.current = { id, status: previous };
+    },
+  });
+  const today = todayInParis();
+  const columns = groupByStatus(applications);
+  const visible = APPLICATION_STATUSES.filter((status) => !statusFilter || status === statusFilter);
+
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    const current = applications.find((item) => item.id === target.id);
+    if (current?.status !== target.status) return;
+    pendingFocus.current = null;
+    selects.current.get(target.id)?.focus();
+  });
+
+  function handleMove(application: Application, status: ApplicationStatus) {
+    if (application.status === status) return;
+    pendingFocus.current = { id: application.id, status };
+    move.mutate({ id: application.id, title: application.title, status, previous: application.status });
+  }
+
+  return (
+    <>
+      {move.isError && <Notice tone="danger">{errorMessage(move.error)} Le statut a été rétabli.</Notice>}
+      <LiveRegion className="sr-only">
+        <span key={announcement.count}>{announcement.message}</span>
+      </LiveRegion>
+      <div className="kanban-board">
+        {visible.map((status) => {
+          const titleId = `kanban-${status}`;
+          return (
+            <section className="kanban-board__column" key={status} aria-labelledby={titleId}>
+              <h2 className="kanban-board__title" id={titleId}>
+                {APPLICATION_STATUS_LABELS[status]}
+                <span className="kanban-board__count"> ({columns[status].length})</span>
+              </h2>
+              {columns[status].length === 0 ? (
+                <p className="kanban-board__empty">Aucune candidature</p>
+              ) : (
+                <ul className="kanban-board__cards">
+                  {columns[status].map((application) => (
+                    <li key={application.id}>
+                      <ApplicationCard
+                        application={application}
+                        companyName={companyNames.get(application.company_id)}
+                        today={today}
+                        statusRef={(element) => {
+                          if (element) selects.current.set(application.id, element);
+                          else selects.current.delete(application.id);
+                        }}
+                        onMove={(next) => handleMove(application, next)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}

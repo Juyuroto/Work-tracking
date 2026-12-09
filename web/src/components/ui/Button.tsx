@@ -14,6 +14,7 @@ export default function Button({
   pendingLabel,
   type = 'button',
   disabled,
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
@@ -22,8 +23,13 @@ export default function Button({
       {...rest}
       type={type}
       className={`button button--${variant}`}
-      disabled={disabled || pending}
+      disabled={disabled}
+      aria-disabled={pending || undefined}
       aria-busy={pending || undefined}
+      onClick={(event) => {
+        if (pending) event.preventDefault();
+        else onClick?.(event);
+      }}
     >
       <span className={pending && pendingLabel ? 'button__label button__label--hidden' : 'button__label'}>{children}</span>
       {pendingLabel && (

@@ -47,7 +47,8 @@
   --button-bg: var(--color-field-bg);
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled='true'] {
   opacity: var(--opacity-disabled);
   cursor: default;
 }

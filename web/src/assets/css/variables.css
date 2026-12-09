@@ -63,6 +63,7 @@
     border-color var(--duration-fast) var(--ease-out);
 
   --size-touch: 2.75rem;
+  --kanban-col-width: 17rem;
   --container-max: 64rem;
   --form-max-width: 40rem;
   --auth-max-width: 24rem;
