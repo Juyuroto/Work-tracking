@@ -9,7 +9,7 @@ import '@/assets/css/NewOffersList.css';
 
 export default function NewOffersList({ offers }: { offers: Offer[] }) {
   return (
-    <ul className="grid-cards">
+    <ul className="new-offers-list">
       {offers.map((offer) => {
         const url = safeHttpUrl(offer.url);
         return (

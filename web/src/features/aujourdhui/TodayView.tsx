@@ -22,6 +22,17 @@ import StatusCounts from './StatusCounts';
 import { activeCount, followupUrgency, hasNothingToDo, statusCounts, totalCount } from './summary';
 import '@/assets/css/TodayView.css';
 
+const LIST_LIMIT = 5;
+
+function moreLink(href: string, label: string, total?: number) {
+  if (total !== undefined && total <= LIST_LIMIT) return undefined;
+  return (
+    <ButtonLink href={href} icon="ArrowRight">
+      {label}
+    </ButtonLink>
+  );
+}
+
 export default function TodayView() {
   const dashboard = useDashboard();
   const latestRun = useLatestRun();
@@ -33,8 +44,9 @@ export default function TodayView() {
   const counts = statusCounts(data?.applications_by_status ?? {});
   const run = latestRun.data;
   const today = todayInParis();
+  const shownOffers = data?.new_offers.slice(0, LIST_LIMIT) ?? [];
 
-  const followupRows: ApplicationRow[] = (data?.due_followups ?? []).map((item) => {
+  const followupRows: ApplicationRow[] = (data?.due_followups ?? []).slice(0, LIST_LIMIT).map((item) => {
     const urgency = followupUrgency(item.next_action_on, today);
     const date = item.next_action_on ? formatDay(item.next_action_on) : '';
     return {
@@ -47,7 +59,7 @@ export default function TodayView() {
       badge: <StatusBadge kind="application" status={item.status} compact />,
     };
   });
-  const toApplyRows: ApplicationRow[] = toApply.map((item) => ({
+  const toApplyRows: ApplicationRow[] = toApply.slice(0, LIST_LIMIT).map((item) => ({
     id: item.id,
     title: item.title,
     company: companyNames.get(item.company_id),
@@ -64,7 +76,7 @@ export default function TodayView() {
         error={dashboard.error}
         onRetry={() => void dashboard.refetch()}
         skeleton={
-          <div className="grid-tiles" aria-hidden="true">
+          <div className="today-view__tiles" aria-hidden="true">
             <Skeleton shape="tile" count={4} />
           </div>
         }
@@ -74,7 +86,7 @@ export default function TodayView() {
             {(applications.isError || companies.isError) && (
               <Notice tone="danger">Impossible de charger les candidatures ou les entreprises : certaines sections peuvent être incomplètes.</Notice>
             )}
-            <div className="grid-tiles">
+            <div className="today-view__tiles">
               <StatTile
                 size="hero"
                 tone="accent"
@@ -101,75 +113,63 @@ export default function TodayView() {
                 </ButtonLink>
               </EmptyState>
             )}
-            <Section
-              icon="Sparkles"
-              title={`Offres à examiner (${data.new_offers.length})`}
-              action={
-                <ButtonLink href="/offres" icon="ArrowRight">
-                  Voir toutes les offres
-                </ButtonLink>
-              }
-            >
-              {data.new_offers.length === 0 ? (
-                <p className="today-view__none">Aucune nouvelle offre au-dessus du seuil de notification.</p>
-              ) : (
-                <NewOffersList offers={data.new_offers} />
-              )}
-            </Section>
-            <div className="today-view__grid">
-              <Section icon="BellRing" title={`Relances dues (${data.due_followups.length})`}>
-                {followupRows.length === 0 ? (
-                  <p className="today-view__none">Aucune relance due aujourd’hui.</p>
-                ) : (
-                  <ApplicationRows rows={followupRows} />
-                )}
-              </Section>
-              <Section icon="PenLine" title={`À postuler${applications.isSuccess ? ` (${toApply.length})` : ''}`}>
-                {applications.isPending ? (
-                  <div className="today-view__skeleton" aria-hidden="true">
-                    <Skeleton shape="line" count={3} />
-                  </div>
-                ) : applications.isError ? (
-                  <Notice tone="danger">Impossible de charger les candidatures à postuler.</Notice>
-                ) : toApplyRows.length === 0 ? (
-                  <p className="today-view__none">Aucune candidature en attente d’envoi.</p>
-                ) : (
-                  <ApplicationRows rows={toApplyRows} />
-                )}
-              </Section>
+            <div className="today-view__cols">
               <Section
-                icon="Bot"
-                title="Dernier passage de l’agent"
-                action={
-                  <ButtonLink href="/activite" icon="Activity">
-                    Voir l’activité
-                  </ButtonLink>
-                }
+                icon="Sparkles"
+                title={`Offres à examiner (${data.new_offers.length})`}
+                action={moreLink('/offres', 'Voir tout', data.new_offers.length)}
               >
-                {latestRun.isPending ? (
-                  <div className="today-view__skeleton" aria-hidden="true">
-                    <Skeleton shape="card" />
-                  </div>
-                ) : latestRun.isError ? (
-                  <Notice tone="danger">Impossible de charger le dernier passage de l’agent.</Notice>
-                ) : run ? (
-                  <TodayRun run={run} />
+                {data.new_offers.length === 0 ? (
+                  <p className="today-view__none">Aucune nouvelle offre au-dessus du seuil de notification.</p>
                 ) : (
-                  <p className="today-view__none">L’agent n’a pas encore effectué de passage.</p>
+                  <NewOffersList offers={shownOffers} />
                 )}
               </Section>
+              <div className="today-view__col">
+                <Section icon="BellRing" title={`Relances dues (${data.due_followups.length})`} action={moreLink('/candidatures', 'Voir tout', data.due_followups.length)}>
+                  {followupRows.length === 0 ? (
+                    <p className="today-view__none">Aucune relance due aujourd’hui.</p>
+                  ) : (
+                    <ApplicationRows rows={followupRows} />
+                  )}
+                </Section>
+                <Section
+                  icon="PenLine"
+                  title={`À postuler${applications.isSuccess ? ` (${toApply.length})` : ''}`}
+                  action={applications.isSuccess ? moreLink('/candidatures', 'Voir tout', toApply.length) : undefined}
+                >
+                  {applications.isPending ? (
+                    <div className="today-view__skeleton" aria-hidden="true">
+                      <Skeleton shape="line" count={3} />
+                    </div>
+                  ) : applications.isError ? (
+                    <Notice tone="danger">Impossible de charger les candidatures à postuler.</Notice>
+                  ) : toApplyRows.length === 0 ? (
+                    <p className="today-view__none">Aucune candidature en attente d’envoi.</p>
+                  ) : (
+                    <ApplicationRows rows={toApplyRows} />
+                  )}
+                </Section>
+              </div>
+              <div className="today-view__col">
+                <Section icon="Bot" title="Dernier passage de l’agent" action={moreLink('/activite', 'Activité')}>
+                  {latestRun.isPending ? (
+                    <div className="today-view__skeleton" aria-hidden="true">
+                      <Skeleton shape="card" />
+                    </div>
+                  ) : latestRun.isError ? (
+                    <Notice tone="danger">Impossible de charger le dernier passage de l’agent.</Notice>
+                  ) : run ? (
+                    <TodayRun run={run} />
+                  ) : (
+                    <p className="today-view__none">L’agent n’a pas encore effectué de passage.</p>
+                  )}
+                </Section>
+                <Section icon="Kanban" title={`Candidatures par statut (${totalCount(counts)})`} action={moreLink('/candidatures', 'Tableau')}>
+                  <StatusCounts counts={counts} />
+                </Section>
+              </div>
             </div>
-            <Section
-              icon="Kanban"
-              title={`Candidatures par statut (${totalCount(counts)})`}
-              action={
-                <ButtonLink href="/candidatures" icon="ArrowRight">
-                  Ouvrir le tableau
-                </ButtonLink>
-              }
-            >
-              <StatusCounts counts={counts} />
-            </Section>
           </div>
         )}
       </QueryState>
