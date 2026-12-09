@@ -14,15 +14,17 @@ import { useAllApplications } from '@/features/candidatures/hooks';
 import { useAllCompanies } from '@/features/entreprises/hooks';
 import { useAllContacts } from '@/features/contacts/hooks';
 import type { Interaction } from '@/lib/api/types';
-import { formatDay, todayInParis } from '@/lib/format';
+import { formatDay, formatRelative, todayInParis } from '@/lib/format';
 import { INTERACTION_KIND_LABELS } from '@/lib/labels';
 import { INTERACTION_ICONS } from '@/lib/visual';
 import InteractionForm from './InteractionForm';
 import { KIND_TONES } from './kinds';
-import { relativeDay } from './relative';
 import { useDeleteInteraction, useInteractions } from './hooks';
 import type { InteractionScope } from './hooks';
 import '@/assets/css/InteractionsSection.css';
+
+const VISIBLE_COUNT = 5;
+const LONG_SUMMARY = 110;
 
 export default function InteractionsSection({ scope }: { scope: InteractionScope }) {
   const interactions = useInteractions(scope);
@@ -32,6 +34,10 @@ export default function InteractionsSection({ scope }: { scope: InteractionScope
   const remove = useDeleteInteraction();
   const [editingId, setEditingId] = useState<number>();
   const [formKey, setFormKey] = useState(0);
+  const [closeEpoch, setCloseEpoch] = useState<Record<number, number>>({});
+  const [adding, setAdding] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [announcement, setAnnouncement] = useState({ message: '', count: 0 });
   const pendingFocus = useRef<string | null>(null);
   const announcementRef = useRef<HTMLDivElement>(null);
@@ -81,8 +87,36 @@ export default function InteractionsSection({ scope }: { scope: InteractionScope
     ) : null;
   }
 
+  function relativeLabel(day: string) {
+    return day === today ? 'Aujourd’hui' : formatRelative(day, new Date(`${today}T00:00:00Z`));
+  }
+
+  function closeOtherDeletes(id: number) {
+    setCloseEpoch((previous) => {
+      const next = { ...previous };
+      for (const other of shown) if (other.id !== id) next[other.id] = (previous[other.id] ?? 0) + 1;
+      return next;
+    });
+  }
+
   function describe(item: Interaction, index: number) {
     return `${INTERACTION_KIND_LABELS[item.kind].toLowerCase()} du ${formatDay(item.happened_on)}, ${index + 1} sur ${sorted.length}`;
+  }
+
+  const shown = showAll ? sorted : sorted.slice(0, VISIBLE_COUNT);
+  const hiddenCount = sorted.length - shown.length;
+
+  function toggleExpanded(id: number) {
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAdding() {
+    pendingFocus.current = adding ? 'interaction-add-toggle' : 'interaction-add-panel';
+    setAdding(!adding);
   }
 
   function handleDelete(id: number) {
@@ -91,18 +125,54 @@ export default function InteractionsSection({ scope }: { scope: InteractionScope
 
   return (
     <>
-      <Section title="Échanges" icon="MessagesSquare" action={sorted.length > 0 ? <span className="interactions-section__count">{sorted.length}</span> : undefined}>
+      <Section
+        title="Échanges"
+        icon="MessagesSquare"
+        action={
+          <div className="interactions-section__tools">
+            {sorted.length > 0 && <span className="interactions-section__count">{sorted.length}</span>}
+            <Button
+              id="interaction-add-toggle"
+              variant="primary"
+              icon={adding ? 'X' : 'Plus'}
+              aria-expanded={adding}
+              aria-controls="interaction-add-panel"
+              onClick={toggleAdding}
+            >
+              Ajouter un échange
+            </Button>
+          </div>
+        }
+      >
         <LiveRegion ref={announcementRef} focusable className="interactions-section__announcement">
           <span key={announcement.count}>{announcement.message}</span>
         </LiveRegion>
+        <div id="interaction-add-panel" hidden={!adding}>
+          {adding && (
+            <InteractionForm
+              key={formKey}
+              ariaLabel="Ajouter un échange"
+              scope={scope}
+              applications={applicationList}
+              contacts={contactList}
+              companyNames={companyNames}
+              onCancel={toggleAdding}
+              onSaved={() => {
+                setFormKey((value) => value + 1);
+                setAdding(false);
+                announce('Échange ajouté.');
+              }}
+            />
+          )}
+        </div>
         <QueryState isPending={interactions.isPending} error={interactions.error} onRetry={() => void interactions.refetch()}>
           {sorted.length === 0 ? (
-            <EmptyState icon="MessagesSquare" headingLevel={3} title="Aucun échange enregistré" description="Mails, appels, entretiens : ajoutez le premier échange ci-dessous." />
+            <EmptyState icon="MessagesSquare" headingLevel={3} title="Aucun échange enregistré" description="Mails, appels, entretiens : ajoutez le premier avec le bouton « Ajouter un échange »." />
           ) : (
             <ol className="interactions-section__list">
-              {sorted.map((item, index) => (
+              {shown.map((item, index) => (
                 <li className={`interactions-section__item tone-${KIND_TONES[item.kind]}`} key={item.id} id={`interaction-${item.id}`}>
-                  <span className="icon-pill interactions-section__pin" aria-hidden="true">
+                  <span className="icon-pill icon-pill--sm interactions-section__pin" aria-hidden="true">
                     <Icon name={INTERACTION_ICONS[item.kind]} />
                   </span>
                   {editingId === item.id ? (
@@ -129,56 +199,65 @@ export default function InteractionsSection({ scope }: { scope: InteractionScope
                           {INTERACTION_KIND_LABELS[item.kind]}
                         </Badge>
                         <time className="interactions-section__date" dateTime={item.happened_on}>
-                          <span className="interactions-section__relative">{relativeDay(item.happened_on, today)}</span>
+                          <span className="interactions-section__relative">{relativeLabel(item.happened_on)}</span>
                           <span className="interactions-section__absolute">{formatDay(item.happened_on)}</span>
                         </time>
                         {relatedLink(item)}
-                        <div className="interactions-section__actions">
-                          <Button
-                            id={`interaction-edit-${item.id}`}
-                            variant="ghost"
-                            icon="Pencil"
-                            iconOnly
-                            aria-label={`Modifier l’échange ${describe(item, index)}`}
-                            onClick={() => {
-                              pendingFocus.current = `interaction-${item.id}`;
-                              setEditingId(item.id);
-                            }}
-                          >
-                            Modifier
-                          </Button>
-                          <ConfirmDelete
-                            label="Supprimer"
-                            ariaLabel={`Supprimer l’échange ${describe(item, index)}`}
-                            warning="Supprimer cet échange ?"
-                            isPending={remove.isPending && remove.variables === item.id}
-                            error={remove.isError && remove.variables === item.id ? remove.error : null}
-                            onConfirm={() => handleDelete(item.id)}
-                          />
-                        </div>
                       </div>
-                      {item.summary && <p className="interactions-section__summary">{item.summary}</p>}
+                      {item.summary && (
+                        <div className="interactions-section__body">
+                          <p id={`interaction-summary-${item.id}`} className={expanded.has(item.id) ? 'interactions-section__summary' : 'interactions-section__summary clamp-2'}>
+                            {item.summary}
+                          </p>
+                          {item.summary.length > LONG_SUMMARY && (
+                            <Button
+                              variant="ghost"
+                              aria-label={`${expanded.has(item.id) ? 'Réduire' : 'Voir tout'} le résumé de l’échange ${describe(item, index)}`}
+                              aria-expanded={expanded.has(item.id)}
+                              aria-controls={`interaction-summary-${item.id}`}
+                              onClick={() => toggleExpanded(item.id)}
+                            >
+                              {expanded.has(item.id) ? 'Réduire' : 'Voir tout'}
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                      <div className="interactions-section__actions" onClickCapture={() => closeOtherDeletes(item.id)}>
+                        <Button
+                          id={`interaction-edit-${item.id}`}
+                          variant="ghost"
+                          icon="Pencil"
+                          iconOnly
+                          aria-label={`Modifier l’échange ${describe(item, index)}`}
+                          onClick={() => {
+                            pendingFocus.current = `interaction-${item.id}`;
+                            setEditingId(item.id);
+                          }}
+                        >
+                          Modifier
+                        </Button>
+                        <ConfirmDelete
+                          key={`${item.id}-${closeEpoch[item.id] ?? 0}`}
+                          label="Supprimer"
+                          ariaLabel={`Supprimer l’échange ${describe(item, index)}`}
+                          warning={`Supprimer l’échange ${describe(item, index)} ?`}
+                          isPending={remove.isPending && remove.variables === item.id}
+                          error={remove.isError && remove.variables === item.id ? remove.error : null}
+                          onConfirm={() => handleDelete(item.id)}
+                        />
+                      </div>
                     </div>
                   )}
                 </li>
               ))}
             </ol>
           )}
+          {sorted.length > VISIBLE_COUNT && (
+            <Button icon="ChevronDown" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+              {showAll ? 'Réduire la liste' : `Voir les ${hiddenCount} autres`}
+            </Button>
+          )}
         </QueryState>
-      </Section>
-      <Section title="Ajouter un échange" icon="Plus">
-        <InteractionForm
-          ariaLabel="Ajouter un échange"
-          key={formKey}
-          scope={scope}
-          applications={applicationList}
-          contacts={contactList}
-          companyNames={companyNames}
-          onSaved={() => {
-            setFormKey((value) => value + 1);
-            announce('Échange ajouté.');
-          }}
-        />
       </Section>
     </>
   );
