@@ -1,4 +1,4 @@
-import { parseProblem } from './errors.ts';
+import { parseProblem } from '@/lib/api/errors';
 
 interface Result<T> {
   data?: T;

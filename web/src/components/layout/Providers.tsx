@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { ApiError } from '@/lib/api/errors';
+import { isApiError } from '@/lib/api/errors';
 
 const STALE_TIME_MS = 30_000;
 const MAX_RETRIES = 2;
@@ -15,7 +15,7 @@ function createQueryClient() {
         staleTime: STALE_TIME_MS,
         refetchOnWindowFocus: false,
         retry: (failureCount, error) =>
-          !(error instanceof ApiError && error.status < 500) && failureCount < MAX_RETRIES,
+          !(isApiError(error) && error.status < 500) && failureCount < MAX_RETRIES,
       },
     },
   });

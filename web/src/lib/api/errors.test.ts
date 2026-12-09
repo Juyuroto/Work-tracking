@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ApiError, errorMessage, errorsUnder, parseProblem } from './errors.ts';
+import { ApiError, errorMessage, errorsUnder, isApiError, parseProblem } from './errors.ts';
 
 test('parseProblem lit un 422 avec ses champs en chemin pointé', () => {
   const error = parseProblem(422, {
@@ -48,4 +48,19 @@ test('errorMessage donne un message français sans détail interne', () => {
   assert.equal(errorMessage(new ApiError(409, 'Conflict', 'Offre déjà traitée')), 'Offre déjà traitée');
   assert.equal(errorMessage(new ApiError(409, 'Conflict')), 'Conflict');
   assert.equal(errorMessage(new TypeError('fetch failed')), 'Une erreur est survenue. Réessayez.');
+});
+
+test('isApiError reconnaît l’erreur même venant d’une autre instance du module', () => {
+  class OtherApiError extends Error {
+    status = 401;
+    constructor() {
+      super('x');
+      this.name = 'ApiError';
+    }
+  }
+  assert.equal(isApiError(new ApiError(401, 'x')), true);
+  assert.equal(isApiError(new OtherApiError()), true);
+  assert.equal(isApiError(new Error('x')), false);
+  assert.equal(isApiError('ApiError'), false);
+  assert.equal(errorMessage(new OtherApiError()), 'Votre session a expiré. Reconnectez-vous.');
 });

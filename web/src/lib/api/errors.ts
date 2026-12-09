@@ -51,7 +51,7 @@ export function errorsUnder(errors: FieldErrors, path: string): string[] {
 }
 
 export function errorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) return 'Une erreur est survenue. Réessayez.';
+  if (!isApiError(error)) return 'Une erreur est survenue. Réessayez.';
   switch (error.status) {
     case 401:
       return 'Votre session a expiré. Reconnectez-vous.';
@@ -68,4 +68,12 @@ export function errorMessage(error: unknown): string {
   }
   if (error.status >= 500) return 'Erreur du serveur. Réessayez plus tard.';
   return error.detail ?? error.message;
+}
+
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof Error && error.name === 'ApiError' && typeof (error as Partial<ApiError>).status === 'number';
+}
+
+export function isNotFound(error: unknown): boolean {
+  return isApiError(error) && error.status === 404;
 }

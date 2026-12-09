@@ -8,7 +8,7 @@ import Button from '@/components/ui/Button';
 import Field from '@/components/ui/Field';
 import Notice from '@/components/ui/Notice';
 import { api } from '@/lib/api/client';
-import { ApiError } from '@/lib/api/errors';
+import { isApiError } from '@/lib/api/errors';
 import { unwrap } from '@/lib/api/request';
 import { HOME_ROUTE } from '@/lib/session';
 import { loginErrorMessage } from './login';
@@ -28,7 +28,7 @@ export default function LoginForm() {
     login.mutate();
   }
 
-  const fields = login.error instanceof ApiError ? login.error.fields : {};
+  const fields = isApiError(login.error) ? login.error.fields : {};
   const hasFieldErrors = Object.keys(fields).length > 0;
 
   return (

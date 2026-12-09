@@ -8,7 +8,7 @@ import Field from '@/components/ui/Field';
 import ListEditor from '@/components/ui/ListEditor';
 import LiveRegion from '@/components/ui/LiveRegion';
 import Notice from '@/components/ui/Notice';
-import { ApiError, errorMessage } from '@/lib/api/errors';
+import { errorMessage, isApiError } from '@/lib/api/errors';
 import type { FieldErrors } from '@/lib/api/errors';
 import type { Profile } from '@/lib/api/types';
 import { formToProfile, profileToForm, unplacedErrors, validateForm } from './form';
@@ -22,7 +22,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const save = useSaveProfile();
 
-  const serverErrors = save.error instanceof ApiError ? save.error.fields : {};
+  const serverErrors = isApiError(save.error) ? save.error.fields : {};
   const errors = Object.keys(clientErrors).length > 0 ? clientErrors : serverErrors;
   const unplaced = unplacedErrors(errors);
 
@@ -68,7 +68,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
         )}
       </Field>
 
-      {save.isError && !(save.error instanceof ApiError && save.error.status === 422) && <Notice tone="danger">{errorMessage(save.error)}</Notice>}
+      {save.isError && !(isApiError(save.error) && save.error.status === 422) && <Notice tone="danger">{errorMessage(save.error)}</Notice>}
       {Object.keys(errors).length > 0 && (
         <Notice tone="danger">
           <p>Le profil n’a pas été enregistré : corrigez les champs signalés.</p>

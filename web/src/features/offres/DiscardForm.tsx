@@ -5,7 +5,7 @@ import type { FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 import Field from '@/components/ui/Field';
 import Notice from '@/components/ui/Notice';
-import { ApiError, errorMessage } from '@/lib/api/errors';
+import { errorMessage, isApiError } from '@/lib/api/errors';
 import { buildDiscardReason, DISCARD_PRESETS } from './discard';
 import '@/assets/css/DiscardForm.css';
 
@@ -34,7 +34,7 @@ export default function DiscardForm({ id, title, isPending, error, onSubmit, onC
     onSubmit(reason);
   }
 
-  const serverError = error instanceof ApiError ? (error.fields.reason ?? errorMessage(error)) : error ? errorMessage(error) : undefined;
+  const serverError = isApiError(error) ? (error.fields.reason ?? errorMessage(error)) : error ? errorMessage(error) : undefined;
 
   return (
     <form id={id} className="discard-form" onSubmit={handleSubmit} noValidate>
