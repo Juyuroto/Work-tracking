@@ -62,16 +62,21 @@
 }
 
 @media (min-width: 1024px) {
-  .kanban-board:not(.kanban-board--single) {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(var(--kanban-col-width), 1fr);
-    align-items: start;
-    overflow-x: auto;
-    padding-bottom: var(--space-2);
-    scroll-snap-type: x proximity;
+  .kanban-board__scroll {
+    max-height: calc(100dvh - 16rem);
+    overflow-y: auto;
   }
 
-  .kanban-board:not(.kanban-board--single) .kanban-board__column {
-    scroll-snap-align: start;
+  .kanban-board:not(.kanban-board--single) {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: start;
+  }
+}
+
+@media (min-width: 1280px) {
+  .kanban-board__column {
+    padding: var(--space-2);
   }
 }

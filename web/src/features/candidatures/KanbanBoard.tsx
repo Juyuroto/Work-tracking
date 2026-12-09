@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import Icon from '@/components/ui/Icon';
 import LiveRegion from '@/components/ui/LiveRegion';
 import Notice from '@/components/ui/Notice';
@@ -18,6 +19,31 @@ interface KanbanBoardProps {
   applications: Application[];
   companyNames: Map<number, string>;
   statusFilter: ApplicationStatus | '';
+}
+
+function ScrollList({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
+  const [scrollable, setScrollable] = useState(false);
+  const element = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const node = element.current;
+    if (!node) return;
+    const update = () => setScrollable(node.scrollHeight > node.clientHeight);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    if (node.firstElementChild) observer.observe(node.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={element}
+      className="kanban-board__scroll"
+      tabIndex={scrollable ? 0 : undefined}
+      aria-labelledby={scrollable ? labelledBy : undefined}
+    >
+      {children}
+    </div>
+  );
 }
 
 export default function KanbanBoard({ applications, companyNames, statusFilter }: KanbanBoardProps) {
@@ -86,6 +112,7 @@ export default function KanbanBoard({ applications, companyNames, statusFilter }
                   Aucune
                 </p>
               ) : (
+                <ScrollList labelledBy={titleId}>
                 <ul className="kanban-board__cards">
                   {columns[status].map((application) => (
                     <li key={application.id}>
@@ -102,6 +129,7 @@ export default function KanbanBoard({ applications, companyNames, statusFilter }
                     </li>
                   ))}
                 </ul>
+                </ScrollList>
               )}
             </section>
           );

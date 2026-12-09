@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import CompanyAvatar from '@/components/ui/CompanyAvatar';
 import ConfirmDelete from '@/components/ui/ConfirmDelete';
@@ -21,31 +22,10 @@ import { APPLICATION_KIND_LABELS } from '@/lib/labels';
 import { formatDay, todayInParis } from '@/lib/format';
 import { safeHttpUrl } from '@/lib/url';
 import { APPLICATION_KIND_ICONS } from '@/lib/visual';
-import type { Tone } from '@/lib/visual';
 import ApplicationForm from './ApplicationForm';
 import { useApplication, useDeleteApplication, useLinkedOffer } from './hooks';
 import { isDue } from './kanban';
 import '@/assets/css/ApplicationDetail.css';
-
-interface TileProps {
-  icon: IconName;
-  tone: Tone;
-  label: string;
-  highlight?: boolean;
-  children: ReactNode;
-}
-
-function Tile({ icon, tone, label, highlight = false, children }: TileProps) {
-  return (
-    <div className={highlight ? 'card application-tile application-tile--alert' : 'card application-tile'}>
-      <span className={`icon-pill tone-${tone}`}>
-        <Icon name={icon} />
-      </span>
-      <span className="application-tile__value">{children}</span>
-      <span className="application-tile__label">{label}</span>
-    </div>
-  );
-}
 
 interface BlockProps {
   icon: IconName;
@@ -88,7 +68,7 @@ export default function ApplicationDetail({ id }: { id: number }) {
   const editButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (isEditing) editRegion.current?.focus();
+    if (isEditing) editRegion.current?.querySelector<HTMLElement>('input, select, textarea')?.focus();
   }, [isEditing]);
 
   function stopEditing() {
@@ -107,9 +87,14 @@ export default function ApplicationDetail({ id }: { id: number }) {
         <div className="application-detail">
           <header className="application-detail__head">
             <div className="application-detail__identity">
-              <CompanyAvatar name={company.data?.name ?? data.title} size="lg" />
+              <CompanyAvatar name={company.data?.name ?? data.title} size="md" />
               <div className="application-detail__text">
-                <h1 className="application-detail__title">{data.title}</h1>
+                <div className="application-detail__titleline">
+                  <h1 className="application-detail__title">{data.title}</h1>
+                  <div className="application-detail__status">
+                    <StatusBadge kind="application" status={data.status} />
+                  </div>
+                </div>
                 <p className="application-detail__meta">
                   {company.data && (
                     <Link className="application-detail__company" href={`/entreprises/${data.company_id}`}>
@@ -122,9 +107,6 @@ export default function ApplicationDetail({ id }: { id: number }) {
                     {APPLICATION_KIND_LABELS[data.kind]}
                   </span>
                 </p>
-                <div className="application-detail__status">
-                  <StatusBadge kind="application" status={data.status} />
-                </div>
               </div>
             </div>
             <div className="application-detail__actions">
@@ -144,26 +126,45 @@ export default function ApplicationDetail({ id }: { id: number }) {
             </div>
           </header>
 
-          <div className="grid-tiles application-detail__tiles">
-            <Tile icon="Send" tone="envoyee" label="Date d’envoi">
-              {data.applied_on ? formatDay(data.applied_on) : <Missing />}
-            </Tile>
-            <Tile icon={due ? 'AlarmClock' : 'CalendarClock'} tone={due ? 'warning' : 'info'} label="Prochaine action" highlight={due}>
-              {data.next_action_on ? formatDay(data.next_action_on) : <Missing />}
-              {due && <span className="application-tile__flag">À faire</span>}
-              {data.next_action && <span className="application-tile__detail">{data.next_action}</span>}
-            </Tile>
+          <div className="application-detail__tiles">
+            <StatTile label="Date d’envoi" value={data.applied_on ? formatDay(data.applied_on) : '—'} icon="Send" tone="envoyee" />
+            <StatTile label="Prochaine action" value={data.next_action_on ? formatDay(data.next_action_on) : '—'} icon={due ? 'AlarmClock' : 'CalendarClock'} tone={due ? 'warning' : 'info'}>
+              {due && <Badge tone="warning" icon="AlarmClock">À faire</Badge>}
+            </StatTile>
             <StatTile label="Échanges" value={interactions.data?.length} icon="MessagesSquare" tone="accent" href="#echanges" isLoading={interactions.isPending} />
           </div>
 
-          {isEditing ? (
-            <div className="application-detail__edit" ref={editRegion} tabIndex={-1}>
-              <Block icon="Pencil" title="Modifier la candidature" wide>
-                <ApplicationForm application={data} onSaved={stopEditing} onCancel={stopEditing} />
+          <div className="application-detail__layout">
+              <div className="application-detail__side">
+              {isEditing ? (
+                <div className="application-detail__edit" ref={editRegion}>
+                  <Block icon="Pencil" title="Modifier la candidature" wide>
+                    <ApplicationForm application={data} onSaved={stopEditing} onCancel={stopEditing} />
+                  </Block>
+                </div>
+              ) : (
+                <>
+              <Block icon="CalendarClock" title="Suivi">
+                <ul className="application-block__facts">
+                  <li>
+                    <Icon name="Send" size="sm" />
+                    {data.applied_on ? `Envoyée le ${formatDay(data.applied_on)}` : 'Pas encore envoyée'}
+                  </li>
+                  {data.cv_version && (
+                    <li>
+                      <Icon name="FileText" size="sm" />
+                      CV : {data.cv_version}
+                    </li>
+                  )}
+                  {data.next_action && (
+                    <li>
+                      <Icon name="CalendarClock" size="sm" />
+                      {data.next_action}
+                    </li>
+                  )}
+                </ul>
+                {data.notes && <p className="measure application-block__notes">{data.notes}</p>}
               </Block>
-            </div>
-          ) : (
-            <div className="grid-cards application-detail__grid">
               {(url || offer.data) && (
                 <Block icon="Search" title="Offre d’origine">
                   {offer.data && (
@@ -224,37 +225,23 @@ export default function ApplicationDetail({ id }: { id: number }) {
                   <Missing />
                 )}
               </Block>
-              <Block icon="CalendarClock" title="Suivi">
-                <ul className="application-block__facts">
-                  <li>
-                    <Icon name="Send" size="sm" />
-                    {data.applied_on ? `Envoyée le ${formatDay(data.applied_on)}` : 'Pas encore envoyée'}
-                  </li>
-                  {data.cv_version && (
-                    <li>
-                      <Icon name="FileText" size="sm" />
-                      CV : {data.cv_version}
-                    </li>
-                  )}
-                  {data.next_action && (
-                    <li>
-                      <Icon name="CalendarClock" size="sm" />
-                      {data.next_action}
-                    </li>
-                  )}
-                </ul>
-                {data.notes && <p className="measure application-block__notes">{data.notes}</p>}
-              </Block>
-              {data.cover_letter && (
-                <Block icon="PenLine" title="Lettre de motivation" wide>
-                  <p className="measure application-block__letter">{data.cover_letter}</p>
-                </Block>
+                </>
               )}
-              <div className="application-block--wide" id="echanges">
+              </div>
+              <div className="application-detail__main" id="echanges">
                 <InteractionsSection scope={{ applicationId: id }} />
               </div>
             </div>
-          )}
+            {!isEditing && data.cover_letter && (
+              <details className="card application-letter">
+                <summary className="application-letter__summary">
+                  <Icon name="PenLine" className="application-block__icon" />
+                  Lettre de motivation
+                  <Icon name="ChevronDown" size="sm" className="application-letter__chevron" />
+                </summary>
+                <p className="measure application-block__letter">{data.cover_letter}</p>
+              </details>
+            )}
         </div>
       )}
     </QueryState>

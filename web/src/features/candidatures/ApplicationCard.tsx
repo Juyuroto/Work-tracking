@@ -25,12 +25,16 @@ export default function ApplicationCard({ application, companyName, today, statu
   const [target, setTarget] = useState<ApplicationStatus>(application.status);
   const due = isDue(application.next_action_on, today);
   const offerUrl = application.url ? safeHttpUrl(application.url) : undefined;
-  const nextAction = [application.next_action, application.next_action_on && formatDay(application.next_action_on)].filter(Boolean).join(' · ');
   return (
     <article className={`application-card card card--interactive tone-${application.status}`}>
-      <div className="application-card__company">
+      <div className="application-card__head">
         <CompanyAvatar name={companyName ?? application.title} size="sm" />
-        <span className="application-card__company-name truncate">{companyName}</span>
+        <div className="application-card__identity">
+          <h3 className="application-card__title clamp-2">
+            <Link className="application-card__link card__link" href={`/candidatures/${application.id}`}>{application.title}</Link>
+          </h3>
+          {companyName && <p className="application-card__company truncate">{companyName}</p>}
+        </div>
         {offerUrl && (
           <a
             className="application-card__offer card__action"
@@ -43,33 +47,25 @@ export default function ApplicationCard({ application, companyName, today, statu
           </a>
         )}
       </div>
-      <h3 className="application-card__title clamp-2">
-        <Link className="application-card__link card__link" href={`/candidatures/${application.id}`}>{application.title}</Link>
-      </h3>
-      {due && (
-        <p className="application-card__due">
+      <div className="meta-list">
+        <Badge tone="neutral" icon={APPLICATION_KIND_ICONS[application.kind]} compact label={APPLICATION_KIND_LABELS[application.kind]} />
+        {due && (
           <Badge tone="warning" icon="AlarmClock">
             À faire
           </Badge>
-        </p>
-      )}
-      <div className="meta-list">
-        <Badge tone="neutral" icon={APPLICATION_KIND_ICONS[application.kind]}>
-          {APPLICATION_KIND_LABELS[application.kind]}
-        </Badge>
-        {application.applied_on && (
+        )}
+        {application.next_action_on && (
           <span className="meta">
-            <Icon name="Send" size="sm" />
-            <span className="sr-only">Envoyée le </span>
-            {formatDay(application.applied_on)}
+            <Icon name="CalendarClock" size="sm" />
+            <span className="sr-only">Prochaine action le </span>
+            {formatDay(application.next_action_on)}
           </span>
         )}
       </div>
-      {nextAction && (
-        <p className="meta application-card__next">
-          <Icon name="CalendarClock" size="sm" />
+      {application.next_action && (
+        <p className="meta application-card__next truncate">
           <span className="sr-only">Prochaine action : </span>
-          {nextAction}
+          {application.next_action}
         </p>
       )}
       <div className="application-card__move card__action">

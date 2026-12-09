@@ -36,7 +36,7 @@ export default function ApplicationsView() {
 
   return (
     <>
-      <PageHeader title="Candidatures" icon="Kanban" description="Suivi de vos candidatures par statut">
+      <PageHeader title="Candidatures" icon="Kanban">
         <ButtonLink variant="primary" icon="Plus" href="/candidatures/nouvelle">
           Nouvelle candidature
         </ButtonLink>
@@ -56,24 +56,24 @@ export default function ApplicationsView() {
           </EmptyState>
         ) : (
           <>
-            <ul className="grid-tiles applications-view__stats" aria-label="Chiffres clés">
+            <ul className="applications-view__stats" aria-label="Chiffres clés">
               <li>
-                <StatTile label="Total" value={data.length} icon="Kanban" tone="accent" />
+                <StatTile label="Total" value={data.length} icon="Kanban" tone="accent" size="compact" />
               </li>
               <li>
-                <StatTile label="Actives" value={countBy(data, ACTIVE_STATUSES)} icon="Send" tone="envoyee" />
+                <StatTile label="Actives" value={countBy(data, ACTIVE_STATUSES)} icon="Send" tone="envoyee" size="compact" />
               </li>
               <li>
-                <StatTile label="À faire" value={dueCount} icon="AlarmClock" tone="warning" />
+                <StatTile label="À faire" value={dueCount} icon="AlarmClock" tone="warning" size="compact" />
               </li>
               <li>
-                <StatTile label="Entretiens" value={counts.entretien} icon="CalendarClock" tone="entretien" />
+                <StatTile label="Entretiens" value={counts.entretien} icon="CalendarClock" tone="entretien" size="compact" />
               </li>
               <li>
-                <StatTile label="Offres reçues" value={counts.offre} icon="PartyPopper" tone="offre" />
+                <StatTile label="Offres reçues" value={counts.offre} icon="PartyPopper" tone="offre" size="compact" />
               </li>
               <li>
-                <StatTile label="Refus" value={counts.refus} icon="CircleX" tone="refus" />
+                <StatTile label="Refus" value={counts.refus} icon="CircleX" tone="refus" size="compact" />
               </li>
             </ul>
             <div className="applications-view__filter" role="group" aria-label="Afficher">

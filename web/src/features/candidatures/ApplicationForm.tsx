@@ -76,7 +76,7 @@ export default function ApplicationForm({ application, defaultCompanyId = '', on
           )}
           <TextField label="Lien de l’offre" type="url" icon="Link" value={values.url} onChange={setField('url')} error={errors.url} hint="Adresse complète, avec https://" />
         </FormSection>
-        <FormSection icon="Building2" title="Entreprise et contact">
+        <FormSection icon="Building2" title="Entreprise">
           <SelectField
             label="Entreprise"
             required
