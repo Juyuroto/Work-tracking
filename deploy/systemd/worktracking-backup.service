@@ -1,0 +1,14 @@
+[Unit]
+Description=Sauvegarde PostgreSQL Work-tracking
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=worktracking
+StateDirectory=worktracking-backups
+StateDirectoryMode=0700
+Environment=BACKUP_DIR=/var/lib/worktracking-backups
+UMask=0077
+NoNewPrivileges=yes
+ExecStart=/opt/worktracking/deploy/backup.sh
