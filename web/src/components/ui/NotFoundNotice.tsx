@@ -1,4 +1,5 @@
-import Link from 'next/link';
+import ButtonLink from './ButtonLink';
+import EmptyState from './EmptyState';
 
 interface NotFoundNoticeProps {
   what: string;
@@ -8,12 +9,10 @@ interface NotFoundNoticeProps {
 
 export default function NotFoundNotice({ what, backHref, backLabel }: NotFoundNoticeProps) {
   return (
-    <section>
-      <h1>{what} introuvable</h1>
-      <p>Cet élément n’existe pas ou a été supprimé.</p>
-      <p>
-        <Link href={backHref}>{backLabel}</Link>
-      </p>
-    </section>
+    <EmptyState icon="SearchX" headingLevel={1} title={`${what} introuvable`} description="Cet élément n’existe pas ou a été supprimé.">
+      <ButtonLink href={backHref} icon="ArrowLeft">
+        {backLabel}
+      </ButtonLink>
+    </EmptyState>
   );
 }

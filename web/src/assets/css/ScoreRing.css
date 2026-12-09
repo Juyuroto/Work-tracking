@@ -1,0 +1,70 @@
+.score-ring {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-ring-md);
+  height: var(--size-ring-md);
+}
+
+.score-ring--lg {
+  width: var(--size-ring-lg);
+  height: var(--size-ring-lg);
+}
+
+.score-ring--low {
+  --ring-color: var(--score-low);
+}
+
+.score-ring--medium {
+  --ring-color: var(--score-medium);
+}
+
+.score-ring--good {
+  --ring-color: var(--score-good);
+}
+
+.score-ring--excellent {
+  --ring-color: var(--score-excellent);
+}
+
+.score-ring--none {
+  --ring-color: var(--score-none);
+}
+
+.score-ring__svg {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+
+.score-ring__track {
+  stroke: var(--color-surface-sunken);
+}
+
+.score-ring__arc {
+  stroke: var(--ring-color);
+  animation: score-ring-fill var(--duration-gauge) var(--ease-out);
+}
+
+.score-ring--none .score-ring__arc {
+  animation: none;
+}
+
+.score-ring__value {
+  grid-area: 1 / 1;
+  color: var(--color-title);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-none);
+}
+
+.score-ring--lg .score-ring__value {
+  font-size: var(--font-size-lg);
+}
+
+@keyframes score-ring-fill {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}

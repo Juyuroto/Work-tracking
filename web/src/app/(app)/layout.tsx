@@ -1,13 +1,6 @@
 import type { ReactNode } from 'react';
-import AppNav from '@/components/layout/AppNav';
+import AppShell from '@/components/layout/AppShell';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <AppNav />
-      <main id="contenu" className="page" tabIndex={-1}>
-        {children}
-      </main>
-    </>
-  );
+  return <AppShell>{children}</AppShell>;
 }

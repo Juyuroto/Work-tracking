@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 import Field from '@/components/ui/Field';
+import Icon from '@/components/ui/Icon';
 import Notice from '@/components/ui/Notice';
 import { api } from '@/lib/api/client';
 import { isApiError } from '@/lib/api/errors';
@@ -18,6 +19,7 @@ export default function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isPasswordShown, setIsPasswordShown] = useState(false);
   const login = useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/auth/login', { body: { email: email.trim(), password } })),
     onSuccess: () => router.replace(HOME_ROUTE),
@@ -32,10 +34,16 @@ export default function LoginForm() {
   const hasFieldErrors = Object.keys(fields).length > 0;
 
   return (
-    <form className="login-form" onSubmit={handleSubmit} noValidate>
-      <h1>Connexion</h1>
+    <form className="login-form" onSubmit={handleSubmit} aria-label="Connexion" noValidate>
+      <header className="login-form__brand">
+        <span className="icon-pill login-form__logo">
+          <Icon name="Target" size="lg" />
+        </span>
+        <h1>Work-tracking</h1>
+        <p className="login-form__tagline">Suivi de recherche</p>
+      </header>
       {login.isError && !hasFieldErrors && <Notice tone="danger">{loginErrorMessage(login.error)}</Notice>}
-      <Field label="Adresse e-mail (obligatoire)" error={fields.email}>
+      <Field label="Adresse e-mail (obligatoire)" error={fields.email} icon="Mail">
         {(props) => (
           <input
             {...props}
@@ -49,12 +57,26 @@ export default function LoginForm() {
           />
         )}
       </Field>
-      <Field label="Mot de passe (obligatoire)" error={fields.password}>
+      <Field
+        label="Mot de passe (obligatoire)"
+        error={fields.password}
+        icon="Lock"
+        trailing={
+          <Button
+            variant="ghost"
+            iconOnly
+            icon={isPasswordShown ? 'EyeOff' : 'Eye'}
+            aria-label="Afficher le mot de passe"
+            aria-pressed={isPasswordShown}
+            onClick={() => setIsPasswordShown((shown) => !shown)}
+          />
+        }
+      >
         {(props) => (
           <input
             {...props}
             className="control"
-            type="password"
+            type={isPasswordShown ? 'text' : 'password'}
             name="password"
             autoComplete="current-password"
             required
@@ -63,7 +85,7 @@ export default function LoginForm() {
           />
         )}
       </Field>
-      <Button type="submit" variant="primary" pending={login.isPending || login.isSuccess} pendingLabel="Connexion…">
+      <Button type="submit" variant="primary" large block icon="ArrowRight" pending={login.isPending || login.isSuccess} pendingLabel="Connexion…">
         Se connecter
       </Button>
     </form>

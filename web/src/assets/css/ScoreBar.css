@@ -1,0 +1,45 @@
+.score-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.score-bar--low {
+  --bar-color: var(--score-low);
+}
+
+.score-bar--medium {
+  --bar-color: var(--score-medium);
+}
+
+.score-bar--good {
+  --bar-color: var(--score-good);
+}
+
+.score-bar--excellent {
+  --bar-color: var(--score-excellent);
+}
+
+.score-bar--none {
+  --bar-color: var(--score-none);
+}
+
+.score-bar__svg {
+  flex: none;
+  width: var(--size-bar-width);
+  height: var(--size-bar-height);
+}
+
+.score-bar__track {
+  fill: var(--color-surface-sunken);
+}
+
+.score-bar__fill {
+  fill: var(--bar-color);
+}
+
+.score-bar__value {
+  color: var(--color-title);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}

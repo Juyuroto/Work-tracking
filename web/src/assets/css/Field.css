@@ -6,7 +6,8 @@
 }
 
 .field__label {
-  color: var(--color-title);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }
 
@@ -15,7 +16,43 @@
   font-size: var(--font-size-sm);
 }
 
+.field__control {
+  position: relative;
+  display: grid;
+}
+
+.field__icon,
+.field__trailing {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+}
+
+.field__icon {
+  left: var(--space-3);
+  pointer-events: none;
+}
+
+.field__trailing {
+  right: 0;
+  min-width: var(--size-touch);
+}
+
+.field__control--icon .control {
+  padding-left: calc(var(--space-3) + var(--icon-md) + var(--space-2));
+}
+
+.field__control--trailing .control {
+  padding-right: var(--size-touch);
+}
+
 .field__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--tone-danger-fg);
   font-size: var(--font-size-sm);
 }

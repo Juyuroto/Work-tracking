@@ -6,11 +6,11 @@
 
 .confirm-delete__panel {
   display: grid;
-  max-width: 24rem;
+  max-width: var(--auth-max-width);
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: var(--border-width) solid var(--color-danger);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   background: var(--tone-danger-bg);
   color: var(--tone-danger-fg);
 }
@@ -18,5 +18,11 @@
 .confirm-delete__actions {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.confirm-delete__warning {
+  display: flex;
+  align-items: flex-start;
   gap: var(--space-2);
 }

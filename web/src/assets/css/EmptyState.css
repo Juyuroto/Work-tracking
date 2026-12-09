@@ -1,0 +1,59 @@
+.empty-state {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  max-width: var(--empty-max-width);
+  margin-inline: auto;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+}
+
+.empty-state__art {
+  position: relative;
+  display: grid;
+  margin-bottom: var(--space-2);
+}
+
+.empty-state__pill {
+  display: grid;
+  place-items: center;
+  width: var(--size-empty-icon);
+  height: var(--size-empty-icon);
+  border-radius: var(--radius-round);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+}
+
+.empty-state__dot {
+  position: absolute;
+  border-radius: var(--radius-round);
+  background: var(--color-accent-soft);
+}
+
+.empty-state__dot--lg {
+  top: calc(var(--space-2) * -1);
+  right: calc(var(--space-3) * -1);
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.empty-state__dot--sm {
+  top: calc(var(--space-5) * -1);
+  right: calc(var(--space-5) * -1);
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
+.empty-state__title {
+  font-size: var(--font-size-lg);
+}
+
+.empty-state__description {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.empty-state__action {
+  margin-top: var(--space-2);
+}

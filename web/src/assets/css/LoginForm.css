@@ -3,9 +3,26 @@
   gap: var(--space-4);
   width: 100%;
   max-width: var(--auth-max-width);
-  margin-inline: auto;
   padding: var(--space-5);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow: var(--elevation-2);
+  animation: rise-in var(--duration-base) var(--ease-out);
+}
+
+.login-form__brand {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  text-align: center;
+}
+
+.login-form__logo {
+  margin-bottom: var(--space-2);
+}
+
+.login-form__tagline {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }

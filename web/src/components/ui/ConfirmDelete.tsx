@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from 'react';
 import { errorMessage } from '@/lib/api/errors';
 import Button from './Button';
+import Icon from './Icon';
 import Notice from './Notice';
 import '@/assets/css/ConfirmDelete.css';
 
@@ -36,15 +37,18 @@ export default function ConfirmDelete({ label, ariaLabel, warning, confirmLabel 
   return (
     <div className="confirm-delete">
       {!isAsking && (
-        <Button ref={trigger} variant="danger" aria-label={ariaLabel} onClick={handleAsk}>
+        <Button ref={trigger} variant="danger" icon="Trash2" aria-label={ariaLabel} onClick={handleAsk}>
           {label}
         </Button>
       )}
       {isAsking && (
         <div className="confirm-delete__panel" role="group" aria-labelledby={warningId}>
-          <p id={warningId}>{warning}</p>
+          <p className="confirm-delete__warning" id={warningId}>
+            <Icon name="Trash2" />
+            <span>{warning}</span>
+          </p>
           <div className="confirm-delete__actions">
-            <Button ref={confirmButton} variant="danger" onClick={onConfirm} pending={isPending} pendingLabel={pendingLabel}>
+            <Button ref={confirmButton} variant="danger-solid" onClick={onConfirm} pending={isPending} pendingLabel={pendingLabel}>
               {confirmLabel}
             </Button>
             <Button onClick={handleCancel} disabled={isPending}>

@@ -68,9 +68,7 @@ export default function ListEditor({ label, itemLabel, path, items, errors, onCh
                 aria-describedby={itemError ? errorId : undefined}
                 onChange={(event) => onChange(items.map((current, i) => (i === index ? event.target.value : current)))}
               />
-              <Button aria-label={`Retirer ${itemLabel} ${index + 1}`} onClick={() => handleRemove(index)}>
-                Retirer
-              </Button>
+              <Button icon="X" iconOnly variant="ghost" aria-label={`Retirer ${itemLabel} ${index + 1}`} onClick={() => handleRemove(index)} />
               {itemError && (
                 <p className="list-editor__error" id={errorId}>
                   {itemError}
@@ -81,7 +79,7 @@ export default function ListEditor({ label, itemLabel, path, items, errors, onCh
         })}
       </ul>
       <div>
-        <Button ref={addButton} onClick={handleAdd}>
+        <Button ref={addButton} icon="Plus" onClick={handleAdd}>
           Ajouter
         </Button>
       </div>

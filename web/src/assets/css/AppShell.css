@@ -1,0 +1,17 @@
+.app-shell {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom));
+}
+
+@media (min-width: 768px) {
+  .app-shell {
+    padding-bottom: 0;
+    padding-left: var(--sidebar-width-collapsed);
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    padding-left: var(--sidebar-width);
+  }
+}

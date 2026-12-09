@@ -1,24 +1,19 @@
 .notice {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: var(--border-width) solid var(--notice-fg);
-  border-radius: var(--radius-sm);
-  background: var(--notice-bg);
-  color: var(--notice-fg);
+  border: var(--border-width) solid var(--pill-fg);
+  border-radius: var(--radius-lg);
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+  animation: rise-in var(--duration-base) var(--ease-out);
 }
 
-.notice--danger {
-  --notice-fg: var(--tone-danger-fg);
-  --notice-bg: var(--tone-danger-bg);
-}
-
-.notice--success {
-  --notice-fg: var(--tone-success-fg);
-  --notice-bg: var(--tone-success-bg);
-}
-
-.notice--info {
-  --notice-fg: var(--tone-info-fg);
-  --notice-bg: var(--tone-info-bg);
+.notice__body {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-block: var(--space-1);
 }

@@ -1,4 +1,5 @@
 import type { HTMLInputAutoCompleteAttribute } from 'react';
+import type { IconName } from '@/lib/icons.ts';
 import Field from './Field';
 
 interface TextFieldProps {
@@ -7,6 +8,7 @@ interface TextFieldProps {
   onChange: (value: string) => void;
   error?: string | undefined;
   hint?: string;
+  icon?: IconName;
   type?: 'text' | 'email' | 'url' | 'tel' | 'date';
   multiline?: boolean;
   required?: boolean;
@@ -19,13 +21,14 @@ export default function TextField({
   onChange,
   error,
   hint,
+  icon,
   type = 'text',
   multiline = false,
   required = false,
   autoComplete = 'off',
 }: TextFieldProps) {
   return (
-    <Field label={required ? `${label} (obligatoire)` : label} error={error} hint={hint}>
+    <Field label={required ? `${label} (obligatoire)` : label} error={error} hint={hint} icon={icon}>
       {(props) =>
         multiline ? (
           <textarea

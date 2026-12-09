@@ -15,7 +15,7 @@ export default function LoadMore({ hasNextPage, isFetching, error, onLoadMore }:
       {error ? <Notice tone="danger">{errorMessage(error)}</Notice> : null}
       {hasNextPage && (
         <div>
-          <Button onClick={onLoadMore} pending={isFetching} pendingLabel="Chargement…">
+          <Button onClick={onLoadMore} icon="ChevronDown" block pending={isFetching} pendingLabel="Chargement…">
             Charger plus
           </Button>
         </div>

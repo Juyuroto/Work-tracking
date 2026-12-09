@@ -1,0 +1,52 @@
+.skeleton {
+  display: block;
+  border-radius: var(--radius-md);
+  background: var(--gradient-shimmer);
+  background-size: 200% 100%;
+  animation: skeleton-sweep var(--duration-skeleton) linear infinite;
+}
+
+.skeleton--line {
+  width: 100%;
+  height: var(--space-4);
+}
+
+.skeleton--number {
+  width: var(--space-10);
+  height: var(--space-5);
+}
+
+.skeleton--circle {
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+  border-radius: var(--radius-round);
+}
+
+.skeleton--tile {
+  width: 100%;
+  height: var(--size-tile-min);
+  border-radius: var(--radius-lg);
+}
+
+.skeleton--card {
+  width: 100%;
+  height: calc(var(--size-tile-min) * 1.5);
+  border-radius: var(--radius-lg);
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background: var(--color-skeleton);
+  }
+}

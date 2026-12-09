@@ -20,12 +20,12 @@ export default function SearchForm({ label, defaultValue, onSearch, children }: 
 
   return (
     <form className="search-form" onSubmit={handleSubmit} role="search" aria-label={label}>
-      <Field label="Recherche">
+      <Field label="Recherche" icon="Search">
         {(props) => <input {...props} className="control" type="search" name="q" defaultValue={defaultValue} autoComplete="off" />}
       </Field>
       {children}
       <div className="search-form__submit">
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" icon="Search">
           Rechercher
         </Button>
       </div>
