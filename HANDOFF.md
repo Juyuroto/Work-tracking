@@ -5,8 +5,9 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 ## État
 
 - Branche `v2`, créée le 2026-12-09 depuis `main` (`992779d`).
-- Étape en cours (SPEC §11) : **5. Endpoints CRUD + offres + profil + runs + dashboard, testés.**
+- Étape en cours (SPEC §11) : **6. CLI `wt` + tests.**
 - Fini :
+  - Étape 5 : toutes les opérations du contrat implémentées (`api/internal/http/server/`, un fichier par domaine), validation des requêtes contre le contrat, `/readyz` et `/metrics`, ~137 tests et sous-tests HTTP de bout en bout.
   - Étape 4 : auth complète (`api/internal/auth/`, `api/internal/http/server/`, `api/internal/http/problem/`), serveur généré branché sous `/api/v1`, `api create-user`. Login, logout, me et tokens implémentés ; les autres opérations répondent 501 en attendant l'étape 5.
   - Étape 3 : migrations goose embarquées (`api/db/migrations/`, appliquées au démarrage de l'API), requêtes sqlc (`api/db/queries/`), store dans `api/internal/store/` (code sqlc + `store.go`, `offers.go`), testé sur Postgres 19 via testcontainers. `main.go` lit `DATABASE_URL`, ouvre un pool pgx, migre, puis sert.
   - Étape 2 : `openapi/openapi.yaml` (OpenAPI 3.0.3, tout SPEC §5) ; serveur Go généré (chi + strict-server) dans `api/internal/http/oapi/`, client Go du CLI dans `cli/wt/internal/client/`, types TS + client `openapi-fetch` dans `web/src/lib/api/` ; `make gen` (déterministe) et job CI `gen`. Aucun handler implémenté (étape 5), serveur généré pas encore branché dans `main.go`.
@@ -101,6 +102,21 @@ Auth (étape 4) :
 - Logs `slog` des événements d'auth, sans email, mot de passe, cookie, jeton ni `Authorization` : login réussi (user_id, IP) / refusé / limité, 401/403 du middleware (méthode, chemin, statut, token_id), jeton créé (id, nom, scopes) / révoqué (id).
 - Un seul utilisateur garanti par la base (`create unique index users_single on users ((true))`).
 - Audit sécu de l'étape 4 (agent secu, 2026-12-09) : rien de critique ni de haut ; points moyens/bas corrigés ci-dessus. Restent : **étape 8 — l'API ne doit faire confiance à `X-Forwarded-For` que parce que seul Caddy la joint (port jamais publié) ; fixer `mem_limit` de `api` ≥ 2 × 64 MiB + marge** ; jetons API sans expiration (révocation seulement) ; `create-user` sans confirmation de saisie ni commande de changement de mot de passe.
+
+Endpoints (étape 5) :
+- Dépendance : `github.com/prometheus/client_golang` v1.25.0. Validation par kin-openapi (déjà présent), contrat embarqué (`embedded-spec: true` dans `server.cfg.yaml`, `oapi.GetSpec()`).
+- Validation (`server/validate.go`) : `openapi3filter.ValidateRequest` + routeur `legacy` de kin-openapi, branché dans `ChiServerOptions.Middlewares` **après** l'auth (401/403 passent avant 422). Paramètres mal formés, JSON invalide, corps absent, Content-Type inconnu → 400 ; violation du schéma → 422 `errors[{field, message}]` (champ = chemin pointé, ex. `sources.wttj.added`). `oapi-codegen/nethttp-middleware` écarté : il ne distingue pas 400 et 422. `format: uri` et `email` ne sont pas vérifiés par kin-openapi (URL d'offre rattrapée par `NormalizeURL` → 422 `url`).
+- Règles : FK inexistante → 422 sur le champ (déduit du nom de contrainte) ; nom d'entreprise en doublon → 409 ; transitions refusées (retain/discard/expire, run déjà fini) → 409 ; raison de discard vide → 422. `PATCH /applications/{id}/status` vers `envoyee` pose `applied_on` = aujourd'hui s'il est vide (lecture puis update, non atomique, acceptable mono-utilisateur). `PATCH /offers/{id}` peut changer `kind` (l'upsert jamais), ignore `status`/`discard_reason`, `tech: []` vide.
+- « Aujourd'hui » : `Server.today()` en Europe/Paris, horloge `now` remplaçable dans les tests ; `time/tzdata` importé dans le binaire (image distroless de l'étape 8).
+- Curseur : JSON `{i, s, t}` (id, score `ScoreKey` -1 sans score, `updated_at` en µs Unix) en base64url sans padding ; `sort=score` exige `s`, `recent` exige `t` ; curseur d'un autre tri, invalide ou vide, ou limite hors 1..200 → 400. Helpers génériques `pageParams`/`paginate` (`server/pagination.go`). Runs : curseur `BeforeID`. Le front et le CLI renvoient le curseur tel quel, avec le même `sort` et les mêmes filtres.
+- Dashboard : `applications_by_status` et `offers_by_status` avec tous les statuts (0 si absent) ; `new_offers` et `due_followups` plafonnés à 50 ; seuil du profil ; `due_followups` hors `refus`/`sans_reponse`.
+- `/readyz` (ping base, timeout 2 s, 200 ou 503 problem+json) et `/metrics` (registre propre, collecteurs Go/process, histogramme `http_request_duration_seconds{operation,code}`, `operation` = operationId ou `unknown`) à la racine, sans auth, hors `/api/v1` : jamais routés par Caddy. `/healthz` reste dans `main.go`.
+- Pas d'en-tête `Location` sur les 201 (absent du contrat). `duration_months` plafonné à `MaxInt32` à la conversion.
+- Jeton agent avec les 5 scopes testé de bout en bout (profile get, offers exists/add/list, runs start/finish, applications list) ; 403 sur companies, contacts, interactions, retain, discard, dashboard, `GET /agent-runs`, `PUT /profile`, tokens.
+- Pour le CLI (étape 6) : upsert 201 (créée) / 200 (connue) ; fin de run en double 409 ; 422 avec `errors[]` ; `exists` normalise l'URL côté serveur (l'encoder avec `url.QueryEscape`) ; `--sort recent` → `sort=recent`.
+- Pour le front (étape 7) : 422 `errors[].field` = chemin pointé à mapper sur les champs ; « Aujourd'hui » = `/dashboard` + `GET /applications?status=a_postuler` + `GET /agent-runs?limit=1` ; erreurs toujours en `application/problem+json`.
+- `GET /offers/exists` avec une URL invalide → 400 (le contrat ne déclare pas 422 ici). Le validateur journalise (`Warn`) une opération absente du contrat puis la laisse passer (inatteignable : chi ne route que le contrat).
+- `notimpl.go` est réduit à `package server` (plus aucune opération en 501).
 
 Incohérences relevées dans SPEC.md :
 - §0 « commits poussés régulièrement » : remplacé par « pas de push » (règle d'Alain).
