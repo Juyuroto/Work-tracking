@@ -1,51 +1,60 @@
 import Badge from '@/components/ui/Badge';
-import type { BadgeTone } from '@/components/ui/Badge';
-import type { AgentRun, AgentRunStatus } from '@/lib/api/types';
+import Icon from '@/components/ui/Icon';
+import type { AgentRun } from '@/lib/api/types';
 import { formatDateTime, formatDuration } from '@/lib/format';
 import { RUN_KIND_LABELS, RUN_STATUS_LABELS } from '@/lib/labels';
-import { sourceSummaries } from './runs';
+import { RUN_KIND_ICONS, RUN_STATUS_ICONS, RUN_STATUS_TONES } from '@/lib/visual';
+import { relativeTime, sourceBars } from './runs';
+import SourceBars from './SourceBars';
 import '@/assets/css/RunCard.css';
 
-const STATUS_TONES: Record<AgentRunStatus, BadgeTone> = { ok: 'success', partiel: 'warning', erreur: 'danger' };
-
 export default function RunCard({ run }: { run: AgentRun }) {
-  const sources = sourceSummaries(run.sources);
+  const bars = sourceBars(run.sources);
   const titleId = `run-${run.id}-title`;
   return (
     <article className="run-card" aria-labelledby={titleId}>
-      <div className="run-card__head">
-        <h2 id={titleId} className="run-card__title">
-          Passage {RUN_KIND_LABELS[run.kind].toLowerCase()}
-        </h2>
-        {run.status ? <Badge tone={STATUS_TONES[run.status]}>{RUN_STATUS_LABELS[run.status]}</Badge> : <Badge tone="info">En cours</Badge>}
+      <header className="run-card__head">
+        <span className={`icon-pill tone-${run.status ? RUN_STATUS_TONES[run.status] : 'info'}`}>
+          <Icon name={RUN_KIND_ICONS[run.kind]} />
+        </span>
+        <div className="run-card__heading">
+          <h2 id={titleId} className="run-card__title">
+            {RUN_KIND_LABELS[run.kind]}
+          </h2>
+          <time className="run-card__date" dateTime={run.started_at} title={formatDateTime(run.started_at)}>
+            {relativeTime(run.started_at)}
+          </time>
+        </div>
+        {run.status ? (
+          <Badge tone={RUN_STATUS_TONES[run.status]} icon={RUN_STATUS_ICONS[run.status]}>
+            {RUN_STATUS_LABELS[run.status]}
+          </Badge>
+        ) : (
+          <Badge tone="info" icon="LoaderCircle">
+            En cours
+          </Badge>
+        )}
+      </header>
+      <div className="run-card__figures">
+        <p className="run-card__added">
+          <Icon name="Sparkles" />
+          <span className="run-card__added-value">{run.offers_added}</span>
+          <span className="run-card__added-label">{run.offers_added > 1 ? 'offres ajoutées' : 'offre ajoutée'}</span>
+        </p>
+        <p className="run-card__duration">
+          <Icon name="Timer" size="sm" />
+          <span className="sr-only">Durée</span>
+          {run.finished_at ? formatDuration(run.started_at, run.finished_at) : '—'}
+        </p>
       </div>
-      <dl className="run-card__details">
-        <div>
-          <dt className="run-card__label">Début</dt>
-          <dd className="run-card__value">{formatDateTime(run.started_at)}</dd>
-        </div>
-        <div>
-          <dt className="run-card__label">Fin</dt>
-          <dd className="run-card__value">{run.finished_at ? formatDateTime(run.finished_at) : '—'}</dd>
-        </div>
-        <div>
-          <dt className="run-card__label">Durée</dt>
-          <dd className="run-card__value">{run.finished_at ? formatDuration(run.started_at, run.finished_at) : '—'}</dd>
-        </div>
-        <div>
-          <dt className="run-card__label">Offres ajoutées</dt>
-          <dd className="run-card__value">{run.offers_added}</dd>
-        </div>
-      </dl>
-      {sources.length > 0 && (
-        <ul className="run-card__sources" aria-label="Sources">
-          {sources.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+      {bars.length > 0 && <SourceBars bars={bars} />}
+      {run.summary && <p className="run-card__summary">{run.summary}</p>}
+      {run.error && (
+        <p className="run-card__error tone-danger" role="group" aria-label="Erreur">
+          <Icon name="CircleAlert" />
+          <span>{run.error}</span>
+        </p>
       )}
-      {run.summary && <p>{run.summary}</p>}
-      {run.error && <p className="run-card__error">Erreur : {run.error}</p>}
     </article>
   );
 }
