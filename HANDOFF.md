@@ -5,8 +5,9 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 ## État
 
 - Branche `v2`, créée le 2026-12-09 depuis `main` (`992779d`).
-- Étape en cours (SPEC §11) : **6. CLI `wt` + tests.**
+- Étape en cours (SPEC §11) : **7. Front : connexion, Offres, Profil, Activité, puis Candidatures/Entreprises/Contacts, puis Aujourd'hui, Réglages.**
 - Fini :
+  - Étape 6 : CLI `wt` (`cli/wt/`), binaire statique, testé de bout en bout contre la vraie API (13 tests). `make build` produit `bin/api` et `bin/wt` (`CGO_ENABLED=0`).
   - Étape 5 : toutes les opérations du contrat implémentées (`api/internal/http/server/`, un fichier par domaine), validation des requêtes contre le contrat, `/readyz` et `/metrics`, ~137 tests et sous-tests HTTP de bout en bout.
   - Étape 4 : auth complète (`api/internal/auth/`, `api/internal/http/server/`, `api/internal/http/problem/`), serveur généré branché sous `/api/v1`, `api create-user`. Login, logout, me et tokens implémentés ; les autres opérations répondent 501 en attendant l'étape 5.
   - Étape 3 : migrations goose embarquées (`api/db/migrations/`, appliquées au démarrage de l'API), requêtes sqlc (`api/db/queries/`), store dans `api/internal/store/` (code sqlc + `store.go`, `offers.go`), testé sur Postgres 19 via testcontainers. `main.go` lit `DATABASE_URL`, ouvre un pool pgx, migre, puis sert.
@@ -118,6 +119,26 @@ Endpoints (étape 5) :
 - `GET /offers/exists` avec une URL invalide → 400 (le contrat ne déclare pas 422 ici). Le validateur journalise (`Warn`) une opération absente du contrat puis la laisse passer (inatteignable : chi ne route que le contrat).
 - `notimpl.go` est réduit à `package server` (plus aucune opération en 501).
 
+CLI `wt` (étape 6) :
+- Bibliothèque standard seulement (`flag`), méthodes brutes du client généré ; renvoie tel quel le JSON de l'API (validation des valeurs faite par l'API → 422 renvoyé en JSON).
+- Env obligatoires : `WT_URL` (origine sans `/api/v1`, `/` final toléré ; `http://` refusé sauf boucle locale, pour que le jeton ne circule jamais en clair) et `WT_TOKEN`. Le jeton n'apparaît jamais dans une sortie. `--id` ≤ 0 → erreur d'usage.
+- **Étape 9** : Caddy en `tls internal` signe avec sa propre autorité ; sur le VPS, `wt` doit lui faire confiance : soit installer le certificat racine de Caddy dans le magasin système, soit `SSL_CERT_FILE=/chemin/caddy-root.crt` dans l'`EnvironmentFile` du service (Go lit cette variable sous Linux).
+- Succès = 2xx (200 et 201 pour `offers add`) : corps JSON sur stdout + retour à la ligne. Erreur : `{"error","status","problem"}` sur stderr (`error` = `detail` du problem, sinon `title`, sinon la ligne de statut ; `status` 0 pour une erreur réseau ou de saisie ; `problem` null sans corps JSON). Codes de sortie : 0 succès ; 1 erreur API, réseau ou entrée ; 2 syntaxe ou environnement (sans requête réseau). `wt help` : usage en texte sur stdout.
+- `runs finish` : seuls `--id` et `--status` obligatoires ; `--sources` doit être du JSON valide. `offers add` : JSON valide ≤ 1 MiB vérifié avant envoi ; réponses lues plafonnées à 4 MiB ; timeout HTTP 30 s ; Ctrl-C annule.
+- Commande ajoutée à SPEC §7 : `wt offers expire --id <id>` (passage du soir, §8).
+- Tests : paquet `api/apitest` (non `internal`, car `cli/` ne peut pas importer `api/internal/...`) qui expose `Main(m)`, `New(t)` (serveur httptest + utilisateur + login) et `Token(scopes...)` ; importé uniquement par les tests du CLI.
+- Usage (pour `agent/CLAUDE.md`, étape 9) :
+  ```
+  wt profile get
+  wt offers exists --url "https://site/offre?id=1"     -> {"exists":true,"offer":{...}}
+  wt offers add --json offre.json                       -> {"created":true,"offer":{...}}
+  echo '{"url":"…","title":"…","company_name":"…","kind":"stage","source":"wttj","score":80,"score_reason":"…"}' | wt offers add --json -
+  wt offers list --status nouvelle --min-score 70 --sort recent --limit 50 [--kind stage|alternance] [--q texte] [--cursor <next_cursor>]
+  wt offers expire --id 12
+  wt runs start --kind matin                            -> run complet, "id" au premier niveau
+  wt runs finish --id 7 --status ok --summary "texte" --sources '{"wttj":{"seen":10,"added":2}}' --added 2 [--error "texte"]
+  ```
+
 Incohérences relevées dans SPEC.md :
 - §0 « commits poussés régulièrement » : remplacé par « pas de push » (règle d'Alain).
 - §5 range « Santé : `/healthz`, `/readyz`, `/metrics` » sous le préfixe `/api/v1`, mais §9 dit que Caddy route `/api/*` et ne route pas `/metrics`. Interprétation retenue (à appliquer à l'étape 2) : ces trois routes à la racine de l'API, hors `/api/v1`, donc jamais exposées par Caddy. Pour l'instant healthz est sous `/api/v1/healthz`.
@@ -152,7 +173,7 @@ npm --prefix web run dev                # front sur http://localhost:3000
 make gen                                # régénère Go + TS depuis openapi/openapi.yaml (à lancer après chaque modif du contrat)
 make lint                               # golangci-lint + eslint + tsc
 make test                               # go test (testcontainers : Docker requis) + node --test
-make build                              # bin/api + build Next
+make build                              # bin/api + bin/wt (statiques) + build Next
 ```
 
 Dans le sandbox de Claude Code : les commandes `docker` (et plus tard les tests testcontainers) doivent tourner hors sandbox ; lancer le lint avec `GOLANGCI_LINT_CACHE=$TMPDIR/glc`.
