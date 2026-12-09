@@ -8,8 +8,6 @@ import (
 	"strconv"
 )
 
-var ErrNotImplemented = errors.New("opération non implémentée")
-
 type Field struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`
@@ -64,8 +62,6 @@ func Handle(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &pe):
 		Write(w, r, pe)
-	case errors.Is(err, ErrNotImplemented):
-		Write(w, r, New(http.StatusNotImplemented, "Opération non implémentée"))
 	default:
 		slog.ErrorContext(r.Context(), "erreur interne", "error", err)
 		Write(w, r, New(http.StatusInternalServerError, "Erreur interne"))
