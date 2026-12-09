@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hasNothingToDo, runSummary, statusCounts, totalCount } from './summary.ts';
+import { activeCount, followupUrgency, hasNothingToDo, runSummary, statusCounts, totalCount } from './summary.ts';
 import type { AgentRun } from '../../lib/api/types.ts';
 
 test('statusCounts liste tous les statuts dans l’ordre du kanban, 0 si absent', () => {
@@ -24,4 +24,14 @@ test('runSummary accorde le pluriel et signale un passage en cours', () => {
   assert.equal(runSummary({ ...run, offers_added: 0 }), '0 offre ajoutée');
   assert.equal(runSummary({ ...run, offers_added: 3 }), '3 offres ajoutées');
   assert.equal(runSummary({ ...run, finished_at: undefined, offers_added: 2 }), 'En cours, 2 offres ajoutées');
+});
+
+test('activeCount ne compte que les candidatures en cours', () => {
+  assert.equal(activeCount(statusCounts({ a_postuler: 1, envoyee: 2, relancee: 1, entretien: 1, offre: 5, refus: 4, sans_reponse: 3 })), 5);
+});
+
+test('followupUrgency distingue retard, jour même et date absente', () => {
+  assert.equal(followupUrgency('2026-12-08', '2026-12-09'), 'overdue');
+  assert.equal(followupUrgency('2026-12-09', '2026-12-09'), 'today');
+  assert.equal(followupUrgency(undefined, '2026-12-09'), 'none');
 });

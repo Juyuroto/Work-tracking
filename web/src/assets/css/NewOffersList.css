@@ -1,25 +1,13 @@
-.new-offers-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
 .new-offers-list__item {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-1);
   overflow-wrap: anywhere;
-}
-
-.new-offers-list__item + .new-offers-list__item {
-  border-top: var(--border-width) solid var(--color-border);
 }
 
 .new-offers-list__main {
@@ -31,10 +19,34 @@
 .new-offers-list__title {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   min-height: var(--size-touch);
+  color: var(--color-title);
+  font-weight: var(--font-weight-bold);
 }
 
-.new-offers-list__meta {
+.new-offers-list__company {
+  color: var(--color-text);
+}
+
+.new-offers-list__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-offers-list__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.new-offers-list__reason {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }

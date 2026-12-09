@@ -1,0 +1,52 @@
+.application-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.application-rows__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-1);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: var(--transition-lift);
+}
+
+.application-rows__link:hover {
+  background: var(--color-surface-raised);
+  box-shadow: var(--elevation-2);
+}
+
+.application-rows__main {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.application-rows__title {
+  color: var(--color-title);
+  font-weight: var(--font-weight-bold);
+}
+
+.application-rows__company {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.application-rows__detail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--pill-fg);
+  font-size: var(--font-size-sm);
+}
