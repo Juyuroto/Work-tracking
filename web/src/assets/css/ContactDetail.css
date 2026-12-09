@@ -26,11 +26,29 @@
   gap: var(--space-2);
 }
 
-.contact-detail__grid {
+.contact-detail__split {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--grid-card-min)), 1fr));
   align-items: start;
+}
+
+.contact-detail__column {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.contact-detail__manage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+@media (min-width: 1280px) {
+  .contact-detail__split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
 }
 
 .contact-detail__rows {
@@ -91,4 +109,9 @@
   max-width: 70ch;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.contact-detail__saved {
+  color: var(--tone-success-fg);
+  font-weight: var(--font-weight-medium);
 }

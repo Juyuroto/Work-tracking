@@ -15,6 +15,7 @@ import { optionalId } from '@/lib/form';
 import ContactActions from './ContactActions';
 import { useContacts } from './hooks';
 import type { ContactFilters } from './hooks';
+import '@/assets/css/ContactsView.css';
 
 export default function ContactsView() {
   const [filters, setFilters] = useState<ContactFilters>({ q: '', companyId: undefined });
@@ -68,6 +69,7 @@ export default function ContactsView() {
             )}
           </EmptyState>
         ) : (
+          <div className="contact-list">
           <EntityList
             items={contacts.map((contact) => {
               const companyName = contact.company_id === undefined ? undefined : companyNames.get(contact.company_id);
@@ -82,6 +84,7 @@ export default function ContactsView() {
               };
             })}
           />
+          </div>
         )}
         <LoadMore hasNextPage={hasNextPage} isFetching={isFetchingNextPage} error={isFetchNextPageError ? error : null} onLoadMore={() => void fetchNextPage()} />
       </QueryState>
