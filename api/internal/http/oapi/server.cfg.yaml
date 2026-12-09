@@ -1,0 +1,9 @@
+package: oapi
+output: oapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+# Dépréciée mais seul moyen simple d'exposer les scopes au middleware (voir HANDOFF).
+compatibility:
+  enable-auth-scopes-on-context: true

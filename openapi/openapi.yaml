@@ -1,0 +1,1766 @@
+openapi: 3.0.3
+info:
+  title: Work-tracking API
+  version: 1.0.0
+  description: >
+    Contrat unique de l'API Work-tracking v2. Les chemins incluent le préfixe /api/v1.
+    Santé (/healthz, /readyz) et métriques (/metrics) sont hors contrat, à la racine du serveur.
+    Les scopes d'un jeton Bearer sont déclarés par opération ; une session (cookie) a tous les droits.
+tags:
+  - name: auth
+  - name: tokens
+  - name: companies
+  - name: contacts
+  - name: applications
+  - name: interactions
+  - name: offers
+  - name: profile
+  - name: agent-runs
+  - name: dashboard
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: Login
+      summary: "Ouvre une session (cookie)"
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Session ouverte
+          headers:
+            Set-Cookie:
+              description: wt_session=...; HttpOnly; Secure; SameSite=Strict
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/auth/logout:
+    post:
+      operationId: Logout
+      summary: "Ferme la session"
+      tags: [auth]
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Session fermée
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/auth/me:
+    get:
+      operationId: GetMe
+      summary: "Utilisateur courant"
+      tags: [auth]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/tokens:
+    get:
+      operationId: ListTokens
+      summary: "Liste les tokens API"
+      tags: [tokens]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: CreateToken
+      summary: "Crée un token API (le secret n'est renvoyé qu'ici)"
+      tags: [tokens]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenCreate'
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/tokens/{id}:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    delete:
+      operationId: RevokeToken
+      summary: "Révoque un token API"
+      tags: [tokens]
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Révoqué
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/companies:
+    get:
+      operationId: ListCompanies
+      summary: "Liste des companies"
+      tags: [companies]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          required: false
+          description: Recherche sur le nom
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: CreateCompany
+      summary: "Crée Company"
+      tags: [companies]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyCreate'
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/companies/{id}:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    get:
+      operationId: GetCompany
+      summary: "Détail Company"
+      tags: [companies]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: UpdateCompany
+      summary: "Remplace Company (un champ absent est vidé)"
+      tags: [companies]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyCreate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: DeleteCompany
+      summary: "Supprime Company"
+      tags: [companies]
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Supprimé
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/contacts:
+    get:
+      operationId: ListContacts
+      summary: "Liste des contacts"
+      tags: [contacts]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: company_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: q
+          in: query
+          required: false
+          description: Recherche sur le nom
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: CreateContact
+      summary: "Crée Contact"
+      tags: [contacts]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactCreate'
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/contacts/{id}:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    get:
+      operationId: GetContact
+      summary: "Détail Contact"
+      tags: [contacts]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: UpdateContact
+      summary: "Remplace Contact (un champ absent est vidé)"
+      tags: [contacts]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactCreate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: DeleteContact
+      summary: "Supprime Contact"
+      tags: [contacts]
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Supprimé
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/applications:
+    get:
+      operationId: ListApplications
+      summary: "Liste des applications"
+      tags: [applications]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['applications:read']
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ApplicationStatus'
+        - name: company_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: CreateApplication
+      summary: "Crée Application"
+      tags: [applications]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreate'
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/applications/{id}:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    get:
+      operationId: GetApplication
+      summary: "Détail Application"
+      tags: [applications]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['applications:read']
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: UpdateApplication
+      summary: "Remplace Application (un champ absent est vidé)"
+      tags: [applications]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: DeleteApplication
+      summary: "Supprime Application"
+      tags: [applications]
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Supprimé
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/applications/{id}/status:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    patch:
+      operationId: UpdateApplicationStatus
+      summary: "Change le statut d'une candidature"
+      tags: [applications]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationStatusUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/interactions:
+    get:
+      operationId: ListInteractions
+      summary: "Liste des interactions"
+      tags: [interactions]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: application_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: contact_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: CreateInteraction
+      summary: "Crée Interaction"
+      tags: [interactions]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InteractionCreate'
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/interactions/{id}:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    get:
+      operationId: GetInteraction
+      summary: "Détail Interaction"
+      tags: [interactions]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interaction'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: UpdateInteraction
+      summary: "Remplace Interaction (un champ absent est vidé)"
+      tags: [interactions]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InteractionCreate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: DeleteInteraction
+      summary: "Supprime Interaction"
+      tags: [interactions]
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Supprimé
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/offers:
+    get:
+      operationId: ListOffers
+      summary: "Liste filtrée des offres (tri : voir sort)"
+      tags: [offers]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['offers:read']
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: sort
+          in: query
+          required: false
+          description: score = score décroissant ; recent = updated_at décroissant
+          schema:
+            type: string
+            enum: [score, recent]
+            default: score
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/OfferStatus'
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/OfferKind'
+        - name: min_score
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100
+        - name: q
+          in: query
+          required: false
+          description: Recherche sur titre et entreprise (trigramme)
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: UpsertOffer
+      summary: "Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue"
+      description: >
+        Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis
+        (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source)
+        sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}.
+        Sinon crée l'offre et répond 201 {created: true, offer}.
+      tags: [offers]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['offers:write']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferCreate'
+      responses:
+        '200':
+          description: Offre déjà connue (mise à jour)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferUpsertResult'
+        '201':
+          description: Offre créée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferUpsertResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/offers/exists:
+    get:
+      operationId: OfferExists
+      summary: "Indique si une URL est déjà connue"
+      tags: [offers]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['offers:read']
+      parameters:
+        - name: url
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uri
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferExistsResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/offers/{id}:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    get:
+      operationId: GetOffer
+      summary: "Détail d'une offre"
+      tags: [offers]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['offers:read']
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: UpdateOffer
+      summary: "Modifie une offre (partiel : score, raison…)"
+      tags: [offers]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['offers:write']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/offers/{id}/retain:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    post:
+      operationId: RetainOffer
+      summary: "Retient l'offre : crée la company si besoin et une candidature a_postuler"
+      tags: [offers]
+      security:
+        - cookieAuth: []
+      responses:
+        '201':
+          description: Candidature créée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetainResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/offers/{id}/discard:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    post:
+      operationId: DiscardOffer
+      summary: "Écarte l'offre (raison obligatoire)"
+      tags: [offers]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscardRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/offers/{id}/expire:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    post:
+      operationId: ExpireOffer
+      summary: "Marque une offre nouvelle comme expirée"
+      tags: [offers]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['offers:write']
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/profile:
+    get:
+      operationId: GetProfile
+      summary: "Profil de recherche"
+      tags: [profile]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['profile:read']
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      operationId: PutProfile
+      summary: "Remplace le profil"
+      tags: [profile]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Profile'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/agent-runs:
+    get:
+      operationId: ListAgentRuns
+      summary: "Liste des passages de l'agent (plus récents d'abord)"
+      tags: [agent-runs]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AgentRunKind'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: StartAgentRun
+      summary: "Début d'un passage"
+      tags: [agent-runs]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['runs:write']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRunStart'
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/agent-runs/{id}:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    patch:
+      operationId: FinishAgentRun
+      summary: "Fin d'un passage"
+      tags: [agent-runs]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['runs:write']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRunFinish'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/dashboard:
+    get:
+      operationId: GetDashboard
+      summary: "Tableau de bord « Aujourd'hui »"
+      tags: [dashboard]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: wt_session
+      description: Session utilisateur (tous les droits).
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "Jeton API ; scopes requis listés par opération."
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Curseur opaque (next_cursor de la page précédente).
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+  responses:
+    BadRequest:
+      description: Requête mal formée
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Non authentifié
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Scope insuffisant
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Conflit avec l'état courant
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: Validation métier échouée
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Trop de tentatives
+      headers:
+        Retry-After:
+          description: Secondes avant nouvelle tentative
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        errors:
+          type: array
+          description: Erreurs de validation par champ.
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    Entity:
+      type: object
+      required: [id, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    # --- enums (SPEC §3) ---
+    ApplicationKind:
+      type: string
+      enum: [stage, alternance, cdi, cdd, autre]
+    ApplicationStatus:
+      type: string
+      enum: [a_postuler, envoyee, relancee, entretien, offre, refus, sans_reponse]
+    InteractionKind:
+      type: string
+      enum: [mail, appel, entretien, salon, autre]
+    OfferKind:
+      type: string
+      enum: [stage, alternance]
+    OfferRemote:
+      type: string
+      enum: [non, partiel, total]
+    OfferStatus:
+      type: string
+      enum: [nouvelle, retenue, ecartee, expiree]
+    AgentRunKind:
+      type: string
+      enum: [matin, midi, soir, manuel]
+    AgentRunStatus:
+      type: string
+      enum: [ok, partiel, erreur]
+    Scope:
+      type: string
+      enum: ['offers:write', 'offers:read', 'profile:read', 'runs:write', 'applications:read']
+    # --- auth / tokens ---
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    User:
+      type: object
+      required: [id, email]
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          format: email
+    Token:
+      type: object
+      required: [id, name, scopes, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Scope'
+        last_used_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    TokenCreate:
+      type: object
+      required: [name, scopes]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Scope'
+    TokenCreated:
+      type: object
+      required: [token, secret]
+      properties:
+        token:
+          $ref: '#/components/schemas/Token'
+        secret:
+          type: string
+          description: Affiché une seule fois.
+    TokenPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Token'
+        next_cursor:
+          type: string
+          nullable: true
+    # --- companies ---
+    CompanyCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        sector:
+          type: string
+        city:
+          type: string
+        website:
+          type: string
+        size:
+          type: string
+        notes:
+          type: string
+    Company:
+      allOf:
+        - $ref: '#/components/schemas/CompanyCreate'
+        - $ref: '#/components/schemas/Entity'
+    CompanyPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Company'
+        next_cursor:
+          type: string
+          nullable: true
+    # --- contacts ---
+    ContactCreate:
+      type: object
+      required: [name]
+      properties:
+        company_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+        role:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        linkedin:
+          type: string
+        source:
+          type: string
+        notes:
+          type: string
+    Contact:
+      allOf:
+        - $ref: '#/components/schemas/ContactCreate'
+        - $ref: '#/components/schemas/Entity'
+    ContactPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        next_cursor:
+          type: string
+          nullable: true
+    # --- applications ---
+    ApplicationCreate:
+      type: object
+      required: [company_id, title, kind]
+      properties:
+        company_id:
+          type: integer
+          format: int64
+        offer_id:
+          type: integer
+          format: int64
+        title:
+          type: string
+          minLength: 1
+        kind:
+          $ref: '#/components/schemas/ApplicationKind'
+        url:
+          type: string
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        applied_on:
+          type: string
+          format: date
+        next_action:
+          type: string
+        next_action_on:
+          type: string
+          format: date
+        cv_version:
+          type: string
+        cover_letter:
+          type: string
+        notes:
+          type: string
+    Application:
+      allOf:
+        - $ref: '#/components/schemas/ApplicationCreate'
+        - type: object
+          required: [status]
+        - $ref: '#/components/schemas/Entity'
+    ApplicationStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+    ApplicationPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Application'
+        next_cursor:
+          type: string
+          nullable: true
+    # --- interactions ---
+    InteractionCreate:
+      type: object
+      required: [application_id, happened_on, kind]
+      properties:
+        application_id:
+          type: integer
+          format: int64
+        contact_id:
+          type: integer
+          format: int64
+        happened_on:
+          type: string
+          format: date
+        kind:
+          $ref: '#/components/schemas/InteractionKind'
+        summary:
+          type: string
+    Interaction:
+      allOf:
+        - $ref: '#/components/schemas/InteractionCreate'
+        - $ref: '#/components/schemas/Entity'
+    InteractionPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Interaction'
+        next_cursor:
+          type: string
+          nullable: true
+    # --- offers ---
+    OfferUpdate:
+      type: object
+      description: Champs modifiables ; url et fingerprint sont fixés à la création.
+      properties:
+        title:
+          type: string
+          minLength: 1
+        company_name:
+          type: string
+          minLength: 1
+        city:
+          type: string
+        remote:
+          $ref: '#/components/schemas/OfferRemote'
+        kind:
+          $ref: '#/components/schemas/OfferKind'
+        source:
+          type: string
+        published_on:
+          type: string
+          format: date
+        start_on:
+          type: string
+          format: date
+        duration_months:
+          type: integer
+          minimum: 0
+        description:
+          type: string
+        tech:
+          type: array
+          items:
+            type: string
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        score_reason:
+          type: string
+    OfferCreate:
+      allOf:
+        - $ref: '#/components/schemas/OfferUpdate'
+        - type: object
+          required: [url, title, company_name, kind, source]
+          properties:
+            url:
+              type: string
+              format: uri
+              description: Normalisée côté serveur (sans tracking ni fragment).
+            found_at:
+              type: string
+              format: date-time
+    Offer:
+      allOf:
+        - $ref: '#/components/schemas/OfferCreate'
+        - $ref: '#/components/schemas/Entity'
+        - type: object
+          required: [fingerprint, status, tech]
+          properties:
+            fingerprint:
+              type: string
+            status:
+              $ref: '#/components/schemas/OfferStatus'
+            discard_reason:
+              type: string
+    OfferPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Offer'
+        next_cursor:
+          type: string
+          nullable: true
+    OfferUpsertResult:
+      type: object
+      required: [created, offer]
+      properties:
+        created:
+          type: boolean
+        offer:
+          $ref: '#/components/schemas/Offer'
+    OfferExistsResult:
+      type: object
+      required: [exists]
+      properties:
+        exists:
+          type: boolean
+        offer:
+          $ref: '#/components/schemas/Offer'
+    DiscardRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+    RetainResult:
+      type: object
+      required: [offer, application]
+      properties:
+        offer:
+          $ref: '#/components/schemas/Offer'
+        application:
+          $ref: '#/components/schemas/Application'
+    # --- profile (SPEC §4) ---
+    Profile:
+      type: object
+      additionalProperties: false
+      required: [recherche, domaines, technos_plus, lieux, exclusions, entreprises_cibles, entreprises_exclues, score_min_notification]
+      properties:
+        recherche:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, debut]
+            properties:
+              type:
+                $ref: '#/components/schemas/OfferKind'
+              debut:
+                type: string
+                pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+              fin:
+                type: string
+                pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+              commentaire:
+                type: string
+        domaines:
+          type: array
+          items:
+            type: string
+        technos_plus:
+          type: array
+          items:
+            type: string
+        lieux:
+          type: object
+          additionalProperties: false
+          required: [prioritaires, remote_accepte]
+          properties:
+            prioritaires:
+              type: array
+              items:
+                type: string
+            remote_accepte:
+              type: boolean
+            ailleurs:
+              type: string
+        exclusions:
+          type: array
+          items:
+            type: string
+        entreprises_cibles:
+          type: array
+          items:
+            type: string
+        entreprises_exclues:
+          type: array
+          items:
+            type: string
+        score_min_notification:
+          type: integer
+          minimum: 0
+          maximum: 100
+    # --- agent runs ---
+    SourceStats:
+      type: object
+      required: [seen, added]
+      properties:
+        seen:
+          type: integer
+        added:
+          type: integer
+    AgentRunStart:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          $ref: '#/components/schemas/AgentRunKind'
+    AgentRunFinish:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/AgentRunStatus'
+        sources:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SourceStats'
+        offers_added:
+          type: integer
+          minimum: 0
+        summary:
+          type: string
+        error:
+          type: string
+    AgentRun:
+      type: object
+      required: [id, kind, started_at, offers_added]
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          $ref: '#/components/schemas/AgentRunKind'
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/AgentRunStatus'
+        sources:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SourceStats'
+        offers_added:
+          type: integer
+        summary:
+          type: string
+        error:
+          type: string
+    AgentRunPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentRun'
+        next_cursor:
+          type: string
+          nullable: true
+    # --- dashboard ---
+    Dashboard:
+      type: object
+      required: [applications_by_status, offers_by_status, new_offers, due_followups]
+      properties:
+        applications_by_status:
+          type: object
+          additionalProperties:
+            type: integer
+        offers_by_status:
+          type: object
+          additionalProperties:
+            type: integer
+        new_offers:
+          type: array
+          description: Offres nouvelles dont le score >= score_min_notification du profil.
+          items:
+            $ref: '#/components/schemas/Offer'
+        due_followups:
+          type: array
+          description: Candidatures dont next_action_on <= aujourd'hui.
+          items:
+            $ref: '#/components/schemas/Application'
