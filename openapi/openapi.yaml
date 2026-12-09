@@ -1240,7 +1240,6 @@ components:
         updated_at:
           type: string
           format: date-time
-    # --- enums (SPEC §3) ---
     ApplicationKind:
       type: string
       enum: [stage, alternance, cdi, cdd, autre]
@@ -1268,7 +1267,6 @@ components:
     Scope:
       type: string
       enum: ['offers:write', 'offers:read', 'profile:read', 'runs:write', 'applications:read']
-    # --- auth / tokens ---
     LoginRequest:
       type: object
       required: [email, password]
@@ -1342,7 +1340,6 @@ components:
         next_cursor:
           type: string
           nullable: true
-    # --- companies ---
     CompanyCreate:
       type: object
       required: [name]
@@ -1375,7 +1372,6 @@ components:
         next_cursor:
           type: string
           nullable: true
-    # --- contacts ---
     ContactCreate:
       type: object
       required: [name]
@@ -1413,7 +1409,6 @@ components:
         next_cursor:
           type: string
           nullable: true
-    # --- applications ---
     ApplicationCreate:
       type: object
       required: [company_id, title, kind]
@@ -1470,7 +1465,6 @@ components:
         next_cursor:
           type: string
           nullable: true
-    # --- interactions ---
     InteractionCreate:
       type: object
       required: [application_id, happened_on, kind]
@@ -1503,7 +1497,6 @@ components:
         next_cursor:
           type: string
           nullable: true
-    # --- offers ---
     OfferUpdate:
       type: object
       description: Champs modifiables ; url et fingerprint sont fixés à la création.
@@ -1611,7 +1604,6 @@ components:
           $ref: '#/components/schemas/Offer'
         application:
           $ref: '#/components/schemas/Application'
-    # --- profile (SPEC §4) ---
     Profile:
       type: object
       additionalProperties: false
@@ -1671,7 +1663,6 @@ components:
           type: integer
           minimum: 0
           maximum: 100
-    # --- agent runs ---
     SourceStats:
       type: object
       required: [seen, added]
@@ -1741,7 +1732,6 @@ components:
         next_cursor:
           type: string
           nullable: true
-    # --- dashboard ---
     Dashboard:
       type: object
       required: [applications_by_status, offers_by_status, new_offers, due_followups]
