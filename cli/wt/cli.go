@@ -32,7 +32,7 @@ Environnement : WT_URL (origine, sans /api/v1), WT_TOKEN (jeton Bearer)
   wt help
   wt profile get
   wt offers exists --url <url>
-  wt offers add --json <fichier|->
+  wt offers add --json <fichier|-> | --data '<json>'
   wt offers list [--status s] [--kind k] [--min-score n] [--q texte] [--sort score|recent] [--limit n] [--cursor c]
   wt offers expire --id <id>
   wt runs start --kind matin|midi|soir|manuel
@@ -202,11 +202,22 @@ func parse(args []string) (action, error) {
 	case "offers add":
 		fs := newFlags(name)
 		src := fs.String("json", "", "")
-		if _, err := parseFlags(fs, rest, "json"); err != nil {
+		data := fs.String("data", "", "")
+		set, err := parseFlags(fs, rest)
+		if err != nil {
 			return nil, err
 		}
+		if set["json"] == set["data"] {
+			return nil, usageError{"exactement une option parmi --json et --data est obligatoire"}
+		}
 		return func(ctx context.Context, c *client.Client, stdin io.Reader) (*http.Response, error) {
-			raw, err := readJSON(*src, stdin)
+			var raw []byte
+			var err error
+			if set["data"] {
+				raw, err = checkJSON([]byte(*data))
+			} else {
+				raw, err = readJSON(*src, stdin)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -341,6 +352,10 @@ func readJSON(src string, stdin io.Reader) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("lecture de l'offre: %w", err)
 	}
+	return checkJSON(raw)
+}
+
+func checkJSON(raw []byte) ([]byte, error) {
 	if len(raw) > maxInput {
 		return nil, fmt.Errorf("offre trop volumineuse (%d octets maximum)", maxInput)
 	}

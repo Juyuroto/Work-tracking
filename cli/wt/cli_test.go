@@ -231,6 +231,31 @@ func TestInputErrors(t *testing.T) {
 	}
 }
 
+func TestOffersAddData(t *testing.T) {
+	c := newCLI(t, agentScopes...)
+	got := c.ok("offers", "add", "--data", offerJSON("https://jobs.example/d", "Dev Data", 60))
+	if got["created"] != true {
+		t.Fatalf("add data: %v", got)
+	}
+	if n := len(c.ok("offers", "list")["items"].([]any)); n != 1 {
+		t.Fatalf("lignes = %d, attendu 1", n)
+	}
+}
+
+func TestOffersAddDataInvalid(t *testing.T) {
+	c := newCLI(t, agentScopes...)
+	if f := c.wt("offers", "add", "--data", "pas du json").fail(); f["status"] != float64(0) {
+		t.Fatalf("data invalide: %v", f)
+	}
+	big := `"` + strings.Repeat("a", maxInput) + `"`
+	if f := c.wt("offers", "add", "--data", big).fail(); f["status"] != float64(0) {
+		t.Fatalf("data trop gros: %v", f)
+	}
+	if n := len(c.ok("offers", "list")["items"].([]any)); n != 0 {
+		t.Fatalf("requête envoyée: %d lignes", n)
+	}
+}
+
 func TestUnreachableServer(t *testing.T) {
 	c := newCLI(t, agentScopes...)
 	c.url = "http://127.0.0.1:1"
@@ -264,6 +289,7 @@ func TestSyntaxErrors(t *testing.T) {
 		{"profile", "get", "extra"},
 		{"offers", "exists"},
 		{"offers", "add"},
+		{"offers", "add", "--data", "{}", "--json", "-"},
 		{"offers", "list", "--min-score", "abc"},
 		{"offers", "list", "--bogus"},
 		{"offers", "expire"},
