@@ -1,0 +1,45 @@
+.company-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.company-card__title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.company-card__chevron {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.company-card__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-card__count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-badge);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-title);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.company-card__count--zero {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+}

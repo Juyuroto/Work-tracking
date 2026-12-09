@@ -1,0 +1,111 @@
+.company-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.company-detail__identity {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: min(100%, 16rem);
+}
+
+.company-detail__name {
+  overflow-wrap: anywhere;
+}
+
+.company-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.company-detail__tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--grid-tile-min)), 1fr));
+}
+
+.company-detail__blocks {
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+}
+
+.company-detail__infos {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-detail__info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.company-detail__info > .icon {
+  flex: none;
+  color: var(--color-accent);
+}
+
+.company-detail__notes {
+  align-items: flex-start;
+  white-space: pre-wrap;
+}
+
+.company-detail__site {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.company-detail__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-detail__mini-title {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.company-detail__contact {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.company-detail__contact-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.company-detail__contact-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: var(--space-2);
+}
+
+.company-detail__empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+#candidatures,
+#contacts,
+#modifier,
+#suppression {
+  scroll-margin-top: var(--space-4);
+}
