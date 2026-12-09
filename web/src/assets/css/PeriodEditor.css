@@ -73,3 +73,9 @@
   color: var(--tone-danger-fg);
   font-size: var(--font-size-sm);
 }
+
+.period-editor__group {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}

@@ -65,7 +65,8 @@ export default function PeriodEditor({ periods, errors, onChange }: PeriodEditor
       {periods.length === 0 && <p className="period-editor__empty">Aucune période.</p>}
       <ul className="grid-cards period-editor__items">
         {periods.map((period, index) => (
-          <li className="period-editor__item" key={index} role="group" aria-labelledby={`${baseId}-${index}`}>
+          <li className="period-editor__item" key={index}>
+            <div className="period-editor__group" role="group" aria-labelledby={`${baseId}-${index}`}>
             <div className="period-editor__head">
               <span className={`icon-pill icon-pill--sm tone-${period.type === 'alternance' ? 'accent' : 'info'}`}>
                 <Icon name={OFFER_KIND_ICONS[period.type]} size="sm" />
@@ -99,8 +100,6 @@ export default function PeriodEditor({ periods, errors, onChange }: PeriodEditor
                     {...props}
                     className="control"
                     type="month"
-                    pattern="\d{4}-(0[1-9]|1[0-2])"
-                    placeholder="AAAA-MM"
                     value={period.debut}
                     onChange={(event) => update(index, { debut: event.target.value })}
                   />
@@ -112,8 +111,6 @@ export default function PeriodEditor({ periods, errors, onChange }: PeriodEditor
                     {...props}
                     className="control"
                     type="month"
-                    pattern="\d{4}-(0[1-9]|1[0-2])"
-                    placeholder="AAAA-MM"
                     value={period.fin}
                     onChange={(event) => update(index, { fin: event.target.value })}
                   />
@@ -129,6 +126,7 @@ export default function PeriodEditor({ periods, errors, onChange }: PeriodEditor
                   />
                 )}
               </Field>
+            </div>
             </div>
           </li>
         ))}

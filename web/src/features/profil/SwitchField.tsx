@@ -17,7 +17,7 @@ export default function SwitchField({ label, checked, ...rest }: SwitchFieldProp
         </span>
       </span>
       <span className="switch__text">{label}</span>
-      <span className="switch__state">{checked ? 'Oui' : 'Non'}</span>
+      <span className="switch__state" aria-hidden="true">{checked ? 'Oui' : 'Non'}</span>
     </label>
   );
 }

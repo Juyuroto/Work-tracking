@@ -20,7 +20,6 @@ import PeriodEditor from './PeriodEditor';
 import ProfileCard from './ProfileCard';
 import ProfileSummary, { parseScore } from './ProfileSummary';
 import SwitchField from './SwitchField';
-import ChipList from './ChipList';
 import '@/assets/css/ProfileForm.css';
 
 export default function ProfileForm({ profile }: { profile: Profile }) {
@@ -31,6 +30,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
   const serverErrors = isApiError(save.error) ? save.error.fields : {};
   const errors = Object.keys(clientErrors).length > 0 ? clientErrors : serverErrors;
   const unplaced = unplacedErrors(errors);
+  const hasExclusionError = Object.keys(errors).some((field) => field === 'exclusions' || field.startsWith('exclusions.'));
   const score = parseScore(form.scoreMin);
   const level = scoreLevel(score);
 
@@ -55,33 +55,27 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
           <PeriodEditor periods={form.recherche} errors={errors} onChange={(recherche) => patch({ recherche })} />
         </ProfileCard>
         <ProfileCard title="Domaines" icon="Target" tone="info">
-          <ChipList items={form.domaines} tone="accent" />
           <ListEditor label="Domaines recherchés" itemLabel="Domaine" path="domaines" items={form.domaines} errors={errors} onChange={(domaines) => patch({ domaines })} />
         </ProfileCard>
         <ProfileCard title="Technologies" icon="Wrench" tone="accent">
-          <ChipList items={form.technosPlus} tone="accent" />
           <ListEditor label="Technologies appréciées" itemLabel="Technologie" path="technos_plus" items={form.technosPlus} errors={errors} onChange={(technosPlus) => patch({ technosPlus })} />
         </ProfileCard>
         <ProfileCard title="Lieux" icon="MapPin" tone="success">
-          <ChipList items={form.prioritaires} tone="success" />
           <ListEditor label="Lieux prioritaires" itemLabel="Lieu" path="lieux.prioritaires" items={form.prioritaires} errors={errors} onChange={(prioritaires) => patch({ prioritaires })} />
           <SwitchField label="Télétravail accepté" checked={form.remoteAccepte} onChange={(event) => patch({ remoteAccepte: event.target.checked })} />
         </ProfileCard>
-        <ProfileCard title="Ailleurs" icon="Globe" tone="neutral">
+        <ProfileCard title="Ailleurs" icon="Globe" tone="neutral" collapsible forceOpen={Boolean(errors['lieux.ailleurs'])}>
           <Field label="Ailleurs" hint="Comment traiter les offres hors des lieux prioritaires." error={errors['lieux.ailleurs']}>
             {(props) => <input {...props} className="control" value={form.ailleurs} onChange={(event) => patch({ ailleurs: event.target.value })} />}
           </Field>
         </ProfileCard>
-        <ProfileCard title="Exclusions" icon="CircleX" tone="danger">
-          <ChipList items={form.exclusions} tone="danger" />
+        <ProfileCard title="Exclusions" icon="CircleX" tone="danger" collapsible forceOpen={hasExclusionError} count={form.exclusions.filter((item) => item.trim() !== '').length}>
           <ListEditor label="Exclusions" itemLabel="Exclusion" path="exclusions" items={form.exclusions} errors={errors} onChange={(exclusions) => patch({ exclusions })} />
         </ProfileCard>
         <ProfileCard title="Entreprises ciblées" icon="Building2" tone="success">
-          <ChipList items={form.entreprisesCibles} tone="success" avatar />
           <ListEditor label="Entreprises ciblées" itemLabel="Entreprise ciblée" path="entreprises_cibles" items={form.entreprisesCibles} errors={errors} onChange={(entreprisesCibles) => patch({ entreprisesCibles })} />
         </ProfileCard>
         <ProfileCard title="Entreprises exclues" icon="EyeOff" tone="danger">
-          <ChipList items={form.entreprisesExclues} tone="danger" avatar />
           <ListEditor label="Entreprises exclues" itemLabel="Entreprise exclue" path="entreprises_exclues" items={form.entreprisesExclues} errors={errors} onChange={(entreprisesExclues) => patch({ entreprisesExclues })} />
         </ProfileCard>
         <ProfileCard title="Seuil de notification" icon="Bell" tone="warning">

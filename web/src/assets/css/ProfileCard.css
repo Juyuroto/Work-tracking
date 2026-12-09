@@ -1,9 +1,9 @@
 .profile-card {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   align-content: start;
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--elevation-1);
@@ -17,11 +17,56 @@
 .profile-card__head {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .profile-card__title {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-base);
+}
+
+.profile-card__count {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.profile-card__head--toggle {
+  min-height: var(--size-touch);
+  cursor: pointer;
+  list-style: none;
+}
+
+.profile-card__head--toggle::-webkit-details-marker {
+  display: none;
+}
+
+.profile-card__head--toggle:focus-visible {
+  outline: var(--border-width-accent) solid var(--color-focus);
+  outline-offset: var(--border-width-strong);
+}
+
+.profile-card__chevron {
+  margin-left: auto;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.profile-card--collapsible[open] .profile-card__chevron {
+  transform: rotate(180deg);
+}
+
+.profile-card--collapsible[open] > .profile-card__head {
+  margin-bottom: var(--space-3);
+}
+
+.profile-card__body .list-editor__items {
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--space-1) var(--space-2);
+}
+
+.profile-card__body .list-editor {
+  gap: var(--space-1);
 }
 
 .profile-card__body {
