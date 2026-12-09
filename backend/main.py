@@ -3,6 +3,7 @@ from datetime import date
 from typing import Any
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 import data
@@ -25,8 +26,27 @@ from validate import (
 app = FastAPI()
 
 
+MAX_BODY = 64 * 1024
+
+
 def error(status, detail):
     return JSONResponse({"detail": detail}, status_code=status)
+
+
+# shortcut: ne contrôle que Content-Length ; un corps en chunked sans Content-Length passe,
+# à limiter en lisant le flux si l'API est un jour exposée à d'autres clients que le front.
+@app.middleware("http")
+async def limit_body(request: Request, call_next):
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > MAX_BODY:
+        return error(413, "Requête trop volumineuse (64 Ko maximum).")
+    return await call_next(request)
+
+
+# Corps absent ou qui n'est pas un objet JSON : message fixe, sans renvoyer l'entrée.
+@app.exception_handler(RequestValidationError)
+def on_request_validation_error(request: Request, e: RequestValidationError):
+    return error(400, "Corps de requête invalide.")
 
 
 @app.exception_handler(ValidationError)
