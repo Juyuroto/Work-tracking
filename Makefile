@@ -23,7 +23,7 @@ test: web/node_modules
 	npm --prefix web test
 
 build: web/node_modules
-	go build -o bin/ ./api/cmd/api
+	CGO_ENABLED=0 go build -o bin/ ./api/cmd/api ./cli/wt
 	npm --prefix web run build
 
 dev-db:
