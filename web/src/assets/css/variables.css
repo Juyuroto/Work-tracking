@@ -165,7 +165,7 @@
   --size-bar-width: 4rem;
   --size-bar-height: 0.5rem;
   --size-empty-icon: 4.5rem;
-  --size-tile-min: 6rem;
+  --size-tile-min: 4.5rem;
   --size-sheet-row: 3.5rem;
   --size-checkbox: 1.5rem;
 
@@ -174,11 +174,11 @@
   --bottom-nav-height: 4rem;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --kanban-col-width: 17rem;
-  --page-padding: clamp(1rem, 2.5vw, 2.5rem);
-  --page-gap: clamp(1.5rem, 2vw, 2rem);
+  --page-padding: clamp(0.75rem, 2vw, 1.5rem);
+  --page-gap: clamp(0.75rem, 1.5vw, 1.25rem);
   --measure: 70ch;
-  --grid-card-min: 20rem;
-  --grid-tile-min: 9rem;
+  --grid-card-min: 17rem;
+  --grid-tile-min: 8rem;
   --form-max-width: 40rem;
   --auth-max-width: 24rem;
   --empty-max-width: 20rem;

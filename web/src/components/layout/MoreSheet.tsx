@@ -25,6 +25,15 @@ export default function MoreSheet({ id, isOpen, pathname, onClose, onLogout, isL
     if (!isOpen && element.open) element.close();
   }, [isOpen]);
 
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 768px)');
+    const handleChange = (event: MediaQueryListEvent) => {
+      if (event.matches) onClose();
+    };
+    query.addEventListener('change', handleChange);
+    return () => query.removeEventListener('change', handleChange);
+  }, [onClose]);
+
   return (
     <dialog
       ref={dialog}

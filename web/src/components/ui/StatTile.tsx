@@ -8,7 +8,7 @@ import '@/assets/css/StatTile.css';
 
 interface StatTileProps {
   label: string;
-  value?: number;
+  value?: number | string;
   icon: IconName;
   tone?: Tone;
   href?: string;
@@ -18,7 +18,7 @@ interface StatTileProps {
 }
 
 export default function StatTile({ label, value, icon, tone = 'accent', href, size = 'default', isLoading = false, children }: StatTileProps) {
-  const classes = ['stat-tile', `stat-tile--${size}`, href && 'stat-tile--link', !isLoading && value === 0 && 'stat-tile--zero']
+  const classes = ['stat-tile', `stat-tile--${size}`, href && 'stat-tile--link', !isLoading && (value === 0 || value === '0') && 'stat-tile--zero']
     .filter(Boolean)
     .join(' ');
   const body = (
@@ -26,14 +26,14 @@ export default function StatTile({ label, value, icon, tone = 'accent', href, si
       <span className={`stat-tile__icon icon-pill tone-${tone}`}>
         <Icon name={icon} size={size === 'compact' ? 'sm' : 'md'} />
       </span>
-      <span className="stat-tile__value">{isLoading ? <Skeleton shape="number" /> : value}</span>
+      <span className="stat-tile__value">{isLoading ? <Skeleton shape="number" /> : (value ?? '—')}</span>
       <span className="stat-tile__label">{label}</span>
       {children && <span className="stat-tile__action">{children}</span>}
     </>
   );
   if (href) {
     return (
-      <Link className={classes} href={href} aria-label={isLoading ? label : `${label} : ${value}`}>
+      <Link className={classes} href={href} aria-label={isLoading ? label : `${label} : ${value ?? 'indisponible'}`}>
         {body}
       </Link>
     );

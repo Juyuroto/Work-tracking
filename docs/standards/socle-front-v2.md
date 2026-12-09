@@ -27,8 +27,8 @@ Complète la charte `design-v2.md`. Règles du code : aucun commentaire, aucun a
 | `ScoreRing` | `score: number\|null\|undefined`, `size?: 'md'\|'lg'` (48/72) ; `role="img"` + `aria-label` | `<ScoreRing score={offer.score} />` |
 | `ScoreBar` | `score` ; barre 64×8 + nombre, pour listes denses | `<ScoreBar score={s} />` |
 | `CompanyAvatar` | `name`, `size?: 'sm'\|'md'\|'lg'` (28/40/56) ; décoratif, toujours le nom en texte à côté | `<CompanyAvatar name={company.name} />` |
-| `StatTile` | `label`, `value?`, `icon`, `tone?` (défaut `accent`), `href?` (tuile-lien, `aria-label="label : n"`), `size?: 'default'\|'hero'\|'compact'`, `isLoading?`, `children?` (action de la tuile héros, sans `href`) | `<StatTile label="Relances" value={2} icon="BellRing" tone="relancee" href="/candidatures" />` |
-| `EmptyState` | `icon`, `title`, `description?`, `headingLevel?: 1\|2\|3`, `children?` (action) ; seul bloc à largeur limitée | `<EmptyState icon="Inbox" title="Aucune offre" />` |
+| `StatTile` | `label`, `value?: number\|string` (texte possible : « il y a 2 h » ; `undefined` sans `isLoading` affiche « — », nom accessible « <libellé> : indisponible »), `icon`, `tone?` (défaut `accent`), `href?` (tuile-lien, `aria-label="label : n"`), `size?: 'default'\|'hero'\|'compact'`, `isLoading?`, `children?` (slot d’action sous le libellé) | `<StatTile label="Relances" value={2} icon="BellRing" tone="relancee" href="/candidatures" />` |
+| `EmptyState` | `icon`, `title`, `description?`, `headingLevel?: 1\|2\|3` ; seul bloc à largeur limitée | `<EmptyState icon="Inbox" title="Aucune offre" />` |
 | `Skeleton` | `shape?: 'line'\|'number'\|'circle'\|'tile'\|'card'`, `count?` ; décoratif | `<div className="grid-cards"><Skeleton count={3} /></div>` |
 | `Notice` | `tone: 'danger'\|'success'\|'info'\|'warning'` ; icône automatique ; seul `danger` a `role="alert"` | `<Notice tone="warning">…</Notice>` |
 | `Field` / `TextField` / `SelectField` | + `icon?` ; `Field` + `trailing?` (zone 44 px à droite) ; erreur avec icône | |
@@ -41,14 +41,14 @@ Complète la charte `design-v2.md`. Règles du code : aucun commentaire, aucun a
 
 ## Layout (`@/components/layout/…`)
 
-- `PageHeader` : `title` (`<h1>`), `description?`, `icon?` (pastille accent), `children?` (action primaire ; pleine largeur sous le titre sur mobile).
+- `PageHeader` : `title` (`<h1>`, une ligne, ellipsis), `description?` (`sm`, sur la même ligne dès 768 px, masquée en dessous), `icon?` (pastille accent).
 - Layout `(app)` : `AppShell` rend la navigation et `<main id="contenu" class="page app-shell__main">`. Les pages n'ajoutent pas de `<main>`, ni marge de barre latérale, ni `max-width`, ni `margin: auto`.
 - Navigation : barre du bas < 768 px (feuille « Plus » en `<dialog>` modal : focus piégé, Échap, focus rendu à « Plus ») ; barre latérale repliée (72 px, icônes) de 768 à 1023 px ; barre latérale 240 px dès 1024 px. Entrées dans `lib/navigation.ts`.
 
 ## Classes utilitaires (`global.css`)
 
-- Pleine largeur : `.page` (padding `--page-padding` = `clamp(1rem, 2.5vw, 2.5rem)`, gap `--page-gap`) ; `.grid-cards` (`repeat(auto-fill, minmax(min(100%, var(--grid-card-min)), 1fr))`, min 20rem) ; `.grid-tiles` (min 9rem) ; `.grid-tiles--3` (3 colonnes sur mobile, auto-fill dès 768). Seules exceptions de largeur : `.measure` (70ch, long texte) et `.form-narrow` (40rem, champs d'un formulaire seul) ; leur conteneur reste pleine largeur.
-- `.stack`, `.stack--lg`, `.cluster`.
+- Pleine largeur : `.page` (padding `--page-padding` = `clamp(1rem, 2.5vw, 2.5rem)`, gap `--page-gap`) ; `.grid-cards` (`repeat(auto-fill, minmax(min(100%, var(--grid-card-min)), 1fr))`, min 17rem) ; `.grid-tiles` (min 8rem) ; `.grid-tiles--3` (3 colonnes sur mobile, auto-fill dès 768). Seule exception de largeur : `.measure` (70ch, long texte) ; leur conteneur reste pleine largeur.
+- Densité : `--page-padding` `clamp(0.75rem, 2vw, 1.5rem)`, `--page-gap` `clamp(0.75rem, 1.5vw, 1.25rem)`, `.card` padding 12 px (16 px dès 768), `.stat-tile` padding 12 px.
 - Cartes : `.card`, `.card--interactive`, `.card--muted`, `.card--sunken` (colonne de kanban), `.card__link`, `.card__action`.
 - Méta et puces : `.meta`, `.meta-list`, `.chip`, `.chip-list`, `.icon-pill`, `.icon-pill--sm` (`<span className="icon-pill tone-entretien"><Icon …/></span>`).
 - Tons : `.tone-*` définit `--pill-fg` et `--pill-bg` ; pour un bord coloré par statut : `.tone-<statut>` sur l'élément + `border-top: var(--border-width-accent) solid var(--pill-fg)`. Passages de l'agent : `tone-${RUN_STATUS_TONES[status]}`.
@@ -66,13 +66,14 @@ Fonds `--color-bg-nav|bg|surface-sunken|surface|surface-raised|surface-hover|fie
 - `visual.ts` : `Tone`, `SemanticTone`, `APPLICATION_STATUS_ICONS`, `OFFER_STATUS_ICONS`, `INTERACTION_ICONS`, `OFFER_KIND_ICONS`, `APPLICATION_KIND_ICONS`, `REMOTE_ICONS`, `RUN_STATUS_ICONS`, `RUN_STATUS_TONES`, `RUN_KIND_ICONS`, `offerSourceIcon(source)` (heuristique, `Globe` par défaut).
 - `navigation.ts` : `MAIN_LINKS`, `SECONDARY_LINKS`, `isActive`.
 - `icons.ts` : `IconName`, `ICON_NAMES`. Une icône manquante s'ajoute dans `ICON_NAMES` et dans `Icon.tsx` (vérifié par `tsc`). `Linkedin` n'existe pas dans lucide 1.89 (repli `Globe`).
+- `format.ts` : `formatRelative(date: string | Date, now?: Date)` → « il y a 2 h », « hier », « demain », « dans 3 j » (`Intl.RelativeTimeFormat` fr, style court, `numeric: 'auto'`).
 - Libellés : `labels.ts`.
 
 ## Par page
 
 - Aujourd'hui : `StatTile size="hero"` (offres à examiner + `ButtonLink` primaire), 3 `StatTile` en `.grid-tiles--3` (relances `BellRing`/`relancee`, à postuler `PenLine`, entretiens `CalendarClock`/`entretien`) avec `href` et `isLoading` ; offres en cartes compactes (`CompanyAvatar`, `ScoreRing`) ; compteurs par statut en `StatTile` ; vide `CircleCheckBig` ; dernier passage avec `RUN_STATUS_ICONS`.
 - Offres : `.card` en `.grid-cards` (`CompanyAvatar`, titre `.clamp-2`, `ScoreRing`, `.meta-list` avec `MapPin`/`REMOTE_ICONS`/`OFFER_KIND_ICONS`, raison `.clamp-2`, `.chip-list` 3 max + « +n », Retenir primaire, Écarter, lien externe `ExternalLink` `iconOnly` `.card__action`) ; filtres repliables `SlidersHorizontal` ; vide `Inbox`.
-- Candidatures : colonnes `.card--sunken` bordées par `.tone-<statut>`, en-tête icône + libellé + compteur, cartes avec `CompanyAvatar size="sm"`, « À faire » `Badge tone="warning" icon="AlarmClock"`, `select` + bouton `MoveRight` `iconOnly` ; onglets de statut sur mobile ; vide `Kanban`. Fiche : avatar `lg` + `StatusBadge`, frise de progression, carte « Prochaine action », lettre en `.measure`. Création : `.form-narrow`, `Section icon`, `.form-actions`.
+- Candidatures : colonnes `.card--sunken` bordées par `.tone-<statut>`, en-tête icône + libellé + compteur, cartes avec `CompanyAvatar size="sm"`, « À faire » `Badge tone="warning" icon="AlarmClock"`, `select` + bouton `MoveRight` `iconOnly` ; onglets de statut sur mobile ; vide `Kanban`. Fiche : avatar `lg` + `StatusBadge`, frise de progression, carte « Prochaine action », lettre en `.measure`. Création : `Section icon`, `.form-actions`.
 - Entreprises, Contacts : `EntityList` avec `avatar` et `details` ; contacts : `Mail`/`Phone` `iconOnly` dans `badge` ; fiches avec avatar `lg`, `Pencil`/`Trash2` (`ConfirmDelete`), sections liées avec `StatusBadge` ; vide `Building2`/`Users`.
 - Profil : sections en cartes (`UserRound`, `Target`, `Wrench`, `CalendarRange`, `Bell`), seuil avec valeur en `--font-size-2xl` + `scoreLevel(seuil)`, `.form-actions`.
 - Activité : frise avec `.icon-pill tone-${RUN_STATUS_TONES[s]}` et `RUN_KIND_ICONS`, chiffres en `StatTile size="compact"`, erreur repliée ; vide `Activity`.

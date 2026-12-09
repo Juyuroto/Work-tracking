@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatDateTime, formatDay, formatDuration, todayInParis } from './format.ts';
+import { formatDateTime, formatDay, formatDuration, formatRelative, todayInParis } from './format.ts';
 
 test('formatDateTime affiche l’heure de Paris', () => {
   assert.match(formatDateTime('2026-12-09T07:30:00Z'), /9 déc\. 2026.*08:30/);
@@ -21,4 +21,14 @@ test('formatDuration', () => {
 test('todayInParis donne le jour de Paris au format ISO', () => {
   assert.equal(todayInParis(new Date('2026-12-09T23:30:00Z')), '2026-12-10');
   assert.equal(todayInParis(new Date('2026-12-09T10:00:00Z')), '2026-12-09');
+});
+
+test('formatRelative écrit en français court', () => {
+  const now = new Date('2026-12-09T12:00:00Z');
+  assert.match(formatRelative('2026-12-09T10:00:00Z', now), /il y a\s2\sh/);
+  assert.match(formatRelative('2026-12-09T11:55:00Z', now), /il y a\s5\smin/);
+  assert.equal(formatRelative('2026-12-08T09:00:00Z', now), 'hier');
+  assert.equal(formatRelative('2026-12-10T18:00:00Z', now), 'demain');
+  assert.match(formatRelative('2026-12-12T12:00:00Z', now), /dans\s3\sj/);
+  assert.match(formatRelative(new Date('2026-12-09T12:00:00Z'), now), /maintenant/);
 });

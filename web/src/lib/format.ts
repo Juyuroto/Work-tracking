@@ -31,3 +31,21 @@ const isoDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE });
 export function todayInParis(now: Date = new Date()): string {
   return isoDayFormat.format(now);
 }
+
+const relativeFormat = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto', style: 'short' });
+
+const RELATIVE_UNITS: { unit: Intl.RelativeTimeFormatUnit; seconds: number }[] = [
+  { unit: 'year', seconds: 31_536_000 },
+  { unit: 'month', seconds: 2_592_000 },
+  { unit: 'week', seconds: 604_800 },
+  { unit: 'day', seconds: 86_400 },
+  { unit: 'hour', seconds: 3_600 },
+  { unit: 'minute', seconds: 60 },
+];
+
+export function formatRelative(date: string | Date, now: Date = new Date()): string {
+  const diff = (new Date(date).getTime() - now.getTime()) / 1000;
+  const match = RELATIVE_UNITS.find(({ seconds }) => Math.abs(diff) >= seconds);
+  if (!match) return relativeFormat.format(Math.trunc(diff), 'second');
+  return relativeFormat.format(Math.trunc(diff / match.seconds), match.unit);
+}
