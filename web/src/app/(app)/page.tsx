@@ -1,6 +1,8 @@
-import { redirect } from 'next/navigation';
-import { HOME_ROUTE } from '@/lib/session';
+import type { Metadata } from 'next';
+import TodayView from '@/features/aujourdhui/TodayView';
 
-export default function HomePage() {
-  redirect(HOME_ROUTE);
+export const metadata: Metadata = { title: 'Aujourd’hui' };
+
+export default function TodayPage() {
+  return <TodayView />;
 }

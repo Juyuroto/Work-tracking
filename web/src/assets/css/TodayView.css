@@ -1,0 +1,29 @@
+.today-view__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.today-view__empty {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--tone-info-fg);
+  border-radius: var(--radius-sm);
+  background: var(--tone-info-bg);
+  color: var(--tone-info-fg);
+}
+
+.today-view__run {
+  display: grid;
+  overflow-wrap: anywhere;
+  gap: var(--space-1);
+}
+
+.today-view__error {
+  color: var(--tone-danger-fg);
+}
+
+@media (min-width: 768px) {
+  .today-view__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

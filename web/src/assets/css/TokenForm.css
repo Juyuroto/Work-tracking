@@ -1,0 +1,26 @@
+.token-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  max-width: var(--form-max-width);
+}
+
+.token-form__scopes {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.token-form__legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--color-title);
+  font-weight: var(--font-weight-medium);
+}
+
+.token-form__error {
+  color: var(--tone-danger-fg);
+  font-size: var(--font-size-sm);
+}

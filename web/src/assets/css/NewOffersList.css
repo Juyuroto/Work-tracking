@@ -1,0 +1,40 @@
+.new-offers-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.new-offers-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.new-offers-list__item + .new-offers-list__item {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.new-offers-list__main {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.new-offers-list__title {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch);
+}
+
+.new-offers-list__meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

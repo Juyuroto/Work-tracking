@@ -10,12 +10,14 @@ interface ConfirmDeleteProps {
   label: string;
   ariaLabel?: string;
   warning: string;
+  confirmLabel?: string;
+  pendingLabel?: string;
   isPending: boolean;
   error: unknown;
   onConfirm: () => void;
 }
 
-export default function ConfirmDelete({ label, ariaLabel, warning, isPending, error, onConfirm }: ConfirmDeleteProps) {
+export default function ConfirmDelete({ label, ariaLabel, warning, confirmLabel = 'Confirmer la suppression', pendingLabel = 'Suppression…', isPending, error, onConfirm }: ConfirmDeleteProps) {
   const [isAsking, setIsAsking] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
@@ -42,8 +44,8 @@ export default function ConfirmDelete({ label, ariaLabel, warning, isPending, er
         <div className="confirm-delete__panel" role="group" aria-labelledby={warningId}>
           <p id={warningId}>{warning}</p>
           <div className="confirm-delete__actions">
-            <Button ref={confirmButton} variant="danger" onClick={onConfirm} pending={isPending} pendingLabel="Suppression…">
-              Confirmer la suppression
+            <Button ref={confirmButton} variant="danger" onClick={onConfirm} pending={isPending} pendingLabel={pendingLabel}>
+              {confirmLabel}
             </Button>
             <Button onClick={handleCancel} disabled={isPending}>
               Annuler

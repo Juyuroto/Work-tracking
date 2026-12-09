@@ -40,15 +40,19 @@ export function useEntityForm<Values extends object, Body, Data>({
     .filter(([field]) => !(field in values))
     .map(([field, message]) => `${field} : ${message}`);
 
+  function clearError(name: string) {
+    setClientErrors((current) => {
+      if (!(name in current)) return current;
+      const rest = { ...current };
+      delete rest[name];
+      return rest;
+    });
+  }
+
   function setField(name: keyof Values & string) {
     return (value: string) => {
       if (mutation.isSuccess) mutation.reset();
-      setClientErrors((current) => {
-        if (!(name in current)) return current;
-        const rest = { ...current };
-        delete rest[name];
-        return rest;
-      });
+      clearError(name);
       setValues((current) => ({ ...current, [name]: value }));
     };
   }
@@ -61,5 +65,10 @@ export function useEntityForm<Values extends object, Body, Data>({
     if (Object.keys(found).length === 0) mutation.mutate(toBody(values), { onSuccess: onSaved });
   }
 
-  return { values, setField, errors, unplaced, handleSubmit, isPending: mutation.isPending, isSaved: mutation.isSuccess, error: mutation.error };
+  function reset() {
+    setValues(initial);
+    setClientErrors({});
+  }
+
+  return { values, setField, clearError, reset, errors, unplaced, handleSubmit, isPending: mutation.isPending, isSaved: mutation.isSuccess, error: mutation.error };
 }
