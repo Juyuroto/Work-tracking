@@ -8,12 +8,12 @@ import TextField from '@/components/ui/TextField';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import type { Scope, TokenCreated } from '@/lib/api/types';
 import { useCreateToken } from './hooks';
-import { ALL_SCOPES, SCOPE_ICONS, SCOPE_LABELS, toggleScope, tokenBody, validateToken } from './scopes';
+import { ALL_SCOPES, READ_SCOPES, SCOPE_ICONS, SCOPE_LABELS, toggleScope, tokenBody, validateToken } from './scopes';
 import '@/assets/css/TokenForm.css';
 
 export default function TokenForm({ onCreated }: { onCreated: (created: TokenCreated) => void }) {
   const create = useCreateToken();
-  const [scopes, setScopes] = useState<Scope[]>(ALL_SCOPES);
+  const [scopes, setScopes] = useState<Scope[]>(READ_SCOPES);
   const form = useEntityForm({
     initial: { name: '' },
     validate: (values) => validateToken(values.name, scopes),
@@ -23,7 +23,7 @@ export default function TokenForm({ onCreated }: { onCreated: (created: TokenCre
       onCreated(created);
       create.reset();
       form.reset();
-      setScopes(ALL_SCOPES);
+      setScopes(READ_SCOPES);
     },
   });
   const scopesError = form.errors.scopes;

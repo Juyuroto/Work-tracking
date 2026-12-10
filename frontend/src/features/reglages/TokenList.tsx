@@ -15,6 +15,10 @@ interface TokenListProps {
   onRevokeDone: (id: number) => void;
 }
 
+const AGENT_TOKEN_NAME = 'agent';
+const AGENT_REVOKE_WARNING =
+  'Ce jeton est celui de l’agent de veille (WT_TOKEN du .env). Après révocation, l’agent s’arrête et le jeton reste révoqué même après un redémarrage. Pour le réactiver : nouveau WT_TOKEN dans le .env, puis make up.';
+
 function Moment({ iso, prefix }: { iso: string; prefix: string }) {
   return (
     <>
@@ -40,6 +44,9 @@ export default function TokenList({ tokens, onRevoked, onRevokeDone }: TokenList
               <Badge tone="success" icon="CircleCheck">Actif</Badge>
             )}
           </div>
+          {token.name === AGENT_TOKEN_NAME && (
+            <Badge tone="info" icon="Bot">Fourni par le .env</Badge>
+          )}
           <ul className="chip-list" aria-label={`Droits du jeton ${token.name}`}>
             {token.scopes.map((scope) => (
               <li key={scope}>
@@ -72,7 +79,7 @@ export default function TokenList({ tokens, onRevoked, onRevokeDone }: TokenList
               ariaLabel={`Révoquer le jeton ${token.name}`}
               confirmLabel="Confirmer la révocation"
               pendingLabel="Révocation…"
-              warning={`Révoquer « ${token.name} » : l’agent ou l’outil qui l’utilise ne pourra plus se connecter. Action irréversible.`}
+              warning={token.name === AGENT_TOKEN_NAME ? AGENT_REVOKE_WARNING : `Révoquer « ${token.name} » : l’agent ou l’outil qui l’utilise ne pourra plus se connecter. Action irréversible.`}
               isPending={revoke.isPending && revoke.variables === token.id}
               error={revoke.isError && revoke.variables === token.id ? revoke.error : null}
               onConfirm={() => revoke.mutate(token.id, {

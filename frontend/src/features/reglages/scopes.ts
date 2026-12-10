@@ -4,6 +4,8 @@ import type { IconName } from '@/lib/icons.ts';
 
 export const ALL_SCOPES: Scope[] = ['offers:read', 'offers:write', 'profile:read', 'runs:write', 'applications:read'];
 
+export const READ_SCOPES: Scope[] = ALL_SCOPES.filter((scope) => scope.endsWith(':read'));
+
 export const SCOPE_LABELS: Record<Scope, string> = {
   'offers:read': 'Lire les offres',
   'offers:write': 'Créer et modifier les offres',

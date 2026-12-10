@@ -48,7 +48,7 @@ export default function SettingsView() {
       <PageHeader title="Réglages" description="Jetons d’accès à l’API, par exemple pour l’agent de veille." icon="Settings">
         {!(isEmpty && showForm) && (
           <Button variant="primary" icon={showForm ? 'X' : 'Plus'} aria-expanded={showForm} aria-controls="creer-jeton" onClick={() => setFormOpen(!showForm)}>
-            Créer un jeton
+            {showForm ? 'Fermer le formulaire' : 'Créer un jeton'}
           </Button>
         )}
       </PageHeader>
