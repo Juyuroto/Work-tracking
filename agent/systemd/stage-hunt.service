@@ -7,7 +7,8 @@ After=network-online.target
 Type=oneshot
 User=claude-runner
 WorkingDirectory=/home/claude-runner/agents/stage-hunt
-EnvironmentFile=/home/claude-runner/.config/stage-hunt/env
+EnvironmentFile=/opt/worktracking/deploy/.env
+Environment=WT_URL=http://127.0.0.1:8080
 Environment=PATH=/home/claude-runner/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/claude-runner/agents/stage-hunt/run.sh
+ExecStart=/usr/bin/env -u POSTGRES_PASSWORD -u POSTGRES_APP_PASSWORD -u ADMIN_EMAIL -u ADMIN_PASSWORD /home/claude-runner/agents/stage-hunt/run.sh
 TimeoutStartSec=45min
