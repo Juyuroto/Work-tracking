@@ -67,7 +67,7 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 - `deploy/.env.example` n'est pas suivi par git. C'est le fichier d'Alain : ne pas le commiter sans lui.
 - État du VPS au 2026-12-10 :
   - l'app tourne dans `/opt/worktracking` (clone de `main`) ;
-  - `wt` est dans `/usr/local/bin`, et la racine de Caddy est dans le magasin système ;
+  - `wt` est dans `/usr/local/bin` ; la version Caddy a été installée avant la simplification (voir « Simplification »), il faut migrer le VPS ;
   - l'agent est dans `/home/claude-runner/agents/stage-hunt`, et `stage-hunt.timer` est actif ;
   - la première passe (manuelle) a démarré à 01:33. Son résultat est à lire dans `journalctl -u stage-hunt` et dans la page Activité.
 
@@ -109,6 +109,22 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 10. README + suppression de la v1 (`backend/`, `frontend/`, `compose*.yml`, après accord d'Alain fichier par fichier) + PR (ouverte par Alain).
 
 ## Décisions
+
+- **Simplification (2026-12-10, demande d'Alain : « quelque chose de simple en localhost »)**. Ces points remplacent les notes plus anciennes sur Caddy, le HTTPS et le durcissement :
+  - **Plus de Caddy ni de HTTPS** : `deploy/Caddyfile` est supprimé. Le web publie `127.0.0.1:3000` et l'API `127.0.0.1:8080`, sur le VPS uniquement.
+  - Alain ouvre l'app depuis son PC avec `ssh -L 3000:localhost:3000`, puis `http://localhost:3000`. Le cookie `__Host-wt_session` (`Secure`) est accepté sur `http://localhost` par Chrome et Firefox, pas par Safari.
+  - Le front transmet lui-même `/api/*` à l'API : l'image web est construite avec `API_BASE_URL=http://api:8080` (build arg dans `deploy/compose.yml` et `ARG` dans `web/Dockerfile`), et le rewrite de `next.config.mjs` est figé dans le build.
+  - Les en-têtes que posait Caddy sur `/api` (nosniff, no-store, CSP) ont disparu. C'est accepté, car l'app n'est joignable qu'en local.
+  - L'agent utilise `WT_URL=http://127.0.0.1:8080` : `wt` accepte `http://` en boucle locale. Plus aucun certificat à installer.
+  - `make up` ajoute `--remove-orphans`, ce qui supprime l'ancien conteneur Caddy lors de la migration.
+  - **CI allégée** : le job des images (build, Trivy, GHCR) est retiré. Restent go, web et gen.
+  - **Sécurité avancée retirée** : plus d'unité systemd durcie, plus de fichier de secrets dans `/etc`, plus de règle nft. On garde :
+    - un jeton de l'agent avec 4 scopes ;
+    - des permissions fines pour Claude, avec `expire` seulement le soir ;
+    - l'`env -u` de `run.sh`, qui cache le webhook et les clés à Claude ;
+    - le rôle Postgres non superuser ;
+    - des conteneurs non root.
+  - Écarts à la SPEC (§9 HTTPS par Caddy, §10 Trivy et GHCR) : décision d'Alain.
 
 Règles de travail (priment sur SPEC §0 et la consigne v2, choix d'Alain du 2026-12-09) :
 - **Jamais de `git push` ni de `gh pr create`** : commits locaux seulement, Alain pousse et ouvre la PR `v2 → main`.
@@ -207,20 +223,10 @@ CLI `wt` (étape 6) :
 - **Étape 8 (déploiement)** :
   - Contexte de build de l'API = racine (`go.mod`), image `gcr.io/distroless/static:nonroot` avec `/api` (entrée) et `/import-v1`. Web : `output: 'standalone'`, `API_BASE_URL` absent au build (sinon le rewrite `/api` serait figé dans l'image).
   - Postgres : `POSTGRES_USER=worktracking` reste superuser (init, `backup.sh`) ; l'API et l'import utilisent `worktracking_app` (NOSUPERUSER, propriétaire de la base), créé par `deploy/postgres-init/10-app-role.sh` **uniquement au premier démarrage** (volume vide). `pg_trgm` et `citext` sont des extensions « trusted » : le propriétaire de la base peut les créer.
-  - Réseaux : `backend` en `internal: true` (postgres, api) et `frontend` (caddy, api, web) ; seul Caddy publie des ports.
-  - Caddy : `header >Strict-Transport-Security` (le `>` remplace l'en-tête de Next au lieu de le doubler) ; en-têtes `nosniff`, `no-referrer`, `no-store`, CSP `default-src 'none'` sur `/api/*` ; `/metrics` en 404. Montages en `:z` (SELinux de Fedora, sans effet ailleurs).
   - Sauvegarde : `deploy/backup.sh` (`pg_dump -Fc`, rotation 14 jours, dumps en 600) ; unité `User=worktracking` avec `StateDirectory=worktracking-backups` (`/var/lib/worktracking-backups`), `UMask=0077`, `NoNewPrivileges=yes`. L'utilisateur doit être dans le groupe docker, donc root de fait : `deploy/` doit appartenir à root et ne pas être modifiable par d'autres. Recommandé : une copie hors VPS (chiffrée).
   - Import v1 (ponctuel) : `docker compose -f deploy/compose.yml --env-file deploy/.env run --rm --entrypoint /import-v1 -v /chemin/copie-v1.db:/in/v1.db:ro,z api -sqlite /in/v1.db` (après un premier `make up`, qui applique les migrations). Idempotent par clés naturelles (la k-ième ligne v1 d'une clé ↔ la k-ième ligne v2) ; une ligne modifiée dans v2 après import serait recréée par un second import. Les échanges v1 sans candidature sont ignorés et comptés (décision d'Alain).
-  - Risques résiduels acceptés (audit secu) : Caddy tourne en root dans son conteneur (`cap_drop: ALL` + `NET_BIND_SERVICE`, `read_only`, `no-new-privileges`) ; option : `userns-remap` dans le démon Docker du VPS. Les IP du bridge restent joignables depuis l'hôte : sur le VPS, interdire à `claude-runner` les ports internes (`nft add rule inet filter output meta skuid "claude-runner" tcp dport { 3000, 5432, 8080 } reject`) et **ne pas** mettre `claude-runner` dans le groupe docker ; l'API fait confiance à `X-Forwarded-For` (rate limit du login contournable en appel direct, d'où la règle).
-  - CI (SPEC §10), job `images` en matrice api/web, après go, web et gen :
-    - build avec `load: true` et cache gha ;
-    - Trivy `severity: CRITICAL`, `ignore-unfixed` (on ne bloque que sur ce qui a un correctif) ;
-    - sur un push vers `main` seulement : login GHCR, puis `docker push` de **l'image scannée** (`ghcr.io/<owner en minuscules>/worktracking-{api,web}`, tags `<sha>` et `latest`). `packages: write` sur ce seul job ; une PR de fork reçoit de toute façon un jeton en lecture seule.
-    - Actions épinglées par SHA, vérifiés le 2026-12-10 : setup-buildx-action v4.4.1, build-push-action v7.4.0, login-action v4.8.0, trivy-action v0.36.0 (release immuable, postérieure à l'incident GHSA-69fq-xp46-6x23 qui touchait les tags ≤ 0.34.2).
-    - GHCR crée les paquets en privé au premier push : soit les rendre publics, soit donner un jeton de lecture au VPS.
-  - Non fait, à valider par Alain : épingler les images de base par digest, avec Dependabot pour les mettre à jour (sinon les digests figent les failles).
+  - CI : lint, tests et vérification de la génération seulement. Le job des images (Trivy, GHCR) a été retiré lors de la simplification.
 - **Étape 9 (agent)** :
-  - Confiance TLS : installer la racine de Caddy dans le **magasin système** du VPS (README). Ne pas utiliser `SSL_CERT_FILE` : la variable passerait aussi à curl et à Claude, et pourrait leur faire refuser les autres autorités.
   - `claude -p` (doc vérifiée le 2026-12-10) :
     - options `--output-format json --json-schema '<schéma>' --permission-mode dontAsk --allowedTools "<liste>" --no-session-persistence` ;
     - le rapport `{status, summary, added, sources}` arrive dans `.structured_output`. S'il manque, ou si le code de retour n'est pas 0, le run est fermé en `erreur`.
@@ -233,12 +239,10 @@ CLI `wt` (étape 6) :
   - Secrets :
     - `run.sh` retire de l'environnement de Claude `DISCORD_WEBHOOK_URL`, `CLAUDE_CODE_OAUTH_TOKEN` et `ANTHROPIC_API_KEY` (`env -u`) ;
     - l'abonnement passe par la connexion de `claude-runner` (`/login`, fichier d'identifiants), pas par une variable ;
-    - `EnvironmentFile=/etc/stage-hunt/env`, propriété de root en 600 ;
     - jeton de l'agent sans `applications:read`, inutile pour `wt`.
   - Risques résiduels :
     - `WT_TOKEN` reste dans l'environnement (`wt` le lit) ;
     - une page piégée pourrait faire écrire `"$WT_TOKEN"` dans une offre, puis lancer un WebFetch vers l'extérieur. Que le filtre `Bash(…)` laisse passer `"$VAR"` n'est pas établi.
-    - Impact limité : l'API n'écoute que sur `BIND_ADDR` (VPN ou local).
     - Options pour aller plus loin : une liste de domaines pour `WebFetch` (casse les pages carrières et les ATS), ou `WT_TOKEN_FILE` dans `wt`.
   - Discord :
     - `allowed_mentions.parse` vide et `flags: 4` (pas d'aperçu) ;
@@ -247,11 +251,7 @@ CLI `wt` (étape 6) :
   - Offres à notifier : celles dont l'id dépasse le plus grand id vu avant la passe, au statut `nouvelle`, avec un score supérieur ou égal à `score_min_notification` (80 par défaut).
   - Passe déduite de l'heure si aucun argument n'est donné : avant 11 h = matin, avant 16 h = midi, sinon soir. `run.sh manuel` lance une passe à la main.
   - **Écart à la SPEC** : `OnCalendar=*-*-* 07:30,12:30,18:30` est refusé par systemd, d'où `*-*-* 07,12,18:30` (mêmes horaires).
-  - Unité durcie :
-    - `ProtectSystem=strict` avec `ReadWritePaths=/home/claude-runner`, et le dossier `agents` en lecture seule ;
-    - `ProtectKernel*`, `CapabilityBoundingSet=` vide, `MemoryMax=2G`, `TasksMax=1024` (node/bun comptent chaque thread) ;
-    - pas de `MemoryDenyWriteExecute` (JIT de Bun), ni de `SystemCallFilter` ou `ProcSubset`.
-    - À vérifier au premier lancement.
+  - Unité systemd simple (le durcissement a été retiré lors de la simplification) : `EnvironmentFile=/home/claude-runner/.config/stage-hunt/env`, `TimeoutStartSec=45min`.
   - Sources : les API de La bonne alternance et de France Travail demandent une clé ; WebFetch ne peut pas s'en servir, donc l'agent lit leurs pages publiques.
 - **Étape 9, décisions d'Alain (2026-12-10)** : l'app tourne sur le même VPS que le Claude Code qui exécute l'agent, et c'est Claude qui va chercher les données (les offres ; « Retenir » crée l'entreprise et la candidature, contacts et échanges restent manuels). Écart à la SPEC (Discord est en « V2 ») : notification Discord **en envoi seul** par webhook, pour avertir Alain. `run.sh` poste à la fin de chaque passage les nouvelles offres au-dessus du seuil et le résumé ; l'URL du webhook est un secret (`DISCORD_WEBHOOK_URL` dans l'`EnvironmentFile` de l'agent sur le VPS, valeur factice seulement dans le repo) ; si la variable est vide, pas d'envoi ; un échec d'envoi ne fait pas échouer le run. Lecture des messages et réponses (bot Discord) : plus tard, après la mise en ligne.
 - Succès = 2xx (200 et 201 pour `offers add`) : corps JSON sur stdout + retour à la ligne. Erreur : `{"error","status","problem"}` sur stderr (`error` = `detail` du problem, sinon `title`, sinon la ligne de statut ; `status` 0 pour une erreur réseau ou de saisie ; `problem` null sans corps JSON). Codes de sortie : 0 succès ; 1 erreur API, réseau ou entrée ; 2 syntaxe ou environnement (sans requête réseau). `wt help` : usage en texte sur stdout.
@@ -312,21 +312,10 @@ Incohérences relevées dans SPEC.md :
 
 ## Bloquants pour Alain
 
-- **Créer et commiter `deploy/.env.example`** (les réglages de Claude refusent tout fichier `.env.*`, même un exemple). Contenu :
-  ```
-  BIND_ADDR=127.0.0.1
-  DOMAIN=worktracking.example.test
-  POSTGRES_PASSWORD=change-me
-  POSTGRES_APP_PASSWORD=change-me
-  ```
-  (`BIND_ADDR` : interface d'écoute de Caddy ; `DOMAIN` : nom servi en `tls internal` ; les deux mots de passe en `openssl rand -hex 32`, car ils sont insérés tels quels dans `DATABASE_URL`, sans encodage.)
-  Puis `git add deploy/.env.example && git commit -m "[CONFIG] Add deploy env example"`.
-- **Avant le déploiement sur le VPS** : choisir `BIND_ADDR` (127.0.0.1 derrière un tunnel, IP VPN, ou IP publique) ; avec `tls internal`, ton navigateur doit faire confiance à l'autorité de Caddy (`docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt`), sinon avertissement à chaque visite.
-- **Déploiement VPS** : suivre le README (« Déploiement sur le VPS »). Au premier `systemctl start stage-hunt.service`, vérifier dans `journalctl -u stage-hunt` qu'aucune permission n'est refusée par erreur, et que le run apparaît dans Activité.
-- À décider : épingler les images de base par digest avec Dependabot (`.github/dependabot.yml` pour docker, docker-compose et github-actions) ? Paquets GHCR publics ou privés ?
+- `deploy/.env` ne contient plus que deux variables : `POSTGRES_PASSWORD` et `POSTGRES_APP_PASSWORD` (`openssl rand -hex 32`). `deploy/.env.example` (fichier d'Alain, non suivi par git) peut être réduit à ces deux lignes.
+- **Déploiement VPS** : suivre le README (« Installation sur le VPS »). Au premier `systemctl start stage-hunt.service`, vérifier dans `journalctl -u stage-hunt` qu'aucune permission n'est refusée par erreur, et que le run apparaît dans Activité.
 - Restes v1 non listés par la SPEC, gardés en attendant ton avis : `.restes-migration/` (2 fichiers de gabarit v1), et `docs/standards/backend.md` et `frontend.md`, qui décrivent la v1.
 - Optionnel : `sudo dnf install postgresql` pour avoir `psql` sur l'hôte (sinon `docker compose -f deploy/compose.dev.yml exec postgres psql -U worktracking`).
-- Pousser quand tu veux : `git push -u origin v2` (et `main`, qui a 4 commits locaux de restes v1). La CI n'a jamais tourné : à surveiller au premier push.
 - Question non bloquante : la norme projet front `docs/standards/frontend.md` décrit la v1 (JavaScript). La mettre à jour pour la v2 (TypeScript strict, TanStack Query, openapi-fetch) avant l'étape 7 ?
 
 ## Comment lancer
