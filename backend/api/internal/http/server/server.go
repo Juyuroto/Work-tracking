@@ -90,7 +90,7 @@ func build(st *store.Store, appOrigin string) (*Server, http.Handler, error) {
 			return nil, nil, fmt.Errorf("APP_ORIGIN invalide %q : attendu scheme://hôte[:port]", appOrigin)
 		}
 		if ip := net.ParseIP(origin.Hostname()); ip != nil && ip.IsUnspecified() {
-			return nil, nil, fmt.Errorf("APP_ORIGIN : mets l'IP exacte de la machine dans WEB_BIND, pas %s", origin.Hostname())
+			return nil, nil, fmt.Errorf("APP_ORIGIN : mets l'IP exacte de la machine, pas %s", origin.Hostname())
 		}
 		cookieName = cookieNameFor(origin)
 	}

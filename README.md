@@ -73,7 +73,12 @@ docker compose -f deploy/compose.yml --env-file deploy/.env run --rm --entrypoin
 
 Par défaut, l'app n'écoute que sur `127.0.0.1` du VPS. Deux façons de l'ouvrir :
 
-- **Sur l'IP du VPS**, depuis ton réseau ou ton VPN : ajoute à `deploy/.env` la ligne `WEB_BIND=<IP du VPS>`, relance `make up`, puis ouvre `http://<IP du VPS>:3000`. Mets l'IPv4 exacte de la machine (`ip -4 a`), pas `0.0.0.0`, et ouvre exactement cette adresse : un autre nom ou une autre IP fera refuser la connexion. Le pare-feu doit autoriser ton PC vers ce port. L'app est alors en HTTP simple : le cookie de session circule en clair sur ce réseau, garde-la derrière ton VPN.
+- **Sur l'IP du VPS**, depuis ton réseau ou ton VPN : ajoute ces deux lignes à `deploy/.env`, relance `make up`, puis ouvre `http://<IP du VPS>:3000` :
+  ```sh
+  WEB_BIND=0.0.0.0
+  APP_ORIGIN=http://<IP du VPS>:3000
+  ```
+  `WEB_BIND=0.0.0.0` fait écouter l'app sur toutes les interfaces : `localhost:3000` et `<IP du VPS>:3000` répondent tous les deux. `APP_ORIGIN` est l'adresse exacte que tu tapes dans le navigateur, avec l'IPv4 de la machine (`ip -4 a`) : sur une autre adresse en HTTP, la connexion est refusée (`localhost` reste accepté). Docker contourne le pare-feu de la VM : ne mets `0.0.0.0` que si la VM n'a pas d'interface publique, sinon mets son IP privée dans `WEB_BIND`. L'app est en HTTP simple : le cookie de session circule en clair sur ce réseau, garde-la derrière ton VPN.
 - **Par un tunnel SSH**, sans rien changer :
   ```sh
   ssh -L 3000:localhost:3000 <utilisateur>@<IP du VPS>
