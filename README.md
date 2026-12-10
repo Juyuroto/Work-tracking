@@ -97,13 +97,15 @@ L'agent lit le même `deploy/.env` : il n'a pas de config à lui.
 3. Connecte Claude à ton abonnement, si ce n'est pas déjà fait : `su - claude-runner`, puis `claude` et `/login`.
 4. Active les passes, qui tournent à 7 h 30, 12 h 30 et 18 h 30 :
    ```sh
-   cp agent/systemd/stage-hunt.service agent/systemd/stage-hunt.timer /etc/systemd/system/
+   cp agent/systemd/stage-hunt*.service agent/systemd/stage-hunt*.timer /etc/systemd/system/
    systemctl daemon-reload
-   systemctl enable --now stage-hunt.timer
+   systemctl enable --now stage-hunt.timer stage-hunt-poll.timer
    systemctl start --no-block stage-hunt.service
    journalctl -u stage-hunt -f
    ```
    Pour suivre une passe pendant qu'elle tourne, lance `systemctl status stage-hunt.service`. Le résultat apparaît aussi dans la page Activité.
+
+   `stage-hunt-poll.timer` regarde toutes les 2 minutes si tu as cliqué sur « Lancer une recherche » dans l'app. Si oui, il lance une passe `manuel`. Un verrou empêche deux passes de tourner en même temps. Pour la suivre : `journalctl -u stage-hunt-poll -f`.
 
 ### 4. La sauvegarde (facultatif)
 
@@ -121,10 +123,11 @@ systemctl enable --now worktracking-backup.timer
 
 ```sh
 cd /opt/worktracking && git pull && make up
-cp agent/CLAUDE.md agent/run.sh /home/claude-runner/agents/stage-hunt/
+cp agent/CLAUDE.md agent/run.sh agent/poll.sh /home/claude-runner/agents/stage-hunt/
 cp -r agent/.claude /home/claude-runner/agents/stage-hunt/
 chown -R claude-runner:claude-runner /home/claude-runner/agents/stage-hunt
-cp agent/systemd/stage-hunt.service agent/systemd/stage-hunt.timer /etc/systemd/system/ && systemctl daemon-reload
+cp agent/systemd/stage-hunt*.service agent/systemd/stage-hunt*.timer /etc/systemd/system/ && systemctl daemon-reload
+systemctl enable --now stage-hunt-poll.timer
 ```
 
 Les migrations s'appliquent au démarrage de l'API. Recompile `wt` seulement si `backend/cli/` a changé.

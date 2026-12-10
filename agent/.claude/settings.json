@@ -5,6 +5,7 @@
       "WebFetch",
       "Read(./**)",
       "Bash(wt profile get)",
+      "Bash(wt sources list --enabled)",
       "Bash(wt offers exists *)",
       "Bash(wt offers add --data *)",
       "Bash(wt offers list *)"

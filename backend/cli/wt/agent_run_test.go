@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 
 	"github.com/Juyuroto/Work-tracking/api/apitest"
@@ -22,7 +23,8 @@ const (
 wt offers add --data '{"url":"https://jobs.example/agent","title":"Dev Go Agent","company_name":"Acme","kind":"stage","source":"wttj","city":"Lyon","score":90}' >/dev/null || exit 3
 echo '{"structured_output":{"status":"ok","summary":"1 offre trouvée","added":1,"sources":{"wttj":{"seen":3,"added":1}}}}'
 `
-	fakeFail = "#!/usr/bin/env bash\necho 'panne simulée' >&2\nexit 1\n"
+	fakeFail   = "#!/usr/bin/env bash\necho 'panne simulée' >&2\nexit 1\n"
+	fakeMarked = "#!/usr/bin/env bash\ntouch \"$HOME/claude-called\"\n"
 )
 
 type agentEnv struct {
@@ -32,7 +34,7 @@ type agentEnv struct {
 
 func newAgentEnv(t *testing.T, fakeClaude string) agentEnv {
 	t.Helper()
-	for _, bin := range []string{"bash", "jq", "curl"} {
+	for _, bin := range []string{"bash", "jq", "curl", "flock"} {
 		if _, err := exec.LookPath(bin); err != nil {
 			t.Skipf("%s absent", bin)
 		}
@@ -89,7 +91,12 @@ func (a agentEnv) runs(t *testing.T) []map[string]any {
 
 func (a agentEnv) run(t *testing.T, webhook string) (int, string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join("..", "..", "..", "agent", "run.sh"), "manuel") //nolint:gosec
+	return a.script(t, "run.sh", webhook, "manuel")
+}
+
+func (a agentEnv) script(t *testing.T, name, webhook string, args ...string) (int, string) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "bash", append([]string{filepath.Join("..", "..", "..", "agent", name)}, args...)...) //nolint:gosec
 	cmd.Env = []string{"PATH=" + a.dir + string(os.PathListSeparator) + os.Getenv("PATH"), "HOME=" + a.dir, "WT_URL=" + a.url, "WT_TOKEN=" + a.token}
 	if webhook != "" {
 		cmd.Env = append(cmd.Env, "DISCORD_WEBHOOK_URL="+webhook)
@@ -202,5 +209,104 @@ func TestAgentRunWithoutWebhook(t *testing.T) {
 	}
 	if runs := a.runs(t); len(runs) != 1 || runs[0]["status"] != "ok" {
 		t.Fatalf("runs: %v", runs)
+	}
+}
+
+func (a agentEnv) holdLock(t *testing.T) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(a.dir, ".cache"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(filepath.Join(a.dir, ".cache", "stage-hunt.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil { //nolint:gosec
+		t.Fatal(err)
+	}
+}
+
+func (a agentEnv) api(t *testing.T, method, path string) map[string]any {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, a.url+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.AddCookie(a.cookie)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var m map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func (a agentEnv) claudeCalled() bool {
+	_, err := os.Stat(filepath.Join(a.dir, "claude-called"))
+	return err == nil
+}
+
+func TestAgentRunLocked(t *testing.T) {
+	a := newAgentEnv(t, fakeMarked)
+	a.holdLock(t)
+	code, out := a.run(t, "")
+	if code != 0 || !strings.Contains(out, "passe déjà en cours") {
+		t.Fatalf("code=%d\n%s", code, out)
+	}
+	if runs := a.runs(t); len(runs) != 0 || a.claudeCalled() {
+		t.Fatalf("aucune passe attendue: %v", runs)
+	}
+}
+
+func TestPollWithoutRequest(t *testing.T) {
+	a := newAgentEnv(t, fakeMarked)
+	code, out := a.script(t, "poll.sh", "")
+	if code != 0 {
+		t.Fatalf("code=%d\n%s", code, out)
+	}
+	if runs := a.runs(t); len(runs) != 0 || a.claudeCalled() {
+		t.Fatalf("aucune passe attendue: %v", runs)
+	}
+}
+
+func TestPollRunsManualPass(t *testing.T) {
+	a := newAgentEnv(t, fakeOK)
+	if r := a.api(t, http.MethodPost, "/api/v1/runs/requests"); r["id"] == nil {
+		t.Fatalf("demande: %v", r)
+	}
+	code, out := a.script(t, "poll.sh", "")
+	if code != 0 {
+		t.Fatalf("code=%d\n%s", code, out)
+	}
+	runs := a.runs(t)
+	if len(runs) != 1 || runs[0]["kind"] != "manuel" || runs[0]["status"] != "ok" {
+		t.Fatalf("runs: %v", runs)
+	}
+	if r := a.api(t, http.MethodGet, "/api/v1/runs/requests/latest"); r["claimed_at"] == nil {
+		t.Fatalf("demande non prise en charge: %v", r)
+	}
+	if code, out := a.script(t, "poll.sh", ""); code != 0 || len(a.runs(t)) != 1 {
+		t.Fatalf("second poll: code=%d runs=%d\n%s", code, len(a.runs(t)), out)
+	}
+}
+
+func TestPollLockedKeepsRequestPending(t *testing.T) {
+	a := newAgentEnv(t, fakeMarked)
+	a.api(t, http.MethodPost, "/api/v1/runs/requests")
+	a.holdLock(t)
+	code, out := a.script(t, "poll.sh", "")
+	if code != 0 {
+		t.Fatalf("code=%d\n%s", code, out)
+	}
+	if r := a.api(t, http.MethodGet, "/api/v1/runs/requests/latest"); r["claimed_at"] != nil {
+		t.Fatalf("la demande doit rester en attente: %v", r)
+	}
+	if runs := a.runs(t); len(runs) != 0 || a.claudeCalled() {
+		t.Fatalf("aucune passe attendue: %v", runs)
 	}
 }

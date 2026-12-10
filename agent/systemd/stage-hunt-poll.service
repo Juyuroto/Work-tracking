@@ -1,0 +1,14 @@
+[Unit]
+Description=Passe de veille demandée depuis l'app
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=claude-runner
+WorkingDirectory=/home/claude-runner/agents/stage-hunt
+EnvironmentFile=/opt/worktracking/deploy/.env
+Environment=WT_URL=http://127.0.0.1:8080
+Environment=PATH=/home/claude-runner/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env -u POSTGRES_PASSWORD -u POSTGRES_APP_PASSWORD -u ADMIN_EMAIL -u ADMIN_PASSWORD /home/claude-runner/agents/stage-hunt/poll.sh
+TimeoutStartSec=45min

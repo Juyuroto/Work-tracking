@@ -3,9 +3,15 @@ set -euo pipefail
 
 cd "$(dirname "$(readlink -f "$0")")"
 
-for cmd in wt jq curl claude; do
+for cmd in wt jq curl claude flock; do
   command -v "$cmd" >/dev/null || { echo "$cmd introuvable dans le PATH" >&2; exit 1; }
 done
+
+if [[ -z "${STAGE_HUNT_LOCKED:-}" ]]; then
+  mkdir -p "$HOME/.cache"
+  exec 9>"$HOME/.cache/stage-hunt.lock"
+  flock -n 9 || { echo "passe déjà en cours" >&2; exit 0; }
+fi
 
 kind="${1:-}"
 if [[ -z "$kind" ]]; then
