@@ -16,27 +16,28 @@ import (
 )
 
 const (
-	sessionCookie = "__Host-wt_session"
-	logoutPath    = "/api/v1/auth/logout"
-	sessionTTL    = 30 * 24 * time.Hour
+	sessionCookie      = "__Host-wt_session"
+	sessionCookiePlain = "wt_session"
+	logoutPath         = "/api/v1/auth/logout"
+	sessionTTL         = 30 * 24 * time.Hour
 )
 
-func newSessionCookie(value string, ttl time.Duration) *http.Cookie {
-	return &http.Cookie{
-		Name:     sessionCookie,
+func (s *Server) newSessionCookie(value string, ttl time.Duration) *http.Cookie {
+	return &http.Cookie{ //nolint:gosec // Secure retiré volontairement en HTTP sur IP privée (APP_ORIGIN)
+		Name:     s.cookieName,
 		Value:    value,
 		Path:     "/",
 		MaxAge:   int(ttl.Seconds()),
 		HttpOnly: true,
-		Secure:   true,
+		Secure:   s.cookieName == sessionCookie,
 		SameSite: http.SameSiteStrictMode,
 	}
 }
 
-type logoutResponse struct{}
+type logoutResponse struct{ cookie *http.Cookie }
 
-func (logoutResponse) VisitLogoutResponse(w http.ResponseWriter) error {
-	http.SetCookie(w, newSessionCookie("", -time.Second))
+func (l logoutResponse) VisitLogoutResponse(w http.ResponseWriter) error {
+	http.SetCookie(w, l.cookie)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -82,7 +83,7 @@ func (s *Server) Login(ctx context.Context, req oapi.LoginRequestObject) (oapi.L
 		}
 	}
 	slog.InfoContext(ctx, "connexion réussie", "user_id", user.ID, "ip", info.ip)
-	cookie := newSessionCookie(secret, sessionTTL).String()
+	cookie := s.newSessionCookie(secret, sessionTTL).String()
 	return oapi.Login200JSONResponse{
 		Body:    oapi.User{Id: user.ID, Email: openapi_types.Email(user.Email)},
 		Headers: oapi.Login200ResponseHeaders{SetCookie: &cookie},
@@ -95,7 +96,7 @@ func (s *Server) Logout(ctx context.Context, _ oapi.LogoutRequestObject) (oapi.L
 			return nil, fmt.Errorf("suppression de session: %w", err)
 		}
 	}
-	return logoutResponse{}, nil
+	return logoutResponse{cookie: s.newSessionCookie("", -time.Second)}, nil
 }
 
 func (s *Server) verifyPassword(hash, password string) (bool, error) {

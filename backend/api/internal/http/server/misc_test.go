@@ -252,7 +252,7 @@ func TestReadyzDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, h, err := build(store.NewStore(pool))
+	srv, h, err := build(store.NewStore(pool), "")
 	if err != nil || srv == nil {
 		t.Fatal(err)
 	}

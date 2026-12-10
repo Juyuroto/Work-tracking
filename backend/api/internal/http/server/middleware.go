@@ -42,7 +42,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 }
 
 func (s *Server) principal(ctx context.Context, r *http.Request, bearerAllowed bool, scopes []string) (auth.Principal, error) {
-	if c, err := r.Cookie(sessionCookie); err == nil {
+	if c, err := r.Cookie(s.cookieName); err == nil {
 		hash := auth.HashToken(c.Value)
 		sess, err := s.store.GetSessionByHash(ctx, hash)
 		if err == nil {
@@ -101,7 +101,7 @@ func (s *Server) rateLimitLogin(f oapi.StrictHandlerFunc, operationID string) oa
 			}
 		}
 		info := loginInfo{ip: ip}
-		if c, err := r.Cookie(sessionCookie); err == nil {
+		if c, err := r.Cookie(s.cookieName); err == nil {
 			info.sessionHash = auth.HashToken(c.Value)
 		}
 		return f(context.WithValue(ctx, loginInfoKey{}, info), w, r, request)

@@ -45,7 +45,7 @@ func New(t *testing.T) *Env {
 	if _, err := st.CreateUser(context.Background(), store.CreateUserParams{Email: email, PasswordHash: hash}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := server.New(st)
+	h, err := server.New(st, "")
 	if err != nil {
 		t.Fatal(err)
 	}

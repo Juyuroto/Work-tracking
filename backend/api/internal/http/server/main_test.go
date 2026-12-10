@@ -46,11 +46,16 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvOrigin(t, "")
+}
+
+func newEnvOrigin(t *testing.T, origin string) *env {
+	t.Helper()
 	st := testdb.Reset(t, testPool)
 	if _, err := st.CreateUser(context.Background(), store.CreateUserParams{Email: testEmail, PasswordHash: testHash}); err != nil {
 		t.Fatal(err)
 	}
-	srv, h, err := build(st)
+	srv, h, err := build(st, origin)
 	if err != nil {
 		t.Fatal(err)
 	}

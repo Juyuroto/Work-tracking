@@ -61,7 +61,7 @@ func run(args []string) error {
 		return err
 	}
 
-	api, err := server.New(store.NewStore(pool))
+	api, err := server.New(store.NewStore(pool), os.Getenv("APP_ORIGIN"))
 	if err != nil {
 		return err
 	}

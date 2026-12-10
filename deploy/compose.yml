@@ -45,6 +45,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       AGENT_TOKEN: ${WT_TOKEN:-}
+      APP_ORIGIN: http://${WEB_BIND:-127.0.0.1}:3000
     ports:
       - "127.0.0.1:8080:8080"
     networks:
@@ -69,7 +70,7 @@ services:
     depends_on:
       - api
     ports:
-      - "127.0.0.1:3000:3000"
+      - "${WEB_BIND:-127.0.0.1}:3000:3000"
     networks:
       - frontend
     read_only: true

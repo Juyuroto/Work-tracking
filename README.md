@@ -71,11 +71,16 @@ docker compose -f deploy/compose.yml --env-file deploy/.env run --rm --entrypoin
 
 ### 2. Ouvrir l'app depuis ton PC
 
-```sh
-ssh -L 3000:localhost:3000 <utilisateur>@<IP du VPS>
-```
+Par défaut, l'app n'écoute que sur `127.0.0.1` du VPS. Deux façons de l'ouvrir :
 
-Ouvre ensuite `http://localhost:3000` et garde ce terminal ouvert tant que tu utilises l'app. Utilise Chrome ou Firefox : Safari refuse le cookie de session en http.
+- **Sur l'IP du VPS**, depuis ton réseau ou ton VPN : ajoute à `deploy/.env` la ligne `WEB_BIND=<IP du VPS>`, relance `make up`, puis ouvre `http://<IP du VPS>:3000`. Mets l'IPv4 exacte de la machine (`ip -4 a`), pas `0.0.0.0`, et ouvre exactement cette adresse : un autre nom ou une autre IP fera refuser la connexion. Le pare-feu doit autoriser ton PC vers ce port. L'app est alors en HTTP simple : le cookie de session circule en clair sur ce réseau, garde-la derrière ton VPN.
+- **Par un tunnel SSH**, sans rien changer :
+  ```sh
+  ssh -L 3000:localhost:3000 <utilisateur>@<IP du VPS>
+  ```
+  Ouvre ensuite `http://localhost:3000` et garde ce terminal ouvert tant que tu utilises l'app.
+
+Utilise Chrome ou Firefox.
 
 ### 3. L'agent
 
