@@ -377,6 +377,12 @@ type AgentRun struct {
 	UpdatedAt   time.Time
 }
 
+type AgentRunRequest struct {
+	ID          int64
+	RequestedAt time.Time
+	ClaimedAt   *time.Time
+}
+
 type ApiToken struct {
 	ID         int64
 	Name       string
@@ -484,6 +490,18 @@ type Session struct {
 	LastSeenAt time.Time
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+}
+
+type Source struct {
+	ID        int64
+	Slug      string
+	Name      string
+	Url       *string
+	Enabled   bool
+	Notes     *string
+	Position  int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type User struct {

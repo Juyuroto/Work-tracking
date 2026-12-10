@@ -168,3 +168,23 @@ func (s *Store) FinishAgentRun(ctx context.Context, p MarkAgentRunFinishedParams
 	}
 	return r, err
 }
+
+func (s *Store) RequestAgentRun(ctx context.Context) (AgentRunRequest, bool, error) {
+	for range 3 {
+		r, err := s.InsertAgentRunRequest(ctx)
+		if err == nil {
+			return r, true, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return AgentRunRequest{}, false, err
+		}
+		r, err = s.GetPendingAgentRunRequest(ctx)
+		if err == nil {
+			return r, false, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return AgentRunRequest{}, false, err
+		}
+	}
+	return AgentRunRequest{}, false, ErrConflict
+}

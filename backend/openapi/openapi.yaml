@@ -16,6 +16,7 @@ tags:
   - name: offers
   - name: profile
   - name: agent-runs
+  - name: sources
   - name: dashboard
 paths:
   /api/v1/auth/login:
@@ -1096,6 +1097,171 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /api/v1/sources:
+    get:
+      operationId: ListSources
+      summary: "Plateformes de recherche, par ordre de priorité"
+      tags: [sources]
+      security:
+        - cookieAuth: []
+        - bearerAuth: ['profile:read']
+      parameters:
+        - name: enabled
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: CreateSource
+      summary: "Ajoute une plateforme de recherche"
+      tags: [sources]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceCreate'
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/sources/{id}:
+    parameters:
+        - $ref: '#/components/parameters/ID'
+    patch:
+      operationId: UpdateSource
+      summary: "Modifie une plateforme de recherche (le slug ne change pas ; chaîne vide pour effacer url ou notes)"
+      tags: [sources]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: DeleteSource
+      summary: "Supprime une plateforme de recherche"
+      tags: [sources]
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Supprimée
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/runs/requests:
+    post:
+      operationId: CreateRunRequest
+      summary: "Demande une passe manuelle (renvoie la demande en attente si elle existe)"
+      tags: [agent-runs]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Demande déjà en attente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunRequest'
+        '201':
+          description: Créée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/runs/requests/latest:
+    get:
+      operationId: GetLatestRunRequest
+      summary: "Dernière demande de passe manuelle"
+      tags: [agent-runs]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/runs/requests/claim:
+    post:
+      operationId: ClaimRunRequest
+      summary: "Prend la plus ancienne demande en attente"
+      tags: [agent-runs]
+      security:
+        - bearerAuth: ['runs:write']
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunRequestClaim'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/dashboard:
     get:
       operationId: GetDashboard
@@ -1929,6 +2095,100 @@ components:
         next_cursor:
           type: string
           nullable: true
+    Source:
+      type: object
+      required: [id, slug, name, enabled, position, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        slug:
+          type: string
+          pattern: '^[a-z0-9_]{2,40}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        url:
+          type: string
+        enabled:
+          type: boolean
+        notes:
+          type: string
+        position:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    SourceCreate:
+      type: object
+      required: [name]
+      properties:
+        slug:
+          type: string
+          pattern: '^[a-z0-9_]{2,40}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        url:
+          type: string
+        notes:
+          type: string
+          maxLength: 500
+        enabled:
+          type: boolean
+    SourceUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        url:
+          type: string
+        notes:
+          type: string
+          maxLength: 500
+        enabled:
+          type: boolean
+        position:
+          type: integer
+          minimum: 0
+    SourceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+    RunRequest:
+      type: object
+      required: [id, requested_at, claimed_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        requested_at:
+          type: string
+          format: date-time
+        claimed_at:
+          type: string
+          format: date-time
+          nullable: true
+    RunRequestClaim:
+      type: object
+      required: [claimed]
+      properties:
+        claimed:
+          type: boolean
+        id:
+          type: integer
+          format: int64
     Dashboard:
       type: object
       required: [applications_by_status, offers_by_status, new_offers, due_followups]

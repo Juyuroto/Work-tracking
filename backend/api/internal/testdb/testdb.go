@@ -46,7 +46,7 @@ func Run(m *testing.M, pool **pgxpool.Pool) int {
 func Reset(t *testing.T, pool *pgxpool.Pool) *store.Store {
 	t.Helper()
 	ctx := t.Context()
-	_, err := pool.Exec(ctx, `truncate users, sessions, api_tokens, companies, contacts, applications, interactions, offers, agent_runs restart identity cascade`)
+	_, err := pool.Exec(ctx, `truncate users, sessions, api_tokens, companies, contacts, applications, interactions, offers, agent_runs, agent_run_requests, sources restart identity cascade`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +63,18 @@ func Reset(t *testing.T, pool *pgxpool.Pool) *store.Store {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, up); err != nil {
+		t.Fatal(err)
+	}
+	rawSources, err := db.FS.ReadFile("migrations/00004_sources.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	upSources, _, _ := strings.Cut(string(rawSources), "-- +goose Down")
+	_, seed, ok := strings.Cut(upSources, "insert into sources")
+	if !ok {
+		t.Fatal("migration 00004_sources.sql: insert into sources introuvable")
+	}
+	if _, err := pool.Exec(ctx, "insert into sources"+seed); err != nil {
 		t.Fatal(err)
 	}
 	return store.NewStore(pool)

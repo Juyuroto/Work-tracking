@@ -37,6 +37,8 @@ Environnement : WT_URL (origine, sans /api/v1), WT_TOKEN (jeton Bearer)
   wt offers expire --id <id>
   wt runs start --kind matin|midi|soir|manuel
   wt runs finish --id <id> --status ok|partiel|erreur [--summary t] [--sources <json>] [--added n] [--error t]
+  wt runs claim-request
+  wt sources list [--enabled]
 `
 
 type usageError struct{ msg string }
@@ -248,6 +250,27 @@ func parse(args []string) (action, error) {
 		}, nil
 	case "runs finish":
 		return parseFinish(name, rest)
+	case "runs claim-request":
+		if _, err := parseFlags(newFlags(name), rest); err != nil {
+			return nil, err
+		}
+		return func(ctx context.Context, c *client.Client, _ io.Reader) (*http.Response, error) {
+			return c.ClaimRunRequest(ctx)
+		}, nil
+	case "sources list":
+		fs := newFlags(name)
+		enabled := fs.Bool("enabled", false, "")
+		set, err := parseFlags(fs, rest)
+		if err != nil {
+			return nil, err
+		}
+		p := &client.ListSourcesParams{}
+		if set["enabled"] {
+			p.Enabled = enabled
+		}
+		return func(ctx context.Context, c *client.Client, _ io.Reader) (*http.Response, error) {
+			return c.ListSources(ctx, p)
+		}, nil
 	}
 	return nil, usageError{"commande inconnue : " + args[0] + " " + args[1]}
 }

@@ -368,3 +368,32 @@ func TestOversizedResponse(t *testing.T) {
 		t.Fatalf("code=%d %v", r.code, f)
 	}
 }
+
+func TestSourcesList(t *testing.T) {
+	c := newCLI(t, agentScopes...)
+	all := c.ok("sources", "list")
+	if n := len(all["items"].([]any)); n != 6 {
+		t.Fatalf("sources = %d, attendu 6", n)
+	}
+	first := all["items"].([]any)[0].(map[string]any)
+	if first["slug"] != "labonnealternance" {
+		t.Fatalf("première source: %v", first)
+	}
+	c.ok("sources", "list", "--enabled")
+	if r := c.wt("sources", "list", "--inconnu"); r.code != 2 {
+		t.Fatalf("code=%d", r.code)
+	}
+	if r := newCLI(t, "offers:read").wt("sources", "list"); r.fail()["status"] != float64(http.StatusForbidden) {
+		t.Fatalf("scope manquant: %v", r.stderr)
+	}
+}
+
+func TestRunsClaimRequest(t *testing.T) {
+	c := newCLI(t, agentScopes...)
+	if got := c.ok("runs", "claim-request"); got["claimed"] != false {
+		t.Fatalf("sans demande: %v", got)
+	}
+	if r := newCLI(t, "profile:read").wt("runs", "claim-request"); r.fail()["status"] != float64(http.StatusForbidden) {
+		t.Fatalf("scope manquant: %v", r.stderr)
+	}
+}
