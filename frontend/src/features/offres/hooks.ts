@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { unwrap } from '@/lib/api/request';
@@ -20,7 +20,15 @@ export function useOffers(filters: OfferFilters) {
   return { ...query, offers: flattenPages(query.data?.pages) };
 }
 
+export function useOffer(id: number) {
+  return useQuery({
+    queryKey: ['offers', 'detail', id],
+    queryFn: () => unwrap(api.GET('/api/v1/offers/{id}', { params: { path: { id } } })),
+  });
+}
+
 function replaceOffer(queryClient: QueryClient, offer: Offer) {
+  queryClient.setQueryData(['offers', 'detail', offer.id], offer);
   queryClient.setQueriesData<InfiniteData<OfferPage>>({ queryKey: OFFERS_LIST_KEY }, (data) =>
     data && {
       ...data,
@@ -41,7 +49,7 @@ export function useRetainOffer(offerId: number) {
     mutationFn: () =>
       unwrap(api.POST('/api/v1/offers/{id}/retain', { params: { path: { id: offerId } } })),
     onSuccess: ({ offer }) => replaceOffer(queryClient, offer),
-    onError: () => void queryClient.invalidateQueries({ queryKey: OFFERS_LIST_KEY }),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ['offers'] }),
   });
 }
 
@@ -51,6 +59,6 @@ export function useDiscardOffer(offerId: number) {
     mutationFn: (reason: string) =>
       unwrap(api.POST('/api/v1/offers/{id}/discard', { params: { path: { id: offerId } }, body: { reason } })),
     onSuccess: (offer) => replaceOffer(queryClient, offer),
-    onError: () => void queryClient.invalidateQueries({ queryKey: OFFERS_LIST_KEY }),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ['offers'] }),
   });
 }
