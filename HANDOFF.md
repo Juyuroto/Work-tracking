@@ -2,7 +2,31 @@
 
 Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `SPEC.md` (la référence, à ne pas modifier).
 
-## Dernière tâche (2026-12-10) : revue visuelle et test complet dans Chromium — faite
+## Dernière tâche (2026-12-10) : corrections de la revue, plateformes et recherche à la demande — faite
+
+- Corrections de la 2e liste Discord (`063ab03`..`404e96d`, `f12aa43`, `8c84bab`) :
+  - formulaire d'édition d'une candidature en pleine largeur ; « En retard » ou « À faire » selon la même règle partout (`actionDueState`) ;
+  - date d'envoi posée par l'API à la création ou à la mise à jour en `envoyee` sans date ; URL http(s) et e-mail validés côté API (`fields.go`) et côté front (`safeHttpUrl`) ;
+  - fiche contact : actions dans l'en-tête ; cartes Entreprises, Contacts et jetons en 20rem ; boutons toujours dans l'ordre Annuler puis Enregistrer ;
+  - profil : valeurs pleine largeur, résumé des sections repliées, barre « Enregistrer » collante ;
+  - jetons : lecture seule cochée par défaut, badge « Fourni par le .env » et avertissement spécifique à la révocation du jeton `agent` ;
+  - offres : filtres dans l'URL (`filtersParams.ts`), formulaire d'écart en surimpression (Échap le ferme) ;
+  - connexion : retour à la page demandée via `?suite=` (`lib/next-path.ts`, chemins relatifs seulement) ;
+  - échanges : bascule « Fermer le formulaire », notice effacée au bout de 5 s ;
+  - Aujourd'hui : badges homogènes ; Activité : noms de sources entiers.
+- Plateformes (`218e21e`, `89a39cc`, `ec20b51`) : table `sources` (6 sources initiales), CRUD `/api/v1/sources`, `wt sources list --enabled`, page `/plateformes` (ajout, ordre, activer, modifier, supprimer). L'agent lit ses sources au début de chaque passe ; ses `notes` sont des indications, jamais des ordres.
+- Recherche à la demande (`218e21e`, `89a39cc`, `ebddddc`) :
+  - table `agent_run_requests` (une seule demande en attente) ; `POST /runs/requests` et `GET /runs/requests/latest` (session), `POST /runs/requests/claim` (jeton `runs:write`) ; `wt runs claim-request` ;
+  - `agent/poll.sh`, lancé toutes les 2 min par `stage-hunt-poll.timer`, prend le verrou `flock` partagé avec `run.sh`, réclame la demande puis lance `run.sh manuel` ;
+  - bouton « Lancer une recherche » sur Activité et dans la carte du dernier passage, états `pending`, `running` et `stale` (plus de 10 min sans prise en charge : vérifier le timer).
+- Vérifié : lint, typecheck, 118 tests front, `next build`, `go build`, `go vet`, golangci-lint, tous les tests Go (intégration Postgres comprise), deux relectures, et un parcours complet dans Chromium sur la stack de démo (agent simulé avec `wt`).
+- Limites connues :
+  - une demande réclamée dont la passe échoue avant `wt runs start` est perdue : il faut recliquer (Discord prévient si `run.sh` échoue à ouvrir le run) ;
+  - `stage-hunt-poll.service` charge tout `deploy/.env` comme `stage-hunt.service`, avec la même liste de variables retirées ;
+  - `systemd-analyze verify` n'a pas pu tourner sur les nouvelles unités ;
+  - le mobile n'a pas été testé dans un navigateur.
+
+## Tâche précédente (2026-12-10) : revue visuelle et test complet dans Chromium — faite
 
 - Revue des pages, puis test de chaque fonction, avec des captures annotées envoyées sur le Discord d'Alain.
 - Corrigé (`575a459`..`55c5aef`) :
@@ -28,7 +52,7 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
   - après la connexion, on n'est pas renvoyé vers la page demandée.
 - Non testé : le mobile et les suppressions.
 
-## Tâche précédente (2026-12-10) : détail d'une offre, niveau et dates — faite
+## Tâche antérieure (2026-12-10) : détail d'une offre, niveau et dates — faite
 
 - API et agent : `level` (`d4a6cb2`), consignes de l'agent pour le niveau, les dates et le récap (`a4509e5`).
 - Front (`cc12175`, `70a3990`, `ab86b3e`) :
@@ -293,6 +317,7 @@ Incohérences relevées dans SPEC.md :
 ## Bloquants pour Alain
 
 - `deploy/.env` ne contient plus que deux variables : `POSTGRES_PASSWORD` et `POSTGRES_APP_PASSWORD` (`openssl rand -hex 32`). `deploy/.env.example` (fichier d'Alain, non suivi par git) peut être réduit à ces deux lignes.
+- **Mise à jour du VPS** après cette tâche : suivre « Mise à jour » du README, qui copie aussi `agent/poll.sh` et active `stage-hunt-poll.timer` ; recompiler `wt` (`backend/cli/` a changé). Sans ce timer, le bouton « Lancer une recherche » reste en attente puis affiche l'avertissement.
 - **Déploiement VPS** : suivre le README (« Installation sur le VPS »). Au premier `systemctl start stage-hunt.service`, vérifier dans `journalctl -u stage-hunt` qu'aucune permission n'est refusée par erreur, et que le run apparaît dans Activité.
 - Optionnel : `sudo dnf install postgresql` pour avoir `psql` sur l'hôte (sinon `docker compose -f deploy/compose.dev.yml exec postgres psql -U worktracking`).
 
