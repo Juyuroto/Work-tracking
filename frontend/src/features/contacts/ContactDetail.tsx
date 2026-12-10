@@ -82,19 +82,19 @@ export default function ContactDetail({ id }: { id: number }) {
                 </p>
               )}
             </div>
+            <div className="contact-detail__actions">
+              <Button ref={editButton} icon="Pencil" aria-expanded={isEditing} aria-controls={editId} onClick={() => (isEditing ? closeEditor() : (setSavedMessage(''), setIsEditing(true)))}>
+                {isEditing ? 'Fermer la modification' : 'Modifier'}
+              </Button>
+              <ConfirmDelete
+                label="Supprimer le contact"
+                warning="Supprimer ce contact ? Ses échanges sont conservés, sans contact associé."
+                isPending={remove.isPending}
+                error={remove.error}
+                onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/contacts') })}
+              />
+            </div>
           </header>
-          <div className="contact-detail__manage">
-            <Button ref={editButton} icon="Pencil" aria-expanded={isEditing} aria-controls={editId} onClick={() => (isEditing ? closeEditor() : (setSavedMessage(''), setIsEditing(true)))}>
-              {isEditing ? 'Fermer la modification' : 'Modifier'}
-            </Button>
-            <ConfirmDelete
-              label="Supprimer le contact"
-              warning="Supprimer ce contact ? Ses échanges sont conservés, sans contact associé."
-              isPending={remove.isPending}
-              error={remove.error}
-              onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/contacts') })}
-            />
-          </div>
           <LiveRegion className="contact-detail__saved">{savedMessage}</LiveRegion>
           <div id={editId} ref={editPanel} hidden={!isEditing}>
             {isEditing && <ContactForm contact={data} onSaved={() => closeEditor(true)} />}

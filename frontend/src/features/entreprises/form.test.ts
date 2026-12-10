@@ -13,3 +13,8 @@ test('le nom est obligatoire', () => {
   assert.deepEqual(Object.keys(validateCompany(EMPTY_COMPANY)), ['name']);
   assert.deepEqual(validateCompany({ ...EMPTY_COMPANY, name: 'Acme' }), {});
 });
+
+test('site web sans https:// refusé', () => {
+  assert.equal(validateCompany({ ...EMPTY_COMPANY, name: 'Acme', website: 'acme.test' }).website, 'Adresse complète, avec https://');
+  assert.deepEqual(validateCompany({ ...EMPTY_COMPANY, name: 'Acme', website: 'https://acme.test' }), {});
+});

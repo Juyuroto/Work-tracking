@@ -1,5 +1,6 @@
 import type { FieldErrors } from '../../lib/api/errors.ts';
 import { optionalId, optionalText, requiredErrors } from '../../lib/form.ts';
+import { safeHttpUrl } from '../../lib/url.ts';
 import type { Contact, ContactCreate } from '@/lib/api/types.ts';
 
 export interface ContactValues {
@@ -52,5 +53,10 @@ export function valuesToContact(values: ContactValues): ContactCreate {
 }
 
 export function validateContact(values: ContactValues): FieldErrors {
-  return requiredErrors(values, ['name']);
+  const errors = requiredErrors(values, ['name']);
+  const email = values.email.trim();
+  if (email !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Adresse e-mail invalide';
+  const linkedin = values.linkedin.trim();
+  if (linkedin !== '' && !safeHttpUrl(linkedin)) errors.linkedin = 'Adresse complète, avec https://';
+  return errors;
 }

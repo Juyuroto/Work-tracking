@@ -1,5 +1,6 @@
 import type { FieldErrors } from '../../lib/api/errors.ts';
 import { optionalText, requiredErrors } from '../../lib/form.ts';
+import { safeHttpUrl } from '../../lib/url.ts';
 import type { Company, CompanyCreate } from '@/lib/api/types.ts';
 
 export interface CompanyValues {
@@ -37,5 +38,8 @@ export function valuesToCompany(values: CompanyValues): CompanyCreate {
 }
 
 export function validateCompany(values: CompanyValues): FieldErrors {
-  return requiredErrors(values, ['name']);
+  const errors = requiredErrors(values, ['name']);
+  const website = values.website.trim();
+  if (website !== '' && !safeHttpUrl(website)) errors.website = 'Adresse complète, avec https://';
+  return errors;
 }

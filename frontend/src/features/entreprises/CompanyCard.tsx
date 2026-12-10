@@ -45,14 +45,14 @@ export default function CompanyCard({ company, applications, contacts }: Company
       {(applications !== undefined || contacts !== undefined) && (
         <ul className="company-card__counts">
           {applications !== undefined && (
-            <li className={applications === 0 ? 'company-card__count company-card__count--zero' : 'company-card__count'}>
+            <li className={applications === 0 ? 'company-card__count company-card__count--zero' : 'company-card__count'} title={plural(applications, 'candidature', 'candidatures')}>
               <Icon name="Briefcase" size="sm" />
               <span aria-hidden="true">{applications}</span>
               <span className="sr-only">{plural(applications, 'candidature', 'candidatures')}</span>
             </li>
           )}
           {contacts !== undefined && (
-            <li className={contacts === 0 ? 'company-card__count company-card__count--zero' : 'company-card__count'}>
+            <li className={contacts === 0 ? 'company-card__count company-card__count--zero' : 'company-card__count'} title={plural(contacts, 'contact', 'contacts')}>
               <Icon name="Users" size="sm" />
               <span aria-hidden="true">{contacts}</span>
               <span className="sr-only">{plural(contacts, 'contact', 'contacts')}</span>

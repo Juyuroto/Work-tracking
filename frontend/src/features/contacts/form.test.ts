@@ -16,3 +16,15 @@ test('retirer l’entreprise la vide dans le JSON', () => {
 test('le nom est obligatoire', () => {
   assert.deepEqual(Object.keys(validateContact(EMPTY_CONTACT)), ['name']);
 });
+
+test('e-mail invalide refusé, e-mail valide ou vide accepté', () => {
+  assert.equal(validateContact({ ...EMPTY_CONTACT, name: 'Jeanne', email: 'jeanne@' }).email, 'Adresse e-mail invalide');
+  assert.equal(validateContact({ ...EMPTY_CONTACT, name: 'Jeanne', email: 'a b@c.d' }).email, 'Adresse e-mail invalide');
+  assert.deepEqual(validateContact({ ...EMPTY_CONTACT, name: 'Jeanne', email: 'j@exemple.test' }), {});
+  assert.deepEqual(validateContact({ ...EMPTY_CONTACT, name: 'Jeanne' }), {});
+});
+
+test('LinkedIn sans https:// refusé', () => {
+  assert.equal(validateContact({ ...EMPTY_CONTACT, name: 'Jeanne', linkedin: 'linkedin.com/in/j' }).linkedin, 'Adresse complète, avec https://');
+  assert.deepEqual(validateContact({ ...EMPTY_CONTACT, name: 'Jeanne', linkedin: 'https://linkedin.com/in/j' }), {});
+});

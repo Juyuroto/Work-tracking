@@ -72,14 +72,14 @@ export default function ContactForm({ contact, defaultCompanyId = '', onSaved, c
       </div>
       <FormFeedback errors={errors} unplaced={form.unplaced} error={form.error} isSaved={form.isSaved} savedMessage="Contact enregistré." />
       <div className="form-actions">
-        <Button type="submit" variant="primary" icon="Save" pending={form.isPending} pendingLabel="Enregistrement…">
-          Enregistrer
-        </Button>
         {cancelHref && (
           <ButtonLink href={cancelHref} icon="X">
             Annuler
           </ButtonLink>
         )}
+        <Button type="submit" variant="primary" icon="Save" pending={form.isPending} pendingLabel="Enregistrement…">
+          Enregistrer
+        </Button>
       </div>
     </form>
   );
