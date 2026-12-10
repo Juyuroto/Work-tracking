@@ -14,11 +14,13 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { errorMessage } from '@/lib/api/errors';
 import { formatDate, formatDay } from '@/lib/format';
 import { OFFER_KIND_LABELS, OFFER_REMOTE_LABELS } from '@/lib/labels';
+import { sourceLabel } from '@/lib/sources';
 import { safeHttpUrl } from '@/lib/url';
 import { OFFER_KIND_ICONS, offerSourceIcon, REMOTE_ICONS } from '@/lib/visual';
 import { formatMonths, formatStart } from './dates';
 import DiscardForm from './DiscardForm';
 import { useDiscardOffer, useOffer, useRetainOffer } from './hooks';
+import { parseRecap } from './recap';
 import '@/assets/css/OfferDetail.css';
 
 export default function OfferDetail({ id }: { id: number }) {
@@ -33,6 +35,7 @@ export default function OfferDetail({ id }: { id: number }) {
   const url = offer ? safeHttpUrl(offer.url) : undefined;
   const start = formatStart(offer?.start_on);
   const duration = formatMonths(offer?.duration_months);
+  const recap = parseRecap(offer?.description ?? '');
 
   function focusHeading() {
     heading.current?.focus();
@@ -74,12 +77,19 @@ export default function OfferDetail({ id }: { id: number }) {
                   </li>
                   {offer.level && (
                     <li>
-                      <Badge tone="neutral" icon="GraduationCap">
+                      <Badge tone="neutral" icon="Award">
+                        <span className="sr-only">Niveau : </span>
                         {offer.level}
                       </Badge>
                     </li>
                   )}
                 </ul>
+                {offer.score_reason && (
+                  <div className="offer-detail__reason">
+                    <p className="offer-detail__reason-label">Raison du score</p>
+                    <p className="measure">{offer.score_reason}</p>
+                  </div>
+                )}
               </div>
             </div>
             <ScoreRing score={offer.score} size="lg" />
@@ -115,6 +125,25 @@ export default function OfferDetail({ id }: { id: number }) {
             <Notice tone="warning">Raison de l’écart : {offer.discard_reason}</Notice>
           )}
 
+          <section className="card offer-detail__block">
+            <h2 className="offer-detail__block-title">
+              <Icon name="FileText" className="offer-detail__icon" />
+              Récap de l’offre
+            </h2>
+            {recap.length > 0 ? (
+              <div className="offer-detail__description">
+                {recap.map((line, index) => (
+                  <p className="measure" key={index}>
+                    {line.label && <strong>{line.label} </strong>}
+                    {line.text}
+                  </p>
+                ))}
+              </div>
+            ) : (
+              <p className="offer-detail__empty">Pas encore de récap pour cette offre.</p>
+            )}
+          </section>
+
           <div className="offer-detail__grid">
             <section className="card offer-detail__block">
               <h2 className="offer-detail__block-title">
@@ -149,7 +178,7 @@ export default function OfferDetail({ id }: { id: number }) {
                 <li>
                   <Icon name={offerSourceIcon(offer.source)} size="sm" />
                   <span className="sr-only">Source : </span>
-                  {offer.source}
+                  {sourceLabel(offer.source)}
                 </li>
                 {offer.published_on && (
                   <li>
@@ -172,28 +201,8 @@ export default function OfferDetail({ id }: { id: number }) {
               )}
             </section>
 
-            {offer.score_reason && (
-              <section className="card offer-detail__block">
-                <h2 className="offer-detail__block-title">
-                  <Icon name="Star" className="offer-detail__icon" />
-                  Raison du score
-                </h2>
-                <p className="measure">{offer.score_reason}</p>
-              </section>
-            )}
-
-            {offer.description && (
-              <section className="card offer-detail__block offer-detail__block--wide">
-                <h2 className="offer-detail__block-title">
-                  <Icon name="FileText" className="offer-detail__icon" />
-                  Récap de l’offre
-                </h2>
-                <p className="measure offer-detail__description">{offer.description}</p>
-              </section>
-            )}
-
             {offer.tech.length > 0 && (
-              <section className="card offer-detail__block offer-detail__block--wide">
+              <section className="card offer-detail__block">
                 <h2 className="offer-detail__block-title">
                   <Icon name="Wrench" className="offer-detail__icon" />
                   Technologies

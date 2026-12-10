@@ -103,18 +103,25 @@
   justify-self: start;
 }
 
+.offer-detail__reason {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.offer-detail__reason-label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
 .offer-detail__description {
-  white-space: pre-line;
+  display: grid;
+  gap: var(--space-2);
   overflow-wrap: break-word;
   line-height: 1.7;
 }
 
-@media (min-width: 1280px) {
-  .offer-detail__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .offer-detail__block--wide {
-    grid-column: 1 / -1;
-  }
+.offer-detail__empty {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
