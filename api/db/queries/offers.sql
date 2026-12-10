@@ -12,8 +12,8 @@ select * from offers where fingerprint = $1;
 
 -- name: InsertOffer :one
 insert into offers (url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on,
-    duration_months, description, tech, score, score_reason, found_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, coalesce(sqlc.narg('tech')::text[], '{}'), $13, $14,
+    duration_months, description, tech, score, score_reason, level, found_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, coalesce(sqlc.narg('tech')::text[], '{}'), $13, $14, $15,
     coalesce(sqlc.narg('found_at')::timestamptz, now()))
 returning *;
 
@@ -31,7 +31,8 @@ update offers set
     description = coalesce(sqlc.narg('description'), description),
     tech = coalesce(sqlc.narg('tech')::text[], tech),
     score = coalesce(sqlc.narg('score')::int, score),
-    score_reason = coalesce(sqlc.narg('score_reason'), score_reason)
+    score_reason = coalesce(sqlc.narg('score_reason'), score_reason),
+    level = coalesce(sqlc.narg('level'), level)
 where id = sqlc.arg('id') returning *;
 
 -- name: ListOffersByScore :many

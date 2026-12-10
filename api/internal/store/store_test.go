@@ -62,7 +62,7 @@ func TestUpsertOffer(t *testing.T) {
 	o1, created, err := s.UpsertOffer(ctx, InsertOfferParams{
 		Url: "https://Jobs.example.com/o/1/?utm_source=a#x", Title: "Stage réseau", CompanyName: "Acme",
 		City: ptr("Bordeaux"), Kind: OfferKindStage, Source: "wttj", Score: ptr(int32(70)), Tech: []string{"linux"},
-		Description: ptr("desc"),
+		Description: ptr("desc"), Level: ptr("Bac+3"),
 	})
 	if err != nil || !created {
 		t.Fatalf("création : created=%v err=%v", created, err)
@@ -74,12 +74,12 @@ func TestUpsertOffer(t *testing.T) {
 	o2, created, err := s.UpsertOffer(ctx, InsertOfferParams{
 		Url: "https://jobs.example.com/o/1?gclid=abc", Title: "Stage réseau", CompanyName: "Acme",
 		City: ptr("Bordeaux"), Kind: OfferKindAlternance, Source: "wttj", Score: ptr(int32(85)),
-		ScoreReason: ptr("bon match"),
+		ScoreReason: ptr("bon match"), Level: ptr("Bac+5"),
 	})
 	if err != nil || created || o2.ID != o1.ID {
 		t.Fatalf("même url : created=%v id=%d/%d err=%v", created, o2.ID, o1.ID, err)
 	}
-	if *o2.Score != 85 || *o2.ScoreReason != "bon match" {
+	if *o2.Score != 85 || *o2.ScoreReason != "bon match" || o2.Level == nil || *o2.Level != "Bac+5" {
 		t.Errorf("champs fournis non mis à jour : %+v", o2)
 	}
 	if o2.Description == nil || *o2.Description != "desc" || !slices.Equal(o2.Tech, []string{"linux"}) {

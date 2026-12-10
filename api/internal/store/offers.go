@@ -89,7 +89,7 @@ func (s *Store) UpsertOffer(ctx context.Context, p InsertOfferParams) (Offer, bo
 			offer, err = q.UpdateOfferFields(ctx, UpdateOfferFieldsParams{
 				ID: existing.ID, Title: &p.Title, CompanyName: &p.CompanyName, City: p.City, Remote: p.Remote,
 				Source: &p.Source, PublishedOn: p.PublishedOn, StartOn: p.StartOn, DurationMonths: p.DurationMonths,
-				Description: p.Description, Tech: p.Tech, Score: p.Score, ScoreReason: p.ScoreReason,
+				Description: p.Description, Tech: p.Tech, Score: p.Score, ScoreReason: p.ScoreReason, Level: p.Level,
 			})
 			return err
 		case errors.Is(err, pgx.ErrNoRows):

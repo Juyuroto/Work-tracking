@@ -21,7 +21,7 @@ func toOffer(o store.Offer) oapi.Offer {
 		Id: o.ID, Url: o.Url, Fingerprint: o.Fingerprint, Title: o.Title, CompanyName: o.CompanyName, City: o.City,
 		Remote: castPtr[oapi.OfferRemote](o.Remote), Kind: oapi.OfferKind(o.Kind), Source: o.Source,
 		PublishedOn: toDate(o.PublishedOn), StartOn: toDate(o.StartOn), DurationMonths: toInt(o.DurationMonths),
-		Description: o.Description, Tech: tech, Score: toInt(o.Score), ScoreReason: o.ScoreReason,
+		Description: o.Description, Tech: tech, Score: toInt(o.Score), ScoreReason: o.ScoreReason, Level: o.Level,
 		Status: oapi.OfferStatus(o.Status), DiscardReason: o.DiscardReason, FoundAt: &found,
 		CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt,
 	}
@@ -82,7 +82,7 @@ func (s *Server) UpsertOffer(ctx context.Context, req oapi.UpsertOfferRequestObj
 		Url: b.Url, Title: b.Title, CompanyName: b.CompanyName, City: b.City,
 		Remote: castPtr[store.OfferRemote](b.Remote), Kind: store.OfferKind(b.Kind), Source: b.Source,
 		PublishedOn: toTime(b.PublishedOn), StartOn: toTime(b.StartOn), DurationMonths: toInt32(b.DurationMonths),
-		Description: b.Description, Score: toInt32(b.Score), ScoreReason: b.ScoreReason, Tech: tech, FoundAt: b.FoundAt,
+		Description: b.Description, Score: toInt32(b.Score), ScoreReason: b.ScoreReason, Level: b.Level, Tech: tech, FoundAt: b.FoundAt,
 	})
 	if err != nil {
 		return nil, fail(err, "Offre", "enregistrement de l'offre")
@@ -128,7 +128,7 @@ func (s *Server) UpdateOffer(ctx context.Context, req oapi.UpdateOfferRequestObj
 		ID: req.Id, Title: b.Title, CompanyName: b.CompanyName, City: b.City,
 		Remote: castPtr[store.OfferRemote](b.Remote), Kind: castPtr[store.OfferKind](b.Kind), Source: b.Source,
 		PublishedOn: toTime(b.PublishedOn), StartOn: toTime(b.StartOn), DurationMonths: toInt32(b.DurationMonths),
-		Description: b.Description, Tech: tech, Score: toInt32(b.Score), ScoreReason: b.ScoreReason,
+		Description: b.Description, Tech: tech, Score: toInt32(b.Score), ScoreReason: b.ScoreReason, Level: b.Level,
 	})
 	if err != nil {
 		return nil, fail(err, "Offre", "mise à jour de l'offre")

@@ -761,7 +761,7 @@ paths:
       summary: "Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue"
       description: >
         Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis
-        (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source)
+        (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source)
         sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}.
         Sinon crée l'offre et répond 201 {created: true, offer}.
       tags: [offers]
@@ -1643,6 +1643,9 @@ components:
           maximum: 100
         score_reason:
           type: string
+        level:
+          type: string
+          maxLength: 50
     OfferCreate:
       type: object
       required: [url, title, company_name, kind, source]
@@ -1689,6 +1692,9 @@ components:
           maximum: 100
         score_reason:
           type: string
+        level:
+          type: string
+          maxLength: 50
     Offer:
       type: object
       required: [id, created_at, updated_at, url, title, company_name, kind, source, fingerprint, status, tech]
@@ -1744,6 +1750,9 @@ components:
           maximum: 100
         score_reason:
           type: string
+        level:
+          type: string
+          nullable: true
         fingerprint:
           type: string
         status:

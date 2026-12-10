@@ -465,6 +465,7 @@ type Offer struct {
 	FoundAt        time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	Level          *string
 }
 
 type Profile struct {

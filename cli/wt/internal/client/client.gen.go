@@ -474,6 +474,7 @@ type Offer struct {
 	FoundAt        *time.Time          `json:"found_at,omitempty"`
 	Id             int64               `json:"id"`
 	Kind           OfferKind           `json:"kind"`
+	Level          *string             `json:"level"`
 	PublishedOn    *openapi_types.Date `json:"published_on,omitempty"`
 	Remote         *OfferRemote        `json:"remote,omitempty"`
 	Score          *int                `json:"score,omitempty"`
@@ -497,6 +498,7 @@ type OfferCreate struct {
 	DurationMonths *int                `json:"duration_months,omitempty"`
 	FoundAt        *time.Time          `json:"found_at,omitempty"`
 	Kind           OfferKind           `json:"kind"`
+	Level          *string             `json:"level,omitempty"`
 	PublishedOn    *openapi_types.Date `json:"published_on,omitempty"`
 	Remote         *OfferRemote        `json:"remote,omitempty"`
 	Score          *int                `json:"score,omitempty"`
@@ -538,6 +540,7 @@ type OfferUpdate struct {
 	Description    *string             `json:"description,omitempty"`
 	DurationMonths *int                `json:"duration_months,omitempty"`
 	Kind           *OfferKind          `json:"kind,omitempty"`
+	Level          *string             `json:"level,omitempty"`
 	PublishedOn    *openapi_types.Date `json:"published_on,omitempty"`
 	Remote         *OfferRemote        `json:"remote,omitempty"`
 	Score          *int                `json:"score,omitempty"`
@@ -1128,7 +1131,7 @@ type ClientInterface interface {
 
 	// UpsertOfferWithBody Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue
 	//
-	// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
+	// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1137,7 +1140,7 @@ type ClientInterface interface {
 
 	// UpsertOffer Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue
 	//
-	// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
+	// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1901,7 +1904,7 @@ func (c *Client) ListOffers(ctx context.Context, params *ListOffersParams, reqEd
 
 // UpsertOfferWithBody Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue
 //
-// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
+// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1920,7 +1923,7 @@ func (c *Client) UpsertOfferWithBody(ctx context.Context, contentType string, bo
 
 // UpsertOffer Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue
 //
-// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
+// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4431,7 +4434,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpsertOfferWithBodyWithResponse Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue
 	//
-	// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
+	// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4440,7 +4443,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpsertOfferWithResponse Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue
 	//
-	// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
+	// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7826,7 +7829,7 @@ func (c *ClientWithResponses) ListOffersWithResponse(ctx context.Context, params
 
 // UpsertOfferWithBodyWithResponse Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue
 //
-// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
+// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -7841,7 +7844,7 @@ func (c *ClientWithResponses) UpsertOfferWithBodyWithResponse(ctx context.Contex
 
 // UpsertOfferWithResponse Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue
 //
-// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
+// Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

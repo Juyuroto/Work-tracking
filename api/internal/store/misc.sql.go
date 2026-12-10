@@ -220,7 +220,7 @@ func (q *Queries) ListDueFollowups(ctx context.Context, arg ListDueFollowupsPara
 }
 
 const listNewOffersAboveThreshold = `-- name: ListNewOffersAboveThreshold :many
-select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at from offers
+select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level from offers
 where status = 'nouvelle'
   and score >= coalesce((select (data->>'score_min_notification')::int from profile where singleton), 80)
 order by score desc, id desc
@@ -258,6 +258,7 @@ func (q *Queries) ListNewOffersAboveThreshold(ctx context.Context, limit int32) 
 			&i.FoundAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Level,
 		); err != nil {
 			return nil, err
 		}

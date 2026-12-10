@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -14,26 +15,32 @@ func TestUpsertOfferTwiceKeepsOneRow(t *testing.T) {
 
 	first := e.ok(c, http.MethodPost, offersPath, obj{
 		"url": "https://example.test/jobs/1", "title": "Stage réseau", "company_name": "Acme", "kind": "stage", "source": "manuel",
-		"city": "Bordeaux", "score": 40, "tech": []string{"Linux"},
+		"city": "Bordeaux", "score": 40, "tech": []string{"Linux"}, "level": "Bac+3",
 	}, http.StatusCreated)
 	if first["created"] != true {
 		t.Fatalf("première fois: %v", first)
 	}
 	offer := first["offer"].(obj)
 	id := idOf(offer)
-	if offer["status"] != "nouvelle" || offer["found_at"] == nil || offer["fingerprint"] == "" {
+	if offer["status"] != "nouvelle" || offer["found_at"] == nil || offer["fingerprint"] == "" || offer["level"] != "Bac+3" {
 		t.Fatalf("offre créée: %v", offer)
+	}
+	if got := e.ok(c, http.MethodGet, pathOf(offersPath, id), nil, http.StatusOK); got["level"] != "Bac+3" {
+		t.Fatalf("level en lecture: %v", got)
+	}
+	if list := e.ok(c, http.MethodGet, offersPath, nil, http.StatusOK); list["items"].([]any)[0].(obj)["level"] != "Bac+3" {
+		t.Fatalf("level en liste: %v", list)
 	}
 
 	second := e.ok(c, http.MethodPost, offersPath, obj{
 		"url": "https://EXAMPLE.test/jobs/1/?utm_source=x#frag", "title": "Stage réseau v2", "company_name": "Acme", "kind": "stage",
-		"source": "wttj", "score": 85, "score_reason": "bon match",
+		"source": "wttj", "score": 85, "score_reason": "bon match", "level": "Bac+3 à Bac+5",
 	}, http.StatusOK)
 	if second["created"] != false {
 		t.Fatalf("deuxième fois: %v", second)
 	}
 	updated := second["offer"].(obj)
-	if idOf(updated) != id || updated["title"] != "Stage réseau v2" || updated["score"].(float64) != 85 || updated["source"] != "wttj" {
+	if idOf(updated) != id || updated["title"] != "Stage réseau v2" || updated["score"].(float64) != 85 || updated["source"] != "wttj" || updated["level"] != "Bac+3 à Bac+5" {
 		t.Fatalf("mise à jour: %v", updated)
 	}
 	if updated["url"] != "https://example.test/jobs/1" || updated["city"] != "Bordeaux" {
@@ -42,6 +49,15 @@ func TestUpsertOfferTwiceKeepsOneRow(t *testing.T) {
 
 	list := e.ok(c, http.MethodGet, offersPath, nil, http.StatusOK)
 	wantIDs(t, itemIDs(list), id)
+}
+
+func TestCreateOfferLevelTooLong(t *testing.T) {
+	e := newEnv(t)
+	c := e.session()
+	e.badField(c, http.MethodPost, offersPath, obj{
+		"url": "https://example.test/jobs/1", "title": "Stage réseau", "company_name": "Acme", "kind": "stage", "source": "manuel",
+		"level": strings.Repeat("x", 51),
+	}, "level")
 }
 
 func TestUpsertOfferSameFingerprintOtherURL(t *testing.T) {
@@ -144,6 +160,7 @@ func TestOfferGetAndPatch(t *testing.T) {
 
 	e.badField(c, http.MethodPatch, path, obj{"score": 500}, "score")
 	e.badField(c, http.MethodPatch, path, obj{"title": ""}, "title")
+	e.badField(c, http.MethodPatch, path, obj{"level": strings.Repeat("x", 51)}, "level")
 	e.bad(c, http.MethodPatch, pathOf(offersPath, 999), obj{"score": 1}, http.StatusNotFound)
 	e.bad(c, http.MethodGet, pathOf(offersPath, 999), nil, http.StatusNotFound)
 }

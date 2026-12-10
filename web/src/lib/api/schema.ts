@@ -279,7 +279,7 @@ export interface paths {
         put?: never;
         /**
          * Upsert sur url puis fingerprint ; 201 si créée, 200 si déjà connue
-         * @description Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
+         * @description Si l'offre existe (même url, sinon même fingerprint), met à jour les champs descriptifs fournis (title, company_name, city, remote, dates, duration_months, description, tech, score, score_reason, level, source) sans jamais toucher à status, discard_reason, url ni found_at, et répond 200 {created: false, offer}. Sinon crée l'offre et répond 201 {created: true, offer}.
          */
         post: operations["UpsertOffer"];
         delete?: never;
@@ -693,6 +693,7 @@ export interface components {
             tech?: string[];
             score?: number;
             score_reason?: string;
+            level?: string;
         };
         OfferCreate: {
             /**
@@ -717,6 +718,7 @@ export interface components {
             tech?: string[];
             score?: number;
             score_reason?: string;
+            level?: string;
         };
         Offer: {
             /** Format: int64 */
@@ -747,6 +749,7 @@ export interface components {
             tech: string[];
             score?: number;
             score_reason?: string;
+            level?: string | null;
             fingerprint: string;
             status: components["schemas"]["OfferStatus"];
             discard_reason?: string;

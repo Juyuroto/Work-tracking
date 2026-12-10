@@ -11,7 +11,7 @@ import (
 )
 
 const getOffer = `-- name: GetOffer :one
-select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at from offers where id = $1
+select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level from offers where id = $1
 `
 
 func (q *Queries) GetOffer(ctx context.Context, id int64) (Offer, error) {
@@ -39,12 +39,13 @@ func (q *Queries) GetOffer(ctx context.Context, id int64) (Offer, error) {
 		&i.FoundAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Level,
 	)
 	return i, err
 }
 
 const getOfferByFingerprint = `-- name: GetOfferByFingerprint :one
-select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at from offers where fingerprint = $1
+select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level from offers where fingerprint = $1
 `
 
 func (q *Queries) GetOfferByFingerprint(ctx context.Context, fingerprint string) (Offer, error) {
@@ -72,12 +73,13 @@ func (q *Queries) GetOfferByFingerprint(ctx context.Context, fingerprint string)
 		&i.FoundAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Level,
 	)
 	return i, err
 }
 
 const getOfferByURL = `-- name: GetOfferByURL :one
-select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at from offers where url = $1
+select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level from offers where url = $1
 `
 
 func (q *Queries) GetOfferByURL(ctx context.Context, url string) (Offer, error) {
@@ -105,16 +107,17 @@ func (q *Queries) GetOfferByURL(ctx context.Context, url string) (Offer, error) 
 		&i.FoundAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Level,
 	)
 	return i, err
 }
 
 const insertOffer = `-- name: InsertOffer :one
 insert into offers (url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on,
-    duration_months, description, tech, score, score_reason, found_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, coalesce($15::text[], '{}'), $13, $14,
-    coalesce($16::timestamptz, now()))
-returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at
+    duration_months, description, tech, score, score_reason, level, found_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, coalesce($16::text[], '{}'), $13, $14, $15,
+    coalesce($17::timestamptz, now()))
+returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level
 `
 
 type InsertOfferParams struct {
@@ -132,6 +135,7 @@ type InsertOfferParams struct {
 	Description    *string
 	Score          *int32
 	ScoreReason    *string
+	Level          *string
 	Tech           []string
 	FoundAt        *time.Time
 }
@@ -152,6 +156,7 @@ func (q *Queries) InsertOffer(ctx context.Context, arg InsertOfferParams) (Offer
 		arg.Description,
 		arg.Score,
 		arg.ScoreReason,
+		arg.Level,
 		arg.Tech,
 		arg.FoundAt,
 	)
@@ -178,12 +183,13 @@ func (q *Queries) InsertOffer(ctx context.Context, arg InsertOfferParams) (Offer
 		&i.FoundAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Level,
 	)
 	return i, err
 }
 
 const listOffersByScore = `-- name: ListOffersByScore :many
-select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at from offers
+select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level from offers
 where ($2::offer_status is null or status = $2)
   and ($3::offer_kind is null or kind = $3)
   and ($4::int is null or score >= $4)
@@ -244,6 +250,7 @@ func (q *Queries) ListOffersByScore(ctx context.Context, arg ListOffersByScorePa
 			&i.FoundAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Level,
 		); err != nil {
 			return nil, err
 		}
@@ -256,7 +263,7 @@ func (q *Queries) ListOffersByScore(ctx context.Context, arg ListOffersByScorePa
 }
 
 const listOffersRecent = `-- name: ListOffersRecent :many
-select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at from offers
+select id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level from offers
 where ($2::offer_status is null or status = $2)
   and ($3::offer_kind is null or kind = $3)
   and ($4::int is null or score >= $4)
@@ -317,6 +324,7 @@ func (q *Queries) ListOffersRecent(ctx context.Context, arg ListOffersRecentPara
 			&i.FoundAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Level,
 		); err != nil {
 			return nil, err
 		}
@@ -338,7 +346,7 @@ func (q *Queries) LockOfferUpsert(ctx context.Context) error {
 }
 
 const markOfferDiscarded = `-- name: MarkOfferDiscarded :one
-update offers set status = 'ecartee', discard_reason = $2 where id = $1 and status = 'nouvelle' returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at
+update offers set status = 'ecartee', discard_reason = $2 where id = $1 and status = 'nouvelle' returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level
 `
 
 type MarkOfferDiscardedParams struct {
@@ -371,12 +379,13 @@ func (q *Queries) MarkOfferDiscarded(ctx context.Context, arg MarkOfferDiscarded
 		&i.FoundAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Level,
 	)
 	return i, err
 }
 
 const markOfferExpired = `-- name: MarkOfferExpired :one
-update offers set status = 'expiree' where id = $1 and status = 'nouvelle' returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at
+update offers set status = 'expiree' where id = $1 and status = 'nouvelle' returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level
 `
 
 func (q *Queries) MarkOfferExpired(ctx context.Context, id int64) (Offer, error) {
@@ -404,12 +413,13 @@ func (q *Queries) MarkOfferExpired(ctx context.Context, id int64) (Offer, error)
 		&i.FoundAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Level,
 	)
 	return i, err
 }
 
 const markOfferRetained = `-- name: MarkOfferRetained :one
-update offers set status = 'retenue' where id = $1 and status = 'nouvelle' returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at
+update offers set status = 'retenue' where id = $1 and status = 'nouvelle' returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level
 `
 
 func (q *Queries) MarkOfferRetained(ctx context.Context, id int64) (Offer, error) {
@@ -437,6 +447,7 @@ func (q *Queries) MarkOfferRetained(ctx context.Context, id int64) (Offer, error
 		&i.FoundAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Level,
 	)
 	return i, err
 }
@@ -455,8 +466,9 @@ update offers set
     description = coalesce($10, description),
     tech = coalesce($11::text[], tech),
     score = coalesce($12::int, score),
-    score_reason = coalesce($13, score_reason)
-where id = $14 returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at
+    score_reason = coalesce($13, score_reason),
+    level = coalesce($14, level)
+where id = $15 returning id, url, fingerprint, title, company_name, city, remote, kind, source, published_on, start_on, duration_months, description, tech, score, score_reason, status, discard_reason, found_at, created_at, updated_at, level
 `
 
 type UpdateOfferFieldsParams struct {
@@ -473,6 +485,7 @@ type UpdateOfferFieldsParams struct {
 	Tech           []string
 	Score          *int32
 	ScoreReason    *string
+	Level          *string
 	ID             int64
 }
 
@@ -491,6 +504,7 @@ func (q *Queries) UpdateOfferFields(ctx context.Context, arg UpdateOfferFieldsPa
 		arg.Tech,
 		arg.Score,
 		arg.ScoreReason,
+		arg.Level,
 		arg.ID,
 	)
 	var i Offer
@@ -516,6 +530,7 @@ func (q *Queries) UpdateOfferFields(ctx context.Context, arg UpdateOfferFieldsPa
 		&i.FoundAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Level,
 	)
 	return i, err
 }
