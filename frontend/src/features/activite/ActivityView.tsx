@@ -12,6 +12,7 @@ import { RUN_KIND_LABELS } from '@/lib/labels';
 import { RUN_KIND_ICONS } from '@/lib/visual';
 import { useAgentRuns } from './hooks';
 import RunCard from './RunCard';
+import RunRequestButton from './RunRequestButton';
 import { runStats } from './runs';
 import '@/assets/css/ActivityView.css';
 
@@ -32,7 +33,9 @@ export default function ActivityView() {
   const isEmpty = !isPending && !error && runs.length === 0;
   return (
     <>
-      <PageHeader title="Activité" icon="Activity" description="Passages de l’agent, du plus récent au plus ancien." />
+      <PageHeader title="Activité" icon="Activity" description="Passages de l’agent, du plus récent au plus ancien.">
+        <RunRequestButton />
+      </PageHeader>
       <LiveRegion>{isEmpty ? 'Aucun passage pour le moment.' : null}</LiveRegion>
       <QueryState isPending={isPending} error={isFetchNextPageError ? null : error} onRetry={() => void refetch()} skeleton={loadingSkeleton}>
         {isEmpty ? (

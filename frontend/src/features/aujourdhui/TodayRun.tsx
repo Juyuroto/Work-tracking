@@ -1,5 +1,6 @@
 import Badge from '@/components/ui/Badge';
 import Icon from '@/components/ui/Icon';
+import RunRequestButton from '@/features/activite/RunRequestButton';
 import type { AgentRun } from '@/lib/api/types';
 import { formatDateTime } from '@/lib/format';
 import { RUN_KIND_LABELS, RUN_STATUS_LABELS } from '@/lib/labels';
@@ -39,6 +40,7 @@ export default function TodayRun({ run }: { run: AgentRun }) {
           Erreur : {run.error}
         </p>
       )}
+      <RunRequestButton compact />
     </div>
   );
 }
