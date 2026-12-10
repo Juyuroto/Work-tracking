@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import CompanyAvatar from '@/components/ui/CompanyAvatar';
@@ -40,6 +40,7 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   const discard = useDiscardOffer(offer.id);
   const url = safeHttpUrl(offer.url);
   const discardButton = useRef<HTMLButtonElement>(null);
+  const discardPanel = useRef<HTMLDivElement>(null);
   const discardFormId = useId();
   const titleId = `offer-${offer.id}-title`;
   const dateIso = offer.found_at ?? offer.published_on ?? offer.created_at;
@@ -50,6 +51,10 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
     .filter(Boolean)
     .join(' · ');
   const hiddenTech = Math.max(0, offer.tech.length - VISIBLE_TECH);
+
+  useEffect(() => {
+    if (isDiscarding) discardPanel.current?.querySelector<HTMLElement>('input')?.focus();
+  }, [isDiscarding]);
 
   function handleRetain() {
     retain.mutate(undefined, {
@@ -187,7 +192,13 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
       )}
 
       {offer.status === 'nouvelle' && isDiscarding && (
-        <div className="card__action">
+        <div
+          ref={discardPanel}
+          className="offer-card__discard"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') handleCancel();
+          }}
+        >
           <DiscardForm
             id={discardFormId}
             title={offer.title}
