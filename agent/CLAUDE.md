@@ -51,7 +51,16 @@ Jamais LinkedIn ni Indeed, même si une recherche y mène : ignore ces résultat
 
 Champs du JSON :
 - obligatoires : `url` (page de l'offre elle-même, pas une page de résultats), `title`, `company_name`, `kind` (`stage` ou `alternance`), `source` (tableau ci-dessus) ;
-- si connus : `city`, `remote` (`non`, `partiel` ou `total`), `published_on` et `start_on` (`AAAA-MM-JJ`), `duration_months`, `description` (résumé de 3 à 5 lignes, pas la page entière), `tech` (liste), `score`, `score_reason`.
+- si connus : `city`, `remote` (`non`, `partiel` ou `total`), `published_on` (`AAAA-MM-JJ`), `level` (niveau d'études demandé, court : `Bac+3`, `Bac+5`, `Bac+3 à Bac+5`), `description`, `tech` (liste), `score`, `score_reason`.
+- dates du stage, à chercher dans toute l'offre, car elles y sont souvent :
+  - `start_on` (`AAAA-MM-JJ`) : « à partir d'avril 2027 » donne `2027-04-01` ; « dès que possible » ne donne rien ;
+  - `duration_months` (entier) : « stage de 6 mois » donne `6` ; « d'avril à juillet » donne `4` ; pour une alternance de 2 ans, `24`.
+- `description` : un récapitulatif de 4 à 8 lignes, pas la page entière, avec :
+  - les missions principales ;
+  - le profil recherché ;
+  - l'environnement technique ;
+  - le rythme et la durée ;
+  - la gratification si elle est indiquée.
 
 N'envoie pas `found_at` et omets les champs inconnus.
 
