@@ -89,7 +89,7 @@ func (a agentEnv) runs(t *testing.T) []map[string]any {
 
 func (a agentEnv) run(t *testing.T, webhook string) (int, string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join("..", "..", "agent", "run.sh"), "manuel") //nolint:gosec
+	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join("..", "..", "..", "agent", "run.sh"), "manuel") //nolint:gosec
 	cmd.Env = []string{"PATH=" + a.dir + string(os.PathListSeparator) + os.Getenv("PATH"), "HOME=" + a.dir, "WT_URL=" + a.url, "WT_TOKEN=" + a.token}
 	if webhook != "" {
 		cmd.Env = append(cmd.Env, "DISCORD_WEBHOOK_URL="+webhook)

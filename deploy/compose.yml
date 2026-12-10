@@ -33,7 +33,7 @@ services:
 
   api:
     build:
-      context: ..
+      context: ../backend
       dockerfile: api/Dockerfile
     restart: unless-stopped
     depends_on:
@@ -59,7 +59,7 @@ services:
 
   web:
     build:
-      context: ../web
+      context: ../frontend
       args:
         API_BASE_URL: http://api:8080
     restart: unless-stopped

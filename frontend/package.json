@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
-    "gen": "openapi-typescript ../openapi/openapi.yaml -o src/lib/api/schema.ts"
+    "gen": "openapi-typescript ../backend/openapi/openapi.yaml -o src/lib/api/schema.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",
