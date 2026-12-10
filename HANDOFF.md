@@ -2,7 +2,33 @@
 
 Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `SPEC.md` (la référence, à ne pas modifier).
 
-## Dernière tâche (2026-12-10) : détail d'une offre, niveau et dates — faite
+## Dernière tâche (2026-12-10) : revue visuelle et test complet dans Chromium — faite
+
+- Revue des pages, puis test de chaque fonction, avec des captures annotées envoyées sur le Discord d'Alain.
+- Corrigé (`575a459`..`55c5aef`) :
+  - `lib/sources.ts` (`sourceLabel`) ;
+  - icône `Award` pour le niveau ;
+  - `OfferFacts`, les badges niveau, début et durée ;
+  - cartes d'offres : grille de 340 px, actions en bas, « +N » technos ;
+  - détail : récap en premier avec ses libellés en gras (`recap.ts`), raison du score dans l'en-tête ;
+  - Aujourd'hui : le titre mène au détail ;
+  - kanban : colonnes de 260 px, la carte ne déborde plus ;
+  - Activité : noms de sources tronqués.
+- Vérifié : lint, typecheck, 90 tests, relecture et contrôle à l'écran. `next build` n'a pas été relancé.
+- Reste, signalé sur Discord et non corrigé :
+  - le formulaire d'édition d'une candidature est trop étroit ;
+  - une candidature créée en « Envoyée » n'a pas de date d'envoi ;
+  - les URL sans `https://` sont enregistrées puis masquées ;
+  - un e-mail de contact invalide est accepté ;
+  - les champs du profil sont trop étroits ;
+  - l'avertissement manque à la révocation du jeton `agent`, et les droits sont tous cochés par défaut ;
+  - les cartes d'Entreprises et de Contacts sont trop étroites ;
+  - une relance passée s'affiche « À faire » au lieu d'« En retard » ;
+  - les filtres d'offres ne sont pas dans l'URL ;
+  - après la connexion, on n'est pas renvoyé vers la page demandée.
+- Non testé : le mobile et les suppressions.
+
+## Tâche précédente (2026-12-10) : détail d'une offre, niveau et dates — faite
 
 - API et agent : `level` (`d4a6cb2`), consignes de l'agent pour le niveau, les dates et le récap (`a4509e5`).
 - Front (`cc12175`, `70a3990`, `ab86b3e`) :
