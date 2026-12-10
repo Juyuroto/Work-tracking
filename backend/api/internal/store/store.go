@@ -75,3 +75,27 @@ func pgCode(err error) string {
 	}
 	return ""
 }
+
+func (s *Store) ReplaceNamedAPIToken(ctx context.Context, name string, hash []byte, scopes []string) error {
+	return s.inTx(ctx, func(q *Queries) error {
+		if err := q.DeleteAPITokensByNameExceptHash(ctx, DeleteAPITokensByNameExceptHashParams{Name: name, TokenHash: hash}); err != nil {
+			return fmt.Errorf("suppression des anciens jetons: %w", err)
+		}
+		if err := q.UpsertAPIToken(ctx, UpsertAPITokenParams{Name: name, TokenHash: hash, Scopes: scopes}); err != nil {
+			return fmt.Errorf("enregistrement du jeton: %w", err)
+		}
+		return nil
+	})
+}
+
+func (s *Store) ResetUserPassword(ctx context.Context, userID int64, hash string) error {
+	return s.inTx(ctx, func(q *Queries) error {
+		if err := q.UpdateUserPasswordHash(ctx, UpdateUserPasswordHashParams{ID: userID, PasswordHash: hash}); err != nil {
+			return fmt.Errorf("mise à jour du mot de passe: %w", err)
+		}
+		if err := q.DeleteSessionsByUser(ctx, userID); err != nil {
+			return fmt.Errorf("suppression des sessions: %w", err)
+		}
+		return nil
+	})
+}

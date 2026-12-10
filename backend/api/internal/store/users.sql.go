@@ -94,6 +94,20 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const deleteAPITokensByNameExceptHash = `-- name: DeleteAPITokensByNameExceptHash :exec
+delete from api_tokens where name = $1 and token_hash <> $2
+`
+
+type DeleteAPITokensByNameExceptHashParams struct {
+	Name      string
+	TokenHash []byte
+}
+
+func (q *Queries) DeleteAPITokensByNameExceptHash(ctx context.Context, arg DeleteAPITokensByNameExceptHashParams) error {
+	_, err := q.db.Exec(ctx, deleteAPITokensByNameExceptHash, arg.Name, arg.TokenHash)
+	return err
+}
+
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :execrows
 delete from sessions where expires_at <= now()
 `
@@ -112,6 +126,15 @@ delete from sessions where token_hash = $1
 
 func (q *Queries) DeleteSessionByHash(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, deleteSessionByHash, tokenHash)
+	return err
+}
+
+const deleteSessionsByUser = `-- name: DeleteSessionsByUser :exec
+delete from sessions where user_id = $1
+`
+
+func (q *Queries) DeleteSessionsByUser(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, deleteSessionsByUser, userID)
 	return err
 }
 
@@ -272,5 +295,35 @@ where id = $1 and last_seen_at < now() - interval '1 minute'
 
 func (q *Queries) TouchSession(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, touchSession, id)
+	return err
+}
+
+const updateUserPasswordHash = `-- name: UpdateUserPasswordHash :exec
+update users set password_hash = $2 where id = $1
+`
+
+type UpdateUserPasswordHashParams struct {
+	ID           int64
+	PasswordHash string
+}
+
+func (q *Queries) UpdateUserPasswordHash(ctx context.Context, arg UpdateUserPasswordHashParams) error {
+	_, err := q.db.Exec(ctx, updateUserPasswordHash, arg.ID, arg.PasswordHash)
+	return err
+}
+
+const upsertAPIToken = `-- name: UpsertAPIToken :exec
+insert into api_tokens (name, token_hash, scopes) values ($1, $2, $3)
+on conflict (token_hash) do update set name = excluded.name, scopes = excluded.scopes
+`
+
+type UpsertAPITokenParams struct {
+	Name      string
+	TokenHash []byte
+	Scopes    []string
+}
+
+func (q *Queries) UpsertAPIToken(ctx context.Context, arg UpsertAPITokenParams) error {
+	_, err := q.db.Exec(ctx, upsertAPIToken, arg.Name, arg.TokenHash, arg.Scopes)
 	return err
 }

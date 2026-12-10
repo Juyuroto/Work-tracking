@@ -46,3 +46,16 @@ select * from api_tokens where token_hash = $1 and revoked_at is null;
 -- name: TouchAPIToken :exec
 update api_tokens set last_used_at = now()
 where id = $1 and (last_used_at is null or last_used_at < now() - interval '1 minute');
+
+-- name: UpdateUserPasswordHash :exec
+update users set password_hash = $2 where id = $1;
+
+-- name: DeleteAPITokensByNameExceptHash :exec
+delete from api_tokens where name = $1 and token_hash <> $2;
+
+-- name: UpsertAPIToken :exec
+insert into api_tokens (name, token_hash, scopes) values ($1, $2, $3)
+on conflict (token_hash) do update set name = excluded.name, scopes = excluded.scopes;
+
+-- name: DeleteSessionsByUser :exec
+delete from sessions where user_id = $1;

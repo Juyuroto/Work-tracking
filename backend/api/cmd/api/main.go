@@ -52,6 +52,15 @@ func run(args []string) error {
 		return createUser(ctx, store.NewStore(pool), args[1:], os.Stdin, os.Stderr)
 	}
 
+	err = bootstrap(ctx, store.NewStore(pool), bootstrapEnv{
+		adminEmail:    os.Getenv("ADMIN_EMAIL"),
+		adminPassword: os.Getenv("ADMIN_PASSWORD"),
+		agentToken:    os.Getenv("AGENT_TOKEN"),
+	})
+	if err != nil {
+		return err
+	}
+
 	api, err := server.New(store.NewStore(pool))
 	if err != nil {
 		return err
