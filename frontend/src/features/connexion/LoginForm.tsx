@@ -11,18 +11,18 @@ import Notice from '@/components/ui/Notice';
 import { api } from '@/lib/api/client';
 import { isApiError } from '@/lib/api/errors';
 import { unwrap } from '@/lib/api/request';
-import { HOME_ROUTE } from '@/lib/session';
+import { safeNextPath } from '@/lib/next-path';
 import { loginErrorMessage } from './login';
 import '@/assets/css/LoginForm.css';
 
-export default function LoginForm() {
+export default function LoginForm({ next }: { next?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordShown, setIsPasswordShown] = useState(false);
   const login = useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/auth/login', { body: { email: email.trim(), password } })),
-    onSuccess: () => router.replace(HOME_ROUTE),
+    onSuccess: () => router.replace(safeNextPath(next)),
   });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

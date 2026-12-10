@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { buildCsp } from '@/lib/csp';
+import { loginUrl } from '@/lib/next-path';
 import { LOGIN_ROUTE, SESSION_COOKIE } from '@/lib/session';
 
 export function proxy(request: NextRequest) {
   const isLogin = request.nextUrl.pathname === LOGIN_ROUTE;
   if (!isLogin && !request.cookies.has(SESSION_COOKIE)) {
-    return NextResponse.redirect(new URL(LOGIN_ROUTE, request.url));
+    const target = request.nextUrl.clone();
+    target.searchParams.delete('_rsc');
+    return NextResponse.redirect(new URL(loginUrl(target.pathname + target.search), request.url));
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');

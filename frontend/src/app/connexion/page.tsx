@@ -3,10 +3,11 @@ import LoginForm from '@/features/connexion/LoginForm';
 
 export const metadata: Metadata = { title: 'Connexion' };
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ suite?: string | string[] }> }) {
+  const { suite } = await searchParams;
   return (
     <main id="contenu" className="auth-page" tabIndex={-1}>
-      <LoginForm />
+      <LoginForm next={typeof suite === 'string' ? suite : undefined} />
     </main>
   );
 }
