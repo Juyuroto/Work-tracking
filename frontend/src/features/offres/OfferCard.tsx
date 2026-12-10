@@ -13,11 +13,12 @@ import type { Offer } from '@/lib/api/types';
 import { formatDate, formatDay, formatRelative } from '@/lib/format';
 import { OFFER_KIND_LABELS, OFFER_REMOTE_LABELS } from '@/lib/labels';
 import { scoreLevel } from '@/lib/score';
+import { sourceLabel } from '@/lib/sources';
 import { safeHttpUrl } from '@/lib/url';
 import { OFFER_KIND_ICONS, offerSourceIcon, REMOTE_ICONS } from '@/lib/visual';
-import { formatMonths, formatStart } from './dates';
 import DiscardForm from './DiscardForm';
 import { useDiscardOffer, useRetainOffer } from './hooks';
+import OfferFacts from './OfferFacts';
 import ScoreBadge from './ScoreBadge';
 import '@/assets/css/OfferCard.css';
 
@@ -31,7 +32,7 @@ interface OfferCardProps {
   onAnnounce: (announcement: OfferAnnouncement) => void;
 }
 
-const VISIBLE_TECH = 4;
+const VISIBLE_TECH = 3;
 
 export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   const [isDiscarding, setIsDiscarding] = useState(false);
@@ -48,8 +49,6 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   ]
     .filter(Boolean)
     .join(' · ');
-  const start = formatStart(offer.start_on);
-  const duration = formatMonths(offer.duration_months);
   const hiddenTech = Math.max(0, offer.tech.length - VISIBLE_TECH);
 
   function handleRetain() {
@@ -73,17 +72,19 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
       <div className="offer-card__head">
         <CompanyAvatar name={offer.company_name} />
         <div className="offer-card__heading">
-          <h2 id={titleId} className="offer-card__title clamp-2">
-            <Link href={`/offres/${offer.id}`} className="card__link">
-              {offer.title}
-            </Link>
+          <div className="offer-card__title-row">
+            <h2 id={titleId} className="offer-card__title">
+              <Link href={`/offres/${offer.id}`} className="card__link">
+                {offer.title}
+              </Link>
+            </h2>
             {url && (
               <a href={url} target="_blank" rel="noopener noreferrer" className="card__action offer-card__external">
                 <Icon name="ExternalLink" size="sm" />
                 <span className="sr-only">Voir l’annonce « {offer.title} » (nouvel onglet)</span>
               </a>
             )}
-          </h2>
+          </div>
           <p className="offer-card__company">{offer.company_name}</p>
         </div>
         <ScoreBadge score={offer.score} />
@@ -109,29 +110,7 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
             </Badge>
           </li>
         )}
-        {offer.level && (
-          <li>
-            <Badge tone="neutral" icon="GraduationCap">
-              <span className="sr-only">Niveau : </span>
-              {offer.level}
-            </Badge>
-          </li>
-        )}
-        {start && (
-          <li>
-            <Badge tone="neutral" icon="Calendar">
-              {start}
-            </Badge>
-          </li>
-        )}
-        {duration && (
-          <li>
-            <Badge tone="neutral" icon="Timer">
-              <span className="sr-only">Durée : </span>
-              {duration}
-            </Badge>
-          </li>
-        )}
+        <OfferFacts offer={offer} />
         {offer.status !== 'nouvelle' && (
           <li>
             <StatusBadge kind="offer" status={offer.status} />
@@ -152,14 +131,15 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
 
       {offer.tech.length > 0 && (
         <ul className="chip-list offer-card__tech" aria-label="Technologies">
-          {offer.tech.map((tech, index) => (
-            <li className={index < VISIBLE_TECH ? 'chip' : 'chip offer-card__tech-item--extra'} key={tech}>
+          {offer.tech.slice(0, VISIBLE_TECH).map((tech) => (
+            <li className="chip" key={tech}>
               {tech}
             </li>
           ))}
           {hiddenTech > 0 && (
-            <li className="chip" aria-hidden="true">
-              +{hiddenTech}
+            <li className="chip">
+              <span aria-hidden="true">+{hiddenTech}</span>
+              <span className="sr-only">{hiddenTech === 1 ? 'et 1 autre technologie' : `et ${hiddenTech} autres technologies`}</span>
             </li>
           )}
         </ul>
@@ -169,7 +149,7 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
         <span className="meta">
           <Icon name={offerSourceIcon(offer.source)} size="sm" />
           <span className="sr-only">Source : </span>
-          {offer.source}
+          {sourceLabel(offer.source)}
         </span>
         <span className="meta">
           <Icon name="Clock" size="sm" />

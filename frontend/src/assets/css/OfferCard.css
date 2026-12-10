@@ -1,5 +1,7 @@
 .offer-card {
   --offer-tone: var(--score-none);
+  display: flex;
+  flex-direction: column;
   overflow-wrap: break-word;
   gap: var(--space-2);
   padding: var(--space-3);
@@ -35,7 +37,19 @@
   min-width: 0;
 }
 
+.offer-card__title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
 .offer-card__title {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   font-size: var(--font-size-lg);
   line-height: var(--line-height-tight);
 }
@@ -46,8 +60,7 @@
 }
 
 .offer-card__external {
-  margin-left: var(--space-2);
-  vertical-align: middle;
+  flex: none;
   color: var(--color-text-muted);
 }
 
@@ -100,24 +113,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  align-self: end;
+  margin-top: auto;
 }
 
 .offer-card__actions .button {
-  flex: 1 1 8rem;
-}
-
-.offer-card__tech {
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-.offer-card__tech-item--extra {
-  position: absolute;
-  width: var(--border-width);
-  height: var(--border-width);
-  margin: calc(var(--border-width) * -1);
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  flex: 1 1 6rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: var(--space-2);
 }
