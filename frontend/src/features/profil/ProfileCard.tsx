@@ -13,6 +13,7 @@ interface ProfileCardProps {
   collapsible?: boolean;
   forceOpen?: boolean;
   count?: number;
+  summary?: string;
   children: ReactNode;
 }
 
@@ -24,6 +25,7 @@ export default function ProfileCard({
   collapsible = false,
   forceOpen = false,
   count,
+  summary,
   children,
 }: ProfileCardProps) {
   const titleId = useId();
@@ -49,6 +51,7 @@ export default function ProfileCard({
         {title}
       </h2>
       {count !== undefined && <span className="profile-card__count">{count}</span>}
+      {collapsible && summary && <span className="profile-card__summary">{summary}</span>}
       {collapsible && <Icon name="ChevronDown" size="sm" className="profile-card__chevron" />}
     </>
   );

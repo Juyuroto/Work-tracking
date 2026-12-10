@@ -4,7 +4,6 @@
 }
 
 .profile-form__grid {
-  align-items: start;
   gap: var(--space-3);
 }
 
@@ -17,6 +16,22 @@
 @media (min-width: 1280px) {
   .profile-form__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .profile-form__grid > :last-child {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 768px) {
+  .profile-form .form-actions {
+    position: sticky;
+    bottom: 0;
+    justify-content: flex-end;
+    align-items: center;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-bg-nav);
+    box-shadow: var(--elevation-3);
   }
 }
 

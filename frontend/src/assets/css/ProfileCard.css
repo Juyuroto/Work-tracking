@@ -47,8 +47,23 @@
   outline-offset: var(--border-width-strong);
 }
 
+.profile-card__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-card--collapsible[open] .profile-card__summary {
+  display: none;
+}
+
 .profile-card__chevron {
   margin-left: auto;
+  flex-shrink: 0;
   transition: transform var(--duration-fast) var(--ease-out);
 }
 
@@ -58,11 +73,6 @@
 
 .profile-card--collapsible[open] > .profile-card__head {
   margin-bottom: var(--space-3);
-}
-
-.profile-card__body .list-editor__items {
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: var(--space-1) var(--space-2);
 }
 
 .profile-card__body .list-editor {

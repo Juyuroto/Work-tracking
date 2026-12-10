@@ -31,6 +31,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
   const errors = Object.keys(clientErrors).length > 0 ? clientErrors : serverErrors;
   const unplaced = unplacedErrors(errors);
   const hasExclusionError = Object.keys(errors).some((field) => field === 'exclusions' || field.startsWith('exclusions.'));
+  const filledExclusions = form.exclusions.map((item) => item.trim()).filter((item) => item !== '');
   const score = parseScore(form.scoreMin);
   const level = scoreLevel(score);
 
@@ -64,12 +65,12 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
           <ListEditor label="Lieux prioritaires" itemLabel="Lieu" path="lieux.prioritaires" items={form.prioritaires} errors={errors} onChange={(prioritaires) => patch({ prioritaires })} />
           <SwitchField label="Télétravail accepté" checked={form.remoteAccepte} onChange={(event) => patch({ remoteAccepte: event.target.checked })} />
         </ProfileCard>
-        <ProfileCard title="Ailleurs" icon="Globe" tone="neutral" collapsible forceOpen={Boolean(errors['lieux.ailleurs'])}>
+        <ProfileCard title="Ailleurs" icon="Globe" tone="neutral" collapsible forceOpen={Boolean(errors['lieux.ailleurs'])} summary={form.ailleurs.trim()}>
           <Field label="Ailleurs" hint="Comment traiter les offres hors des lieux prioritaires." error={errors['lieux.ailleurs']}>
             {(props) => <input {...props} className="control" value={form.ailleurs} onChange={(event) => patch({ ailleurs: event.target.value })} />}
           </Field>
         </ProfileCard>
-        <ProfileCard title="Exclusions" icon="CircleX" tone="danger" collapsible forceOpen={hasExclusionError} count={form.exclusions.filter((item) => item.trim() !== '').length}>
+        <ProfileCard title="Exclusions" icon="CircleX" tone="danger" collapsible forceOpen={hasExclusionError} count={filledExclusions.length} summary={filledExclusions.join(', ')}>
           <ListEditor label="Exclusions" itemLabel="Exclusion" path="exclusions" items={form.exclusions} errors={errors} onChange={(exclusions) => patch({ exclusions })} />
         </ProfileCard>
         <ProfileCard title="Entreprises ciblées" icon="Building2" tone="success">
@@ -117,8 +118,8 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
           )}
         </Notice>
       )}
-      <LiveRegion>{save.isSuccess && <Notice tone="success">Profil enregistré.</Notice>}</LiveRegion>
       <div className="form-actions">
+        <LiveRegion>{save.isSuccess && <Notice tone="success">Profil enregistré.</Notice>}</LiveRegion>
         <Button type="submit" variant="primary" icon="Save" pending={save.isPending} pendingLabel="Enregistrement…">
           Enregistrer
         </Button>
