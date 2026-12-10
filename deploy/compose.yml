@@ -42,6 +42,8 @@ services:
     environment:
       API_ADDR: ":8080"
       DATABASE_URL: postgres://worktracking_app:${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD manquant}@postgres:5432/worktracking?sslmode=disable
+    ports:
+      - "127.0.0.1:8080:8080"
     networks:
       - backend
       - frontend
@@ -58,7 +60,13 @@ services:
   web:
     build:
       context: ../web
+      args:
+        API_BASE_URL: http://api:8080
     restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3000:3000"
     networks:
       - frontend
     read_only: true
@@ -72,35 +80,6 @@ services:
     mem_limit: 384m
     cpus: 0.5
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on:
-      - api
-      - web
-    environment:
-      DOMAIN: ${DOMAIN:?DOMAIN manquant}
-    ports:
-      - "${BIND_ADDR:?BIND_ADDR manquant}:443:443"
-      - "${BIND_ADDR}:80:80"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
-      - caddy_data:/data
-      - caddy_config:/config
-    networks:
-      - frontend
-    read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    cap_add:
-      - NET_BIND_SERVICE
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 128m
-    cpus: 0.5
-
 networks:
   backend:
     internal: true
@@ -108,5 +87,3 @@ networks:
 
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:

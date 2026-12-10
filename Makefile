@@ -36,7 +36,7 @@ dev-db-down:
 	docker compose -f deploy/compose.dev.yml down
 
 up:
-	$(COMPOSE) up -d --build
+	$(COMPOSE) up -d --build --remove-orphans
 
 down:
 	$(COMPOSE) down
