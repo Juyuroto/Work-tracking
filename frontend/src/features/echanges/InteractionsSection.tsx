@@ -43,7 +43,10 @@ export default function InteractionsSection({ scope }: { scope: InteractionScope
   const announcementRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (announcement.message) announcementRef.current?.focus();
+    if (!announcement.message) return;
+    announcementRef.current?.focus();
+    const timer = setTimeout(() => setAnnouncement((previous) => ({ ...previous, message: '' })), 5000);
+    return () => clearTimeout(timer);
   }, [announcement]);
 
   useEffect(() => {
@@ -116,6 +119,7 @@ export default function InteractionsSection({ scope }: { scope: InteractionScope
 
   function toggleAdding() {
     pendingFocus.current = adding ? 'interaction-add-toggle' : 'interaction-add-panel';
+    if (!adding) setAnnouncement((previous) => ({ ...previous, message: '' }));
     setAdding(!adding);
   }
 
@@ -139,7 +143,7 @@ export default function InteractionsSection({ scope }: { scope: InteractionScope
               aria-controls="interaction-add-panel"
               onClick={toggleAdding}
             >
-              Ajouter un échange
+              {adding ? 'Fermer le formulaire' : 'Ajouter un échange'}
             </Button>
           </div>
         }
@@ -167,7 +171,7 @@ export default function InteractionsSection({ scope }: { scope: InteractionScope
         </div>
         <QueryState isPending={interactions.isPending} error={interactions.error} onRetry={() => void interactions.refetch()}>
           {sorted.length === 0 ? (
-            <EmptyState icon="MessagesSquare" headingLevel={3} title="Aucun échange enregistré" description="Mails, appels, entretiens : ajoutez le premier avec le bouton « Ajouter un échange »." />
+            adding ? null : <EmptyState icon="MessagesSquare" headingLevel={3} title="Aucun échange enregistré" description="Mails, appels, entretiens : ajoutez le premier avec le bouton « Ajouter un échange »." />
           ) : (
             <ol className="interactions-section__list">
               {shown.map((item, index) => (
