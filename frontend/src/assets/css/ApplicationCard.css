@@ -1,4 +1,5 @@
 .application-card.card {
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
   border-left: var(--border-width-accent) solid var(--pill-fg);
@@ -24,6 +25,7 @@
 }
 
 .application-card__offer {
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: var(--size-touch);
@@ -61,9 +63,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .application-card__move .control {
+  min-width: 0;
   min-height: var(--size-touch);
   padding-block: 0;
 }
