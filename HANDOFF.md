@@ -316,7 +316,7 @@ Incohérences relevées dans SPEC.md :
 
 ## Bloquants pour Alain
 
-- `deploy/.env` ne contient plus que deux variables : `POSTGRES_PASSWORD` et `POSTGRES_APP_PASSWORD` (`openssl rand -hex 32`). `deploy/.env.example` (fichier d'Alain, non suivi par git) peut être réduit à ces deux lignes.
+- `deploy/.env` ne contient plus que deux variables : `POSTGRES_PASSWORD` et `POSTGRES_APP_PASSWORD` (`openssl rand -hex 32`). `deploy/.env.example` est suivi par git ; il ne doit contenir que des valeurs factices.
 - **Mise à jour du VPS** après cette tâche : suivre « Mise à jour » du README, qui copie aussi `agent/poll.sh` et active `stage-hunt-poll.timer` ; recompiler `wt` (`backend/cli/` a changé). Sans ce timer, le bouton « Lancer une recherche » reste en attente puis affiche l'avertissement.
 - **Déploiement VPS** : suivre le README (« Installation sur le VPS »). Au premier `systemctl start stage-hunt.service`, vérifier dans `journalctl -u stage-hunt` qu'aucune permission n'est refusée par erreur, et que le run apparaît dans Activité.
 - Optionnel : `sudo dnf install postgresql` pour avoir `psql` sur l'hôte (sinon `docker compose -f deploy/compose.dev.yml exec postgres psql -U worktracking`).
