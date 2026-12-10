@@ -1,6 +1,0 @@
-/* Même mise en page que .page : le wrapper remplace le grid de <main> pour ses enfants */
-.template {
-  display: grid;
-  gap: var(--space-6);
-  animation: rise-in var(--duration-base) var(--ease-out) backwards;
-}
