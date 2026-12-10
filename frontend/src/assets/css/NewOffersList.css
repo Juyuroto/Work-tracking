@@ -1,4 +1,5 @@
 .new-offers-list__item {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
@@ -23,6 +24,21 @@
   min-height: 0;
   color: var(--color-title);
   font-weight: var(--font-weight-bold);
+}
+
+.new-offers-list__external {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.new-offers-list__external:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .new-offers-list__company {
