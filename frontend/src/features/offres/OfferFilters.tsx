@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import type { FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 import Field from '@/components/ui/Field';
@@ -21,6 +22,12 @@ interface OfferFiltersProps {
 }
 
 export default function OfferFilters({ filters, onChange }: OfferFiltersProps) {
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    form.current?.reset();
+  }, [filters]);
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onChange(filtersFromForm(new FormData(event.currentTarget)));
@@ -41,7 +48,7 @@ export default function OfferFilters({ filters, onChange }: OfferFiltersProps) {
         )}
         <Icon name="ChevronDown" size="sm" className="offer-filters-wrap__chevron" />
       </summary>
-    <form className="offer-filters" onSubmit={handleSubmit} role="search" aria-label="Filtrer les offres">
+    <form ref={form} className="offer-filters" onSubmit={handleSubmit} role="search" aria-label="Filtrer les offres">
       <Field label="Recherche" icon="Search">
         {(props) => (
           <input {...props} className="control" type="search" name="q" defaultValue={filters.q} placeholder="Titre ou entreprise" />

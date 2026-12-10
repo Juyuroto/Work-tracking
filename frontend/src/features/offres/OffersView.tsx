@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PageHeader from '@/components/layout/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import Icon from '@/components/ui/Icon';
@@ -9,8 +10,9 @@ import LiveRegion from '@/components/ui/LiveRegion';
 import LoadMore from '@/components/ui/LoadMore';
 import QueryState from '@/components/ui/QueryState';
 import Skeleton from '@/components/ui/Skeleton';
-import { countLabel, DEFAULT_FILTERS } from './filters';
+import { countLabel } from './filters';
 import type { OfferFilters as Filters } from './filters';
+import { filtersFromParams, filtersToParams } from './filtersParams';
 import { useOffers } from './hooks';
 import OfferCard from './OfferCard';
 import type { OfferAnnouncement } from './OfferCard';
@@ -18,10 +20,18 @@ import OfferFilters from './OfferFilters';
 import '@/assets/css/OffersView.css';
 
 export default function OffersView() {
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const filters = useMemo(() => filtersFromParams(searchParams), [searchParams]);
   const [announcement, setAnnouncement] = useState<OfferAnnouncement | null>(null);
   const announcementRef = useRef<HTMLDivElement>(null);
   const { offers, isPending, error, isFetchNextPageError, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } = useOffers(filters);
+
+  function handleFilters(next: Filters) {
+    const query = filtersToParams(next).toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
 
   useEffect(() => {
     if (announcement) announcementRef.current?.focus();
@@ -47,7 +57,7 @@ export default function OffersView() {
           </p>
         )}
       </LiveRegion>
-      <OfferFilters filters={filters} onChange={setFilters} />
+      <OfferFilters filters={filters} onChange={handleFilters} />
       <LiveRegion className="offers-view__count">
         {!isPending && !error && (
           <>
