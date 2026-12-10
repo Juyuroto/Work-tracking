@@ -39,6 +39,8 @@ Prérequis :
 
 ### 1. L'app
 
+Toute la config tient dans un seul fichier, `deploy/.env` :
+
 ```sh
 apt install git make jq curl openssl
 git clone https://github.com/Juyuroto/Work-tracking.git /opt/worktracking
@@ -46,13 +48,19 @@ cd /opt/worktracking
 cat > deploy/.env <<EOF
 POSTGRES_PASSWORD=$(openssl rand -hex 32)
 POSTGRES_APP_PASSWORD=$(openssl rand -hex 32)
+ADMIN_EMAIL=ton-email@example.com
+ADMIN_PASSWORD=ton-mot-de-passe-de-15-caracteres-minimum
+WT_TOKEN=wt_$(openssl rand -hex 32)
+DISCORD_WEBHOOK_URL=
 EOF
 chmod 600 deploy/.env
+nano deploy/.env
 make up
-docker compose -f deploy/compose.yml --env-file deploy/.env run --rm api create-user -email <ton email>
 ```
 
-`create-user` demande le mot de passe deux fois.
+Dans `nano`, remplace `ADMIN_EMAIL` et `ADMIN_PASSWORD` par tes identifiants. Tu peux aussi coller l'URL de ton webhook Discord, ou la laisser vide. Pas d'espace, de guillemet, de `$` ni de `#` dans les valeurs.
+
+Au démarrage, l'API crée ton compte et le jeton de l'agent (`WT_TOKEN`) à partir de ce fichier. Pour changer ton mot de passe, modifie `ADMIN_PASSWORD` puis relance `make up`.
 
 Pour reprendre les données de la v1, fais d'abord une copie de sa base SQLite, puis lance l'import sur cette copie. L'import peut être relancé sans créer de doublons :
 
@@ -71,29 +79,23 @@ Ouvre ensuite `http://localhost:3000` et garde ce terminal ouvert tant que tu ut
 
 ### 3. L'agent
 
-1. Dans l'app, page Réglages, crée un jeton avec les scopes `offers:write`, `offers:read`, `profile:read` et `runs:write`.
-2. Installe `wt`. Tu n'as pas besoin de Go sur le VPS :
+L'agent lit le même `deploy/.env` : il n'a pas de config à lui.
+
+1. Installe `wt`. Tu n'as pas besoin de Go sur le VPS :
    ```sh
    docker run --rm -v /opt/worktracking:/src -w /src/backend -e CGO_ENABLED=0 golang:1.27-alpine go build -buildvcs=false -o /src/bin/wt ./cli/wt
    install -m 0755 bin/wt /usr/local/bin/wt
+   (set -a; . deploy/.env; WT_URL=http://127.0.0.1:8080 wt profile get)
    ```
-3. Copie l'agent et crée son fichier de config :
+   La dernière ligne doit afficher ton profil.
+2. Copie l'agent :
    ```sh
-   install -d -o claude-runner -g claude-runner -m 0700 /home/claude-runner/agents/stage-hunt /home/claude-runner/.config/stage-hunt
+   install -d -o claude-runner -g claude-runner -m 0700 /home/claude-runner/agents/stage-hunt
    cp -r agent/. /home/claude-runner/agents/stage-hunt/
-   cp agent/stage-hunt.env.example /home/claude-runner/.config/stage-hunt/env
-   chown -R claude-runner:claude-runner /home/claude-runner/agents/stage-hunt /home/claude-runner/.config/stage-hunt
-   chmod 600 /home/claude-runner/.config/stage-hunt/env
-   nano /home/claude-runner/.config/stage-hunt/env
+   chown -R claude-runner:claude-runner /home/claude-runner/agents/stage-hunt
    ```
-   Dans ce fichier :
-   - garde `WT_URL=http://127.0.0.1:8080` ;
-   - mets le jeton dans `WT_TOKEN` ;
-   - mets l'URL de ton webhook Discord dans `DISCORD_WEBHOOK_URL`, ou laisse-la vide.
-
-   Vérifie que tout répond : `(set -a; . /home/claude-runner/.config/stage-hunt/env; wt profile get)`.
-4. Connecte Claude à ton abonnement, si ce n'est pas déjà fait : `su - claude-runner`, puis `claude` et `/login`.
-5. Active les passes, qui tournent à 7 h 30, 12 h 30 et 18 h 30 :
+3. Connecte Claude à ton abonnement, si ce n'est pas déjà fait : `su - claude-runner`, puis `claude` et `/login`.
+4. Active les passes, qui tournent à 7 h 30, 12 h 30 et 18 h 30 :
    ```sh
    cp agent/systemd/stage-hunt.service agent/systemd/stage-hunt.timer /etc/systemd/system/
    systemctl daemon-reload
@@ -122,6 +124,7 @@ cd /opt/worktracking && git pull && make up
 cp agent/CLAUDE.md agent/run.sh /home/claude-runner/agents/stage-hunt/
 cp -r agent/.claude /home/claude-runner/agents/stage-hunt/
 chown -R claude-runner:claude-runner /home/claude-runner/agents/stage-hunt
+cp agent/systemd/stage-hunt.service agent/systemd/stage-hunt.timer /etc/systemd/system/ && systemctl daemon-reload
 ```
 
 Les migrations s'appliquent au démarrage de l'API. Recompile `wt` seulement si `backend/cli/` a changé.

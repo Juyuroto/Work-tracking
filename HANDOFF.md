@@ -110,6 +110,17 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 
 ## Décisions
 
+- **Un seul `.env` (2026-12-10, demande d'Alain : « faire passer un max par le .env pour limiter les commandes »)**. `deploy/.env` contient `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `WT_TOKEN` et `DISCORD_WEBHOOK_URL`.
+  - Au démarrage, l'API crée le compte à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD`, ou remet son mot de passe à jour. Elle crée aussi le jeton `agent` (4 scopes) à partir de `AGENT_TOKEN`, que le compose alimente avec `WT_TOKEN`.
+  - Remplace la note plus ancienne « ni e-mail ni mot de passe en variable d'environnement ». `create-user` reste disponible.
+  - L'unité `stage-hunt.service` lit `/opt/worktracking/deploy/.env` et fixe `WT_URL=http://127.0.0.1:8080`.
+  - Son `ExecStart` passe par `/usr/bin/env -u` pour retirer les mots de passe Postgres, `ADMIN_EMAIL` et `ADMIN_PASSWORD` avant `run.sh`. Sans ça, ils resteraient lisibles dans `/proc/<pid>/environ` du parent, sous le même utilisateur que Claude (relecture).
+  - `run.sh` retire en plus le webhook à Claude et garde `WT_TOKEN`, dont `wt` a besoin.
+  - Un changement de mot de passe par le `.env` ferme les sessions ouvertes.
+  - Un jeton `agent` révoqué dans l'app reste révoqué : pour en changer, on met un nouveau `WT_TOKEN`. Le démarrage supprime les autres jetons nommés `agent`.
+  - Un compte existant avec un autre e-mail que `ADMIN_EMAIL` empêche l'API de démarrer.
+  - Les valeurs du `.env` ne doivent contenir ni espace, ni guillemet, ni `$`, ni `#` : Compose et systemd ne les lisent pas de la même façon.
+
 - **Réorganisation (2026-12-10, demande d'Alain)** : tout le Go est dans `backend/` (`api/`, `cli/`, `scripts/`, `openapi/`, `go.mod`, `.golangci.yml`, `.dockerignore`), et le front Next.js est dans `frontend/` (ex-`web/`). Le chemin du module Go ne change pas. Les commandes Go se lancent depuis `backend/` (`go -C backend …`, voir le `Makefile`). Dans les notes plus anciennes, lire `api/…` comme `backend/api/…` et `web/…` comme `frontend/…`. Le garde-fou d'Alain bloque les modifications de la session principale dans `frontend/` et `backend/` : passer par les agents front et back.
 
 - **Simplification (2026-12-10, demande d'Alain : « quelque chose de simple en localhost »)**. Ces points remplacent les notes plus anciennes sur Caddy, le HTTPS et le durcissement :
