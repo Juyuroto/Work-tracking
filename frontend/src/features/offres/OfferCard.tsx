@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
@@ -14,6 +15,7 @@ import { OFFER_KIND_LABELS, OFFER_REMOTE_LABELS } from '@/lib/labels';
 import { scoreLevel } from '@/lib/score';
 import { safeHttpUrl } from '@/lib/url';
 import { OFFER_KIND_ICONS, offerSourceIcon, REMOTE_ICONS } from '@/lib/visual';
+import { formatMonths, formatStart } from './dates';
 import DiscardForm from './DiscardForm';
 import { useDiscardOffer, useRetainOffer } from './hooks';
 import ScoreBadge from './ScoreBadge';
@@ -46,6 +48,8 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   ]
     .filter(Boolean)
     .join(' · ');
+  const start = formatStart(offer.start_on);
+  const duration = formatMonths(offer.duration_months);
   const hiddenTech = Math.max(0, offer.tech.length - VISIBLE_TECH);
 
   function handleRetain() {
@@ -65,19 +69,19 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
   }
 
   return (
-    <article className={`card offer-card offer-card--${scoreLevel(offer.score).tone}`} aria-labelledby={titleId}>
+    <article className={`card card--interactive offer-card offer-card--${scoreLevel(offer.score).tone}`} aria-labelledby={titleId}>
       <div className="offer-card__head">
         <CompanyAvatar name={offer.company_name} />
         <div className="offer-card__heading">
           <h2 id={titleId} className="offer-card__title clamp-2">
-            {url ? (
-              <a href={url} target="_blank" rel="noopener noreferrer">
-                {offer.title}
-                <Icon name="ExternalLink" size="sm" className="offer-card__external" />
-                <span className="sr-only"> (nouvel onglet)</span>
+            <Link href={`/offres/${offer.id}`} className="card__link">
+              {offer.title}
+            </Link>
+            {url && (
+              <a href={url} target="_blank" rel="noopener noreferrer" className="card__action offer-card__external">
+                <Icon name="ExternalLink" size="sm" />
+                <span className="sr-only">Voir l’annonce « {offer.title} » (nouvel onglet)</span>
               </a>
-            ) : (
-              offer.title
             )}
           </h2>
           <p className="offer-card__company">{offer.company_name}</p>
@@ -105,6 +109,29 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
             </Badge>
           </li>
         )}
+        {offer.level && (
+          <li>
+            <Badge tone="neutral" icon="GraduationCap">
+              <span className="sr-only">Niveau : </span>
+              {offer.level}
+            </Badge>
+          </li>
+        )}
+        {start && (
+          <li>
+            <Badge tone="neutral" icon="Calendar">
+              {start}
+            </Badge>
+          </li>
+        )}
+        {duration && (
+          <li>
+            <Badge tone="neutral" icon="Timer">
+              <span className="sr-only">Durée : </span>
+              {duration}
+            </Badge>
+          </li>
+        )}
         {offer.status !== 'nouvelle' && (
           <li>
             <StatusBadge kind="offer" status={offer.status} />
@@ -113,7 +140,7 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
       </ul>
 
       {offer.score_reason && (
-        <details className="offer-card__reason">
+        <details className="offer-card__reason card__action">
           <summary className="offer-card__reason-summary">
             <Icon name="Info" size="sm" />
             <span>Raison du score</span>
@@ -162,10 +189,14 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
         </p>
       )}
 
-      {retain.isError && <Notice tone="danger">{errorMessage(retain.error)}</Notice>}
+      {retain.isError && (
+        <div className="card__action">
+          <Notice tone="danger">{errorMessage(retain.error)}</Notice>
+        </div>
+      )}
 
       {offer.status === 'nouvelle' && (
-        <div className="offer-card__actions">
+        <div className="offer-card__actions card__action">
           <Button variant="primary" icon="Check" onClick={handleRetain} pending={retain.isPending} aria-label={`Retenir ${offer.title}`} pendingLabel="Enregistrement…" disabled={discard.isPending}>
             Retenir
           </Button>
@@ -176,14 +207,16 @@ export default function OfferCard({ offer, onAnnounce }: OfferCardProps) {
       )}
 
       {offer.status === 'nouvelle' && isDiscarding && (
-        <DiscardForm
-          id={discardFormId}
-          title={offer.title}
-          isPending={discard.isPending}
-          error={discard.error}
-          onSubmit={handleDiscard}
-          onCancel={handleCancel}
-        />
+        <div className="card__action">
+          <DiscardForm
+            id={discardFormId}
+            title={offer.title}
+            isPending={discard.isPending}
+            error={discard.error}
+            onSubmit={handleDiscard}
+            onCancel={handleCancel}
+          />
+        </div>
       )}
     </article>
   );
