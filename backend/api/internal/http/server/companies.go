@@ -31,6 +31,9 @@ func (s *Server) ListCompanies(ctx context.Context, req oapi.ListCompaniesReques
 
 func (s *Server) CreateCompany(ctx context.Context, req oapi.CreateCompanyRequestObject) (oapi.CreateCompanyResponseObject, error) {
 	b := req.Body
+	if err := invalid(urlField("website", b.Website)); err != nil {
+		return nil, err
+	}
 	c, err := s.store.CreateCompany(ctx, store.CreateCompanyParams{
 		Name: b.Name, Sector: b.Sector, City: b.City, Website: b.Website, Size: b.Size, Notes: b.Notes,
 	})
@@ -50,6 +53,9 @@ func (s *Server) GetCompany(ctx context.Context, req oapi.GetCompanyRequestObjec
 
 func (s *Server) UpdateCompany(ctx context.Context, req oapi.UpdateCompanyRequestObject) (oapi.UpdateCompanyResponseObject, error) {
 	b := req.Body
+	if err := invalid(urlField("website", b.Website)); err != nil {
+		return nil, err
+	}
 	c, err := s.store.UpdateCompany(ctx, store.UpdateCompanyParams{
 		ID: req.Id, Name: b.Name, Sector: b.Sector, City: b.City, Website: b.Website, Size: b.Size, Notes: b.Notes,
 	})

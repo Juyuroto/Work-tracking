@@ -3,6 +3,9 @@ package server
 import (
 	"context"
 	"net/http"
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/Juyuroto/Work-tracking/api/internal/http/oapi"
 	"github.com/Juyuroto/Work-tracking/api/internal/http/problem"
@@ -38,9 +41,12 @@ func (s *Server) ListApplications(ctx context.Context, req oapi.ListApplications
 
 func (s *Server) CreateApplication(ctx context.Context, req oapi.CreateApplicationRequestObject) (oapi.CreateApplicationResponseObject, error) {
 	b := req.Body
+	if err := invalid(urlField("url", b.Url)); err != nil {
+		return nil, err
+	}
 	a, err := s.store.CreateApplication(ctx, store.CreateApplicationParams{
 		CompanyID: b.CompanyId, OfferID: b.OfferId, Title: b.Title, Kind: store.ApplicationKind(b.Kind), Url: b.Url,
-		AppliedOn: toTime(b.AppliedOn), NextAction: b.NextAction, NextActionOn: toTime(b.NextActionOn),
+		AppliedOn: s.appliedOn(b.Status, b.AppliedOn), NextAction: b.NextAction, NextActionOn: toTime(b.NextActionOn),
 		CvVersion: b.CvVersion, CoverLetter: b.CoverLetter, Notes: b.Notes,
 		Status: castPtr[store.ApplicationStatus](b.Status),
 	})
@@ -48,6 +54,15 @@ func (s *Server) CreateApplication(ctx context.Context, req oapi.CreateApplicati
 		return nil, fail(err, "Candidature", "création de la candidature", applicationFKFields...)
 	}
 	return oapi.CreateApplication201JSONResponse(toApplication(a)), nil
+}
+
+func (s *Server) appliedOn(status *oapi.ApplicationStatus, d *openapi_types.Date) *time.Time {
+	t := toTime(d)
+	if t == nil && status != nil && *status == oapi.ApplicationStatusEnvoyee {
+		today := s.today()
+		return &today
+	}
+	return t
 }
 
 func (s *Server) GetApplication(ctx context.Context, req oapi.GetApplicationRequestObject) (oapi.GetApplicationResponseObject, error) {
@@ -60,9 +75,12 @@ func (s *Server) GetApplication(ctx context.Context, req oapi.GetApplicationRequ
 
 func (s *Server) UpdateApplication(ctx context.Context, req oapi.UpdateApplicationRequestObject) (oapi.UpdateApplicationResponseObject, error) {
 	b := req.Body
+	if err := invalid(urlField("url", b.Url)); err != nil {
+		return nil, err
+	}
 	a, err := s.store.UpdateApplication(ctx, store.UpdateApplicationParams{
 		ID: req.Id, CompanyID: b.CompanyId, OfferID: b.OfferId, Title: b.Title, Kind: store.ApplicationKind(b.Kind), Url: b.Url,
-		AppliedOn: toTime(b.AppliedOn), NextAction: b.NextAction, NextActionOn: toTime(b.NextActionOn),
+		AppliedOn: s.appliedOn(b.Status, b.AppliedOn), NextAction: b.NextAction, NextActionOn: toTime(b.NextActionOn),
 		CvVersion: b.CvVersion, CoverLetter: b.CoverLetter, Notes: b.Notes,
 		Status: castPtr[store.ApplicationStatus](b.Status),
 	})

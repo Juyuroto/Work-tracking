@@ -33,6 +33,9 @@ func (s *Server) ListContacts(ctx context.Context, req oapi.ListContactsRequestO
 
 func (s *Server) CreateContact(ctx context.Context, req oapi.CreateContactRequestObject) (oapi.CreateContactResponseObject, error) {
 	b := req.Body
+	if err := invalid(emailField("email", b.Email), urlField("linkedin", b.Linkedin)); err != nil {
+		return nil, err
+	}
 	c, err := s.store.CreateContact(ctx, store.CreateContactParams{
 		CompanyID: b.CompanyId, Name: b.Name, Role: b.Role, Email: b.Email, Phone: b.Phone,
 		Linkedin: b.Linkedin, Source: b.Source, Notes: b.Notes,
@@ -53,6 +56,9 @@ func (s *Server) GetContact(ctx context.Context, req oapi.GetContactRequestObjec
 
 func (s *Server) UpdateContact(ctx context.Context, req oapi.UpdateContactRequestObject) (oapi.UpdateContactResponseObject, error) {
 	b := req.Body
+	if err := invalid(emailField("email", b.Email), urlField("linkedin", b.Linkedin)); err != nil {
+		return nil, err
+	}
 	c, err := s.store.UpdateContact(ctx, store.UpdateContactParams{
 		ID: req.Id, CompanyID: b.CompanyId, Name: b.Name, Role: b.Role, Email: b.Email, Phone: b.Phone,
 		Linkedin: b.Linkedin, Source: b.Source, Notes: b.Notes,
