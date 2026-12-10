@@ -2,74 +2,16 @@
 
 Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `SPEC.md` (la référence, à ne pas modifier).
 
-## Tâche en cours (handoff du 2026-12-10) : détail d'une offre, niveau et dates
+## Dernière tâche (2026-12-10) : détail d'une offre, niveau et dates — faite
 
-**Objectif.** Ce qu'a demandé Alain :
-- « il ne me met pas les dates des stages » ;
-- « ajoute le niveau demandé du stage » ;
-- « quand je clique sur la carte d'une offre, je veux un récap avec plusieurs infos ».
-
-**Diagnostic.** L'API stocke déjà les dates (`start_on`, `duration_months`), mais `frontend/src/features/offres/OfferCard.tsx` ne les affiche pas. Il n'existe aucune page de détail d'offre côté front. L'API a déjà `GET /api/v1/offers/{id}` (opération `GetOffer`).
-
-**Fait :**
-- `d4a6cb2` : champ `level` dans l'API, testé.
-  - migration `backend/api/db/migrations/00003_offer_level.sql` : `level text`, check ≤ 50 caractères ;
-  - `level` dans `OfferCreate`, `OfferUpdate` et `Offer` (`backend/openapi/openapi.yaml`) ;
-  - sqlc, store et handlers ; tests dans `backend/api/internal/http/server/offers_test.go` et `backend/api/internal/store/store_test.go` ;
-  - types TS régénérés dans `frontend/src/lib/api/schema.ts` : `level?: string | null` sur `Offer`.
-- `a4509e5` : `agent/CLAUDE.md` demande désormais `level`, l'extraction de `start_on` et `duration_months` (avec exemples), et une `description` de 4 à 8 lignes : missions, profil, environnement technique, rythme et durée, gratification.
-
-**Reste, dans l'ordre :**
-1. **Carte d'offre** (`frontend/src/features/offres/OfferCard.tsx` et `frontend/src/assets/css/OfferCard.css`) : afficher, quand ils existent :
-   - le niveau (chip ou badge) ;
-   - le début, par exemple « Début avril 2027 » ;
-   - la durée, par exemple « 6 mois ».
-2. **Page de détail `/offres/[id]`** : `frontend/src/app/(app)/offres/[id]/page.tsx`, sur le modèle de `candidatures/[id]` et `entreprises/[id]` (`EntityDetail`, `QueryState`, `NotFoundNotice` sur 404).
-   - Hook `useOffer(id)` dans `frontend/src/features/offres/hooks.ts`, clé TanStack `['offers','detail',id]`, appel `GET /api/v1/offers/{id}`.
-   - Contenu :
-     - titre, entreprise (`CompanyAvatar`), type (stage ou alternance), statut ;
-     - score (`ScoreRing` ou `ScoreBadge`) avec `score_reason` ;
-     - niveau, début et durée, ville et télétravail ;
-     - source, `published_on` et `found_at` ;
-     - `description` en `white-space: pre-line` ;
-     - technos en chips ;
-     - lien vers l'offre d'origine : `safeHttpUrl`, `target="_blank"`, `rel="noopener noreferrer"` ;
-     - `discard_reason` si l'offre est écartée.
-   - Actions Retenir et Écarter si le statut est `nouvelle` : réutiliser `useRetainOffer`, `useDiscardOffer` et `DiscardForm`. Ensuite, invalider `['offers']` (liste et détail), `['dashboard']` et `['applications']`.
-   - Lien de retour vers `/offres`.
-3. **Clic sur la carte** : « lien étiré » accessible, c'est-à-dire le titre en `<a>` vers `/offres/{id}` avec un `::after` qui couvre la carte. Les boutons d'action restent au-dessus (`position: relative` et `z-index`) et continuent de marcher. Pas de `div` cliquable.
-4. Tests de logique pure en `node --test` pour le formatage du début et de la durée (dans `lib/format.ts` ou `features/offres/`).
-5. Vérifier :
-   - `make lint` ;
-   - `make test` (avec Docker, pour testcontainers) ;
-   - `npm --prefix web run build`.
-   Puis faire de petits commits ciblés et mettre à jour ce fichier.
-6. **Déploiement** (Alain) :
-   - fusion en avance rapide de `v2` dans `main`, puis push ;
-   - sur le VPS : `cd /opt/worktracking && git pull && make up` (la migration s'applique au démarrage de l'API) ;
-   - toujours sur le VPS : `cp agent/CLAUDE.md /home/claude-runner/agents/stage-hunt/CLAUDE.md && chown claude-runner:claude-runner /home/claude-runner/agents/stage-hunt/CLAUDE.md`. `wt` n'a pas besoin d'être recompilé : `offers add` transmet le JSON tel quel.
-
-**Décisions :**
-- `level` est un texte libre de 50 caractères au plus, parce que les formats varient (« Bac+3 », « Bac+3 à Bac+5 »).
-- L'upsert traite `level` comme `city` : un champ absent garde l'ancienne valeur, un champ fourni la remplace.
-- `level` figure aussi dans `OfferUpdate`, pour que le `PATCH` puisse le modifier.
-- Pas de date de fin : `start_on` et `duration_months` suffisent.
-
-**Pièges :**
-- Normes d'Alain :
-  - aucun commentaire dans le code ;
-  - aucun `style=` (CSP à nonce) ;
-  - un fichier CSS par composant dans `frontend/src/assets/css/` ;
-  - la charte visuelle est résumée plus bas (« Refonte visuelle ») ; `docs/standards/` a été supprimé à la demande d'Alain ;
-  - pas de nouvelle dépendance sans son accord.
-- Tests front en `node --test` : les modules testés s'importent en relatif avec l'extension `.ts`. L'alias `@/` sert seulement aux imports de types. Utiliser `isApiError` et non `instanceof ApiError`.
-- Commits : `[TAG] message en anglais à l'impératif`, sans ligne d'attribution, avec un `git add` par nom de fichier. Sous Linux, le sandbox crée de faux `.bashrc`, `.mcp.json`, etc. : ne jamais les ajouter.
-- `deploy/.env.example` n'est pas suivi par git. C'est le fichier d'Alain : ne pas le commiter sans lui.
-- État du VPS au 2026-12-10 :
-  - l'app tourne dans `/opt/worktracking` (clone de `main`) ;
-  - `wt` est dans `/usr/local/bin` ; la version Caddy a été installée avant la simplification (voir « Simplification »), il faut migrer le VPS ;
-  - l'agent est dans `/home/claude-runner/agents/stage-hunt`, et `stage-hunt.timer` est actif ;
-  - la première passe (manuelle) a démarré à 01:33. Son résultat est à lire dans `journalctl -u stage-hunt` et dans la page Activité.
+- API et agent : `level` (`d4a6cb2`), consignes de l'agent pour le niveau, les dates et le récap (`a4509e5`).
+- Front (`cc12175`, `70a3990`, `ab86b3e`) :
+  - `features/offres/dates.ts` : `formatStart` (« Début avril 2027 », sans `Date`, donc sans décalage de fuseau) et `formatMonths` (« 6 mois »), avec leurs tests ;
+  - page `/offres/[id]` (`OfferDetail.tsx`), avec `useOffer` (clé `['offers','detail',id]`) et les actions Retenir et Écarter. Après l'action, le focus revient sur le `h1`. En cas d'erreur, `['offers']` est invalidé ;
+  - carte d'offre : niveau, début et durée affichés ; le titre est un lien étiré vers le détail ; un petit lien externe ouvre l'annonce. Les actions et le formulaire d'écart sont dans `card__action`, au-dessus du `::after`.
+- Vérifié : lint, typecheck, 84 tests, `next build`, relecture. **Non vérifié dans un navigateur** : le clic dans le formulaire d'écart et le focus.
+- Hors périmètre : sur une offre déjà `retenue` à l'ouverture, il n'y a pas de lien vers la candidature, car l'API ne renvoie pas son id.
+- Reste à Alain : fusionner `v2` dans `main` et pousser, puis faire la mise à jour du VPS décrite dans le README (« Mise à jour »).
 
 ## État
 
