@@ -9,5 +9,7 @@ const SOURCE_LABELS: Record<string, string> = {
 
 export function sourceLabel(source: string | null | undefined): string {
   if (!source) return '';
-  return (Object.hasOwn(SOURCE_LABELS, source) ? SOURCE_LABELS[source] : undefined) ?? source;
+  if (Object.hasOwn(SOURCE_LABELS, source)) return SOURCE_LABELS[source] ?? source;
+  const text = source.replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

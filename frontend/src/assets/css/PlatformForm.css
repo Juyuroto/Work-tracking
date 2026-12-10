@@ -1,0 +1,8 @@
+.platform-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.platform-form .field {
+  max-width: var(--form-max-width);
+}

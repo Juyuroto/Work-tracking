@@ -11,7 +11,8 @@ test('isActive distingue l’accueil et les sous-pages', () => {
 
 test('la barre du bas a 4 onglets et la feuille « Plus » le reste', () => {
   assert.equal(TAB_LINKS.length, 4);
-  assert.equal(SHEET_LINKS.length, 4);
+  assert.equal(SHEET_LINKS.length, 5);
+  assert.equal(isAnyActive('/plateformes', SHEET_LINKS), true);
   assert.equal(isAnyActive('/reglages', SHEET_LINKS), true);
   assert.equal(isAnyActive('/offres', SHEET_LINKS), false);
 });

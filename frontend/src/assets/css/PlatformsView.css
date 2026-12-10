@@ -1,0 +1,11 @@
+.platforms-view__announcement {
+  overflow-wrap: break-word;
+}
+
+.platforms-view__announcement:has(:not(:empty)) {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--tone-success-fg);
+  border-radius: var(--radius-sm);
+  background: var(--tone-success-bg);
+  color: var(--tone-success-fg);
+}

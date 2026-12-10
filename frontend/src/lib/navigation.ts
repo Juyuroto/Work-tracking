@@ -16,6 +16,7 @@ export const MAIN_LINKS: NavLink[] = [
 
 export const SECONDARY_LINKS: NavLink[] = [
   { href: '/activite', label: 'Activité', icon: 'Activity' },
+  { href: '/plateformes', label: 'Plateformes', icon: 'Globe' },
   { href: '/profil', label: 'Profil', icon: 'UserRound' },
   { href: '/reglages', label: 'Réglages', icon: 'Settings' },
 ];
