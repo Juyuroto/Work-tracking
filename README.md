@@ -4,13 +4,14 @@ Suivi d'une recherche de stage et d'alternance. Un agent Claude Code trouve et n
 
 ## Structure
 
-- `openapi/openapi.yaml` : le contrat de l'API, qui fait référence. `make gen` régénère le code Go et TypeScript.
-- `api/` : l'API en Go (chi, pgx, sqlc). Ses migrations goose s'appliquent au démarrage.
-- `web/` : le front Next.js, en TypeScript.
-- `cli/wt/` : `wt`, le CLI de l'agent.
+- `backend/` : tout le Go (un seul module, `backend/go.mod`).
+  - `openapi/openapi.yaml` : le contrat de l'API, qui fait référence. `make gen` régénère le code Go et TypeScript.
+  - `api/` : l'API (chi, pgx, sqlc). Ses migrations goose s'appliquent au démarrage.
+  - `cli/wt/` : `wt`, le CLI de l'agent.
+  - `scripts/import_v1.go` : l'import de la base SQLite de la v1.
+- `frontend/` : le front React avec Next.js, en TypeScript.
 - `agent/` : l'agent de veille, à copier sur le VPS.
-- `deploy/` : compose de prod (Postgres, API, web, sur 127.0.0.1) et sauvegarde.
-- `scripts/import_v1.go` : l'import de la base SQLite de la v1.
+- `deploy/` : compose de prod (Postgres, API, front, sur 127.0.0.1) et sauvegarde.
 
 ## Développement
 
@@ -20,8 +21,8 @@ Il faut Go (`GOTOOLCHAIN=auto` télécharge la bonne version), Node ≥ 22.18, D
 printf 'POSTGRES_PASSWORD=dev\nPOSTGRES_APP_PASSWORD=dev\n' > deploy/.env
 make dev-db                             # Postgres sur 127.0.0.1:5432 (make dev-db-down pour l'arrêter)
 DATABASE_URL="postgres://worktracking:<mot de passe>@127.0.0.1:5432/worktracking?sslmode=disable" \
-  GOTOOLCHAIN=auto go run ./api/cmd/api # API sur 127.0.0.1:8080
-API_BASE_URL=http://127.0.0.1:8080 npm --prefix web run dev   # front sur http://localhost:3000
+  GOTOOLCHAIN=auto go -C backend run ./api/cmd/api # API sur 127.0.0.1:8080
+API_BASE_URL=http://127.0.0.1:8080 npm --prefix frontend run dev   # front sur http://localhost:3000
 make gen                                # après chaque modification du contrat
 make lint
 make test                               # Docker requis (testcontainers)
@@ -73,7 +74,7 @@ Ouvre ensuite `http://localhost:3000` et garde ce terminal ouvert tant que tu ut
 1. Dans l'app, page Réglages, crée un jeton avec les scopes `offers:write`, `offers:read`, `profile:read` et `runs:write`.
 2. Installe `wt`. Tu n'as pas besoin de Go sur le VPS :
    ```sh
-   docker run --rm -v /opt/worktracking:/src -w /src -e CGO_ENABLED=0 golang:1.27-alpine go build -buildvcs=false -o bin/wt ./cli/wt
+   docker run --rm -v /opt/worktracking:/src -w /src/backend -e CGO_ENABLED=0 golang:1.27-alpine go build -buildvcs=false -o /src/bin/wt ./cli/wt
    install -m 0755 bin/wt /usr/local/bin/wt
    ```
 3. Copie l'agent et crée son fichier de config :
@@ -123,4 +124,4 @@ cp -r agent/.claude /home/claude-runner/agents/stage-hunt/
 chown -R claude-runner:claude-runner /home/claude-runner/agents/stage-hunt
 ```
 
-Les migrations s'appliquent au démarrage de l'API. Recompile `wt` seulement si `cli/` a changé.
+Les migrations s'appliquent au démarrage de l'API. Recompile `wt` seulement si `backend/cli/` a changé.

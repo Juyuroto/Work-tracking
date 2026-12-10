@@ -9,23 +9,23 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 - « ajoute le niveau demandé du stage » ;
 - « quand je clique sur la carte d'une offre, je veux un récap avec plusieurs infos ».
 
-**Diagnostic.** L'API stocke déjà les dates (`start_on`, `duration_months`), mais `web/src/features/offres/OfferCard.tsx` ne les affiche pas. Il n'existe aucune page de détail d'offre côté front. L'API a déjà `GET /api/v1/offers/{id}` (opération `GetOffer`).
+**Diagnostic.** L'API stocke déjà les dates (`start_on`, `duration_months`), mais `frontend/src/features/offres/OfferCard.tsx` ne les affiche pas. Il n'existe aucune page de détail d'offre côté front. L'API a déjà `GET /api/v1/offers/{id}` (opération `GetOffer`).
 
 **Fait :**
 - `d4a6cb2` : champ `level` dans l'API, testé.
-  - migration `api/db/migrations/00003_offer_level.sql` : `level text`, check ≤ 50 caractères ;
-  - `level` dans `OfferCreate`, `OfferUpdate` et `Offer` (`openapi/openapi.yaml`) ;
-  - sqlc, store et handlers ; tests dans `api/internal/http/server/offers_test.go` et `api/internal/store/store_test.go` ;
-  - types TS régénérés dans `web/src/lib/api/schema.ts` : `level?: string | null` sur `Offer`.
+  - migration `backend/api/db/migrations/00003_offer_level.sql` : `level text`, check ≤ 50 caractères ;
+  - `level` dans `OfferCreate`, `OfferUpdate` et `Offer` (`backend/openapi/openapi.yaml`) ;
+  - sqlc, store et handlers ; tests dans `backend/api/internal/http/server/offers_test.go` et `backend/api/internal/store/store_test.go` ;
+  - types TS régénérés dans `frontend/src/lib/api/schema.ts` : `level?: string | null` sur `Offer`.
 - `a4509e5` : `agent/CLAUDE.md` demande désormais `level`, l'extraction de `start_on` et `duration_months` (avec exemples), et une `description` de 4 à 8 lignes : missions, profil, environnement technique, rythme et durée, gratification.
 
 **Reste, dans l'ordre :**
-1. **Carte d'offre** (`web/src/features/offres/OfferCard.tsx` et `web/src/assets/css/OfferCard.css`) : afficher, quand ils existent :
+1. **Carte d'offre** (`frontend/src/features/offres/OfferCard.tsx` et `frontend/src/assets/css/OfferCard.css`) : afficher, quand ils existent :
    - le niveau (chip ou badge) ;
    - le début, par exemple « Début avril 2027 » ;
    - la durée, par exemple « 6 mois ».
-2. **Page de détail `/offres/[id]`** : `web/src/app/(app)/offres/[id]/page.tsx`, sur le modèle de `candidatures/[id]` et `entreprises/[id]` (`EntityDetail`, `QueryState`, `NotFoundNotice` sur 404).
-   - Hook `useOffer(id)` dans `web/src/features/offres/hooks.ts`, clé TanStack `['offers','detail',id]`, appel `GET /api/v1/offers/{id}`.
+2. **Page de détail `/offres/[id]`** : `frontend/src/app/(app)/offres/[id]/page.tsx`, sur le modèle de `candidatures/[id]` et `entreprises/[id]` (`EntityDetail`, `QueryState`, `NotFoundNotice` sur 404).
+   - Hook `useOffer(id)` dans `frontend/src/features/offres/hooks.ts`, clé TanStack `['offers','detail',id]`, appel `GET /api/v1/offers/{id}`.
    - Contenu :
      - titre, entreprise (`CompanyAvatar`), type (stage ou alternance), statut ;
      - score (`ScoreRing` ou `ScoreBadge`) avec `score_reason` ;
@@ -59,8 +59,8 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 - Normes d'Alain :
   - aucun commentaire dans le code ;
   - aucun `style=` (CSP à nonce) ;
-  - un fichier CSS par composant dans `web/src/assets/css/` ;
-  - charte `docs/standards/design-v2.md` et socle `docs/standards/socle-front-v2.md` ;
+  - un fichier CSS par composant dans `frontend/src/assets/css/` ;
+  - la charte visuelle est résumée plus bas (« Refonte visuelle ») ; `docs/standards/` a été supprimé à la demande d'Alain ;
   - pas de nouvelle dépendance sans son accord.
 - Tests front en `node --test` : les modules testés s'importent en relatif avec l'extension `.ts`. L'alias `@/` sert seulement aux imports de types. Utiliser `isApiError` et non `instanceof ApiError`.
 - Commits : `[TAG] message en anglais à l'impératif`, sans ligne d'attribution, avec un `git add` par nom de fichier. Sous Linux, le sandbox crée de faux `.bashrc`, `.mcp.json`, etc. : ne jamais les ajouter.
@@ -110,6 +110,8 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
 
 ## Décisions
 
+- **Réorganisation (2026-12-10, demande d'Alain)** : tout le Go est dans `backend/` (`api/`, `cli/`, `scripts/`, `openapi/`, `go.mod`, `.golangci.yml`, `.dockerignore`), et le front Next.js est dans `frontend/` (ex-`web/`). Le chemin du module Go ne change pas. Les commandes Go se lancent depuis `backend/` (`go -C backend …`, voir le `Makefile`). Dans les notes plus anciennes, lire `api/…` comme `backend/api/…` et `web/…` comme `frontend/…`. Le garde-fou d'Alain bloque les modifications de la session principale dans `frontend/` et `backend/` : passer par les agents front et back.
+
 - **Simplification (2026-12-10, demande d'Alain : « quelque chose de simple en localhost »)**. Ces points remplacent les notes plus anciennes sur Caddy, le HTTPS et le durcissement :
   - **Plus de Caddy ni de HTTPS** : `deploy/Caddyfile` est supprimé. Le web publie `127.0.0.1:3000` et l'API `127.0.0.1:8080`, sur le VPS uniquement.
   - Alain ouvre l'app depuis son PC avec `ssh -L 3000:localhost:3000`, puis `http://localhost:3000`. Le cookie `__Host-wt_session` (`Secure`) est accepté sur `http://localhost` par Chrome et Firefox, pas par Safari.
@@ -117,7 +119,7 @@ Fichier de reprise : un autre Claude doit pouvoir continuer avec ce fichier et `
   - Les en-têtes que posait Caddy sur `/api` (nosniff, no-store, CSP) ont disparu. C'est accepté, car l'app n'est joignable qu'en local.
   - L'agent utilise `WT_URL=http://127.0.0.1:8080` : `wt` accepte `http://` en boucle locale. Plus aucun certificat à installer.
   - `make up` ajoute `--remove-orphans`, ce qui supprime l'ancien conteneur Caddy lors de la migration.
-  - **CI allégée** : le job des images (build, Trivy, GHCR) est retiré. Restent go, web et gen.
+  - **Plus de CI** : `.github/` a été supprimé à la demande d'Alain. Les contrôles se font en local avec `make lint` et `make test`.
   - **Sécurité avancée retirée** : plus d'unité systemd durcie, plus de fichier de secrets dans `/etc`, plus de règle nft. On garde :
     - un jeton de l'agent avec 4 scopes ;
     - des permissions fines pour Claude, avec `expire` seulement le soir ;
@@ -132,7 +134,7 @@ Règles de travail (priment sur SPEC §0 et la consigne v2, choix d'Alain du 202
 - Le travail v1 non commité qui restait sur `main` a été commité sur `main` avant la création de `v2` (4 commits, non poussés).
 - Ne jamais toucher à la VM 107 ni à la base de prod v1. Le test d'import v1 utilise une base SQLite créée avec le schéma de `backend/db.py` (sur `main`).
 - Suppressions : uniquement avec l'accord d'Alain, une par une.
-- Code Go → agent `back`, code front → agent `front`, Docker/CI/Makefile → agent `infra` (un hook bloque les écritures directes de Claude sur `.go`/`.tsx`).
+- Code Go → agent `back`, code front → agent `front`, Docker et Makefile → agent `infra`, qui propose seulement (un hook l'empêche d'écrire) : la session principale applique ce qui est hors de `frontend/` et `backend/` (un hook bloque les écritures directes de Claude sur `.go`/`.tsx` et dans `frontend/` et `backend/`).
 - **Code sans aucun commentaire** (demande d'Alain du 2026-12-09) : ni doc comments, ni commentaires de ligne/bloc, ni `# vX` après les SHA d'actions. Restent seulement les directives lues par les outils : `//go:generate`, `//go:embed`, `//go:build`, `//nolint`, annotations goose (`-- +goose Up`…) et sqlc (`-- name: …`), en-têtes « Code generated » des fichiers générés (non modifiés à la main). Les explications vont ici ou dans les messages de commit. golangci-lint : preset d'exclusion `comments` pour que revive ne réclame pas de doc comments. À rappeler dans chaque brief d'agent.
 
 Choix techniques :
@@ -225,7 +227,6 @@ CLI `wt` (étape 6) :
   - Postgres : `POSTGRES_USER=worktracking` reste superuser (init, `backup.sh`) ; l'API et l'import utilisent `worktracking_app` (NOSUPERUSER, propriétaire de la base), créé par `deploy/postgres-init/10-app-role.sh` **uniquement au premier démarrage** (volume vide). `pg_trgm` et `citext` sont des extensions « trusted » : le propriétaire de la base peut les créer.
   - Sauvegarde : `deploy/backup.sh` (`pg_dump -Fc`, rotation 14 jours, dumps en 600) ; unité `User=worktracking` avec `StateDirectory=worktracking-backups` (`/var/lib/worktracking-backups`), `UMask=0077`, `NoNewPrivileges=yes`. L'utilisateur doit être dans le groupe docker, donc root de fait : `deploy/` doit appartenir à root et ne pas être modifiable par d'autres. Recommandé : une copie hors VPS (chiffrée).
   - Import v1 (ponctuel) : `docker compose -f deploy/compose.yml --env-file deploy/.env run --rm --entrypoint /import-v1 -v /chemin/copie-v1.db:/in/v1.db:ro,z api -sqlite /in/v1.db` (après un premier `make up`, qui applique les migrations). Idempotent par clés naturelles (la k-ième ligne v1 d'une clé ↔ la k-ième ligne v2) ; une ligne modifiée dans v2 après import serait recréée par un second import. Les échanges v1 sans candidature sont ignorés et comptés (décision d'Alain).
-  - CI : lint, tests et vérification de la génération seulement. Le job des images (Trivy, GHCR) a été retiré lors de la simplification.
 - **Étape 9 (agent)** :
   - `claude -p` (doc vérifiée le 2026-12-10) :
     - options `--output-format json --json-schema '<schéma>' --permission-mode dontAsk --allowedTools "<liste>" --no-session-persistence` ;
@@ -314,9 +315,7 @@ Incohérences relevées dans SPEC.md :
 
 - `deploy/.env` ne contient plus que deux variables : `POSTGRES_PASSWORD` et `POSTGRES_APP_PASSWORD` (`openssl rand -hex 32`). `deploy/.env.example` (fichier d'Alain, non suivi par git) peut être réduit à ces deux lignes.
 - **Déploiement VPS** : suivre le README (« Installation sur le VPS »). Au premier `systemctl start stage-hunt.service`, vérifier dans `journalctl -u stage-hunt` qu'aucune permission n'est refusée par erreur, et que le run apparaît dans Activité.
-- Restes v1 non listés par la SPEC, gardés en attendant ton avis : `.restes-migration/` (2 fichiers de gabarit v1), et `docs/standards/backend.md` et `frontend.md`, qui décrivent la v1.
 - Optionnel : `sudo dnf install postgresql` pour avoir `psql` sur l'hôte (sinon `docker compose -f deploy/compose.dev.yml exec postgres psql -U worktracking`).
-- Question non bloquante : la norme projet front `docs/standards/frontend.md` décrit la v1 (JavaScript). La mettre à jour pour la v2 (TypeScript strict, TanStack Query, openapi-fetch) avant l'étape 7 ?
 
 ## Comment lancer
 
