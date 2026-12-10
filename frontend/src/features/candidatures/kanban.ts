@@ -26,5 +26,11 @@ export function revertStatus(
 }
 
 export function isDue(nextActionOn: string | undefined, today: string): boolean {
-  return nextActionOn !== undefined && nextActionOn <= today;
+  return actionDueState(nextActionOn, today) !== null;
+}
+
+export function actionDueState(nextActionOn: string | undefined, today: string): 'overdue' | 'today' | null {
+  if (nextActionOn === undefined) return null;
+  if (nextActionOn < today) return 'overdue';
+  return nextActionOn === today ? 'today' : null;
 }

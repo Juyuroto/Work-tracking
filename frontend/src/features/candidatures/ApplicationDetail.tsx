@@ -24,7 +24,7 @@ import { safeHttpUrl } from '@/lib/url';
 import { APPLICATION_KIND_ICONS } from '@/lib/visual';
 import ApplicationForm from './ApplicationForm';
 import { useApplication, useDeleteApplication, useLinkedOffer } from './hooks';
-import { isDue } from './kanban';
+import { actionDueState } from './kanban';
 import '@/assets/css/ApplicationDetail.css';
 
 interface BlockProps {
@@ -62,7 +62,7 @@ export default function ApplicationDetail({ id }: { id: number }) {
   const url = data?.url ? safeHttpUrl(data.url) : undefined;
   const offerUrl = offer.data ? safeHttpUrl(offer.data.url) : undefined;
   const website = company.data?.website ? safeHttpUrl(company.data.website) : undefined;
-  const due = data ? isDue(data.next_action_on, todayInParis()) : false;
+  const dueState = data ? actionDueState(data.next_action_on, todayInParis()) : null;
   const [isEditing, setIsEditing] = useState(false);
   const editRegion = useRef<HTMLDivElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -128,22 +128,24 @@ export default function ApplicationDetail({ id }: { id: number }) {
 
           <div className="application-detail__tiles">
             <StatTile label="Date d’envoi" value={data.applied_on ? formatDay(data.applied_on) : '—'} icon="Send" tone="envoyee" />
-            <StatTile label="Prochaine action" value={data.next_action_on ? formatDay(data.next_action_on) : '—'} icon={due ? 'AlarmClock' : 'CalendarClock'} tone={due ? 'warning' : 'info'}>
-              {due && <Badge tone="warning" icon="AlarmClock">À faire</Badge>}
+            <StatTile label="Prochaine action" value={data.next_action_on ? formatDay(data.next_action_on) : '—'} icon={dueState === 'overdue' ? 'TriangleAlert' : dueState ? 'AlarmClock' : 'CalendarClock'} tone={dueState === 'overdue' ? 'danger' : dueState ? 'warning' : 'info'}>
+              {dueState === 'overdue' && <Badge tone="danger" icon="TriangleAlert">En retard</Badge>}
+              {dueState === 'today' && <Badge tone="warning" icon="AlarmClock">À faire</Badge>}
             </StatTile>
             <StatTile label="Échanges" value={interactions.data?.length} icon="MessagesSquare" tone="accent" href="#echanges" isLoading={interactions.isPending} />
           </div>
 
-          <div className="application-detail__layout">
+          {isEditing && (
+            <div className="application-detail__edit" ref={editRegion}>
+              <Block icon="Pencil" title="Modifier la candidature" wide>
+                <ApplicationForm application={data} onSaved={stopEditing} onCancel={stopEditing} />
+              </Block>
+            </div>
+          )}
+
+          <div className={isEditing ? 'application-detail__layout application-detail__layout--editing' : 'application-detail__layout'}>
+            {!isEditing && (
               <div className="application-detail__side">
-              {isEditing ? (
-                <div className="application-detail__edit" ref={editRegion}>
-                  <Block icon="Pencil" title="Modifier la candidature" wide>
-                    <ApplicationForm application={data} onSaved={stopEditing} onCancel={stopEditing} />
-                  </Block>
-                </div>
-              ) : (
-                <>
               <Block icon="CalendarClock" title="Suivi">
                 <ul className="application-block__facts">
                   <li>
@@ -225,9 +227,8 @@ export default function ApplicationDetail({ id }: { id: number }) {
                   <Missing />
                 )}
               </Block>
-                </>
-              )}
               </div>
+            )}
               <div className="application-detail__main" id="echanges">
                 <InteractionsSection scope={{ applicationId: id }} />
               </div>

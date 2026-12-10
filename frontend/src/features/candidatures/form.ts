@@ -1,6 +1,7 @@
 import type { FieldErrors } from '../../lib/api/errors.ts';
 import { optionalId, optionalText, pickEnum, requiredErrors } from '../../lib/form.ts';
 import { APPLICATION_STATUSES } from '../../lib/labels.ts';
+import { safeHttpUrl } from '../../lib/url.ts';
 import type { Application, ApplicationCreate, ApplicationKind } from '@/lib/api/types.ts';
 
 export interface ApplicationValues {
@@ -77,5 +78,8 @@ export function withLiveFields(values: ApplicationValues, initial: ApplicationVa
 }
 
 export function validateApplication(values: ApplicationValues): FieldErrors {
-  return requiredErrors(values, ['title', 'company_id']);
+  const errors = requiredErrors(values, ['title', 'company_id']);
+  const url = values.url.trim();
+  if (url !== '' && !safeHttpUrl(url)) errors.url = 'Adresse complète, avec https://';
+  return errors;
 }

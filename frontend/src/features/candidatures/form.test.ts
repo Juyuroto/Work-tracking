@@ -50,6 +50,12 @@ test('validateApplication exige intitulé et entreprise', () => {
   assert.deepEqual(validateApplication({ ...emptyApplication('3'), title: 'x' }), {});
 });
 
+test('validateApplication refuse un lien sans protocole', () => {
+  const base = { ...emptyApplication('3'), title: 'x' };
+  assert.deepEqual(validateApplication({ ...base, url: 'example.com/job' }), { url: 'Adresse complète, avec https://' });
+  assert.deepEqual(validateApplication({ ...base, url: 'https://example.com/job' }), {});
+});
+
 test('withLiveFields reprend le statut du serveur et la date d’envoi posée ailleurs si elle n’a pas été touchée', () => {
   const initial = applicationToValues({ ...application, status: 'a_postuler', applied_on: undefined });
   const live: Application = { ...application, status: 'envoyee', applied_on: '2026-12-09' };

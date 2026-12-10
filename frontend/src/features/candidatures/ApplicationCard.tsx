@@ -10,7 +10,7 @@ import { formatDay } from '@/lib/format';
 import { APPLICATION_KIND_LABELS, APPLICATION_STATUS_LABELS, APPLICATION_STATUSES } from '@/lib/labels';
 import { safeHttpUrl } from '@/lib/url';
 import { APPLICATION_KIND_ICONS } from '@/lib/visual';
-import { isDue } from './kanban';
+import { actionDueState } from './kanban';
 import '@/assets/css/ApplicationCard.css';
 
 interface ApplicationCardProps {
@@ -23,7 +23,7 @@ interface ApplicationCardProps {
 
 export default function ApplicationCard({ application, companyName, today, statusRef, onMove }: ApplicationCardProps) {
   const [target, setTarget] = useState<ApplicationStatus>(application.status);
-  const due = isDue(application.next_action_on, today);
+  const dueState = actionDueState(application.next_action_on, today);
   const offerUrl = application.url ? safeHttpUrl(application.url) : undefined;
   return (
     <article className={`application-card card card--interactive tone-${application.status}`}>
@@ -49,7 +49,12 @@ export default function ApplicationCard({ application, companyName, today, statu
       </div>
       <div className="meta-list">
         <Badge tone="neutral" icon={APPLICATION_KIND_ICONS[application.kind]} compact label={APPLICATION_KIND_LABELS[application.kind]} />
-        {due && (
+        {dueState === 'overdue' && (
+          <Badge tone="danger" icon="TriangleAlert">
+            En retard
+          </Badge>
+        )}
+        {dueState === 'today' && (
           <Badge tone="warning" icon="AlarmClock">
             À faire
           </Badge>

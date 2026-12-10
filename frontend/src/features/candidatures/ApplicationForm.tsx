@@ -100,11 +100,11 @@ export default function ApplicationForm({ application, defaultCompanyId = '', on
       </div>
       <FormFeedback errors={errors} unplaced={form.unplaced} error={form.error} isSaved={form.isSaved} savedMessage="Candidature enregistrée." />
       <div className="form-actions">
+        {onCancel && <Button onClick={onCancel}>Annuler</Button>}
+        {cancelHref && <ButtonLink href={cancelHref}>Annuler</ButtonLink>}
         <Button type="submit" variant="primary" icon="Save" pending={form.isPending} pendingLabel="Enregistrement…">
           Enregistrer
         </Button>
-        {onCancel && <Button onClick={onCancel}>Annuler</Button>}
-        {cancelHref && <ButtonLink href={cancelHref}>Annuler</ButtonLink>}
       </div>
     </form>
   );

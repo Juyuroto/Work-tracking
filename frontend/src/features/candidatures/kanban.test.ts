@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyStatus, groupByStatus, isDue, revertStatus } from './kanban.ts';
+import { actionDueState, applyStatus, groupByStatus, isDue, revertStatus } from './kanban.ts';
 import type { Application } from '../../lib/api/types.ts';
 
 function application(id: number, status: Application['status'], updatedAt: string): Application {
@@ -32,6 +32,13 @@ test('isDue compare la date de prochaine action à aujourd’hui', () => {
   assert.equal(isDue('2026-12-08', '2026-12-09'), true);
   assert.equal(isDue('2026-12-10', '2026-12-09'), false);
   assert.equal(isDue(undefined, '2026-12-09'), false);
+});
+
+test('actionDueState distingue retard, aujourd’hui et futur', () => {
+  assert.equal(actionDueState('2026-12-08', '2026-12-09'), 'overdue');
+  assert.equal(actionDueState('2026-12-09', '2026-12-09'), 'today');
+  assert.equal(actionDueState('2026-12-10', '2026-12-09'), null);
+  assert.equal(actionDueState(undefined, '2026-12-09'), null);
 });
 
 test('revertStatus ne restaure que la carte visée et seulement si elle porte encore le statut échoué', () => {
