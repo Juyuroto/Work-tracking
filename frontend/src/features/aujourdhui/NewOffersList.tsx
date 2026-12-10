@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Badge from '@/components/ui/Badge';
 import CompanyAvatar from '@/components/ui/CompanyAvatar';
 import Icon from '@/components/ui/Icon';
 import ScoreRing from '@/components/ui/ScoreRing';
@@ -33,19 +34,25 @@ export default function NewOffersList({ offers }: { offers: Offer[] }) {
               <p className="new-offers-list__company">{offer.company_name}</p>
               <ul className="new-offers-list__chips">
                 {offer.city && (
-                  <li className="new-offers-list__chip">
-                    <Icon name="MapPin" size="sm" />
-                    {offer.city}
+                  <li>
+                    <Badge tone="neutral" icon="MapPin">
+                      <span className="sr-only">Ville : </span>
+                      {offer.city}
+                    </Badge>
                   </li>
                 )}
-                <li className="new-offers-list__chip">
-                  <Icon name={OFFER_KIND_ICONS[offer.kind]} size="sm" />
-                  {OFFER_KIND_LABELS[offer.kind]}
+                <li>
+                  <Badge tone="neutral" icon={OFFER_KIND_ICONS[offer.kind]}>
+                    <span className="sr-only">Type : </span>
+                    {OFFER_KIND_LABELS[offer.kind]}
+                  </Badge>
                 </li>
                 <OfferFacts offer={offer} />
-                <li className="new-offers-list__chip">
-                  <Icon name={offerSourceIcon(offer.source)} size="sm" />
-                  {sourceLabel(offer.source)}
+                <li>
+                  <Badge tone="neutral" icon={offerSourceIcon(offer.source)}>
+                    <span className="sr-only">Source : </span>
+                    {sourceLabel(offer.source)}
+                  </Badge>
                 </li>
               </ul>
               {offer.score_reason && <p className="new-offers-list__reason clamp-2">{offer.score_reason}</p>}

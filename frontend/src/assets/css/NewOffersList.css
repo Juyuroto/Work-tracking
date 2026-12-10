@@ -54,14 +54,6 @@
   list-style: none;
 }
 
-.new-offers-list__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
 .new-offers-list__reason {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
