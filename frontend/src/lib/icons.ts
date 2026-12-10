@@ -3,7 +3,7 @@ export const ICON_NAMES = [
   'PenLine', 'Send', 'BellRing', 'CalendarClock', 'PartyPopper', 'CircleX', 'Hourglass',
   'Sparkles', 'BookmarkCheck', 'EyeOff', 'CalendarX',
   'ArrowDown', 'Minus', 'ArrowUp', 'Star', 'CircleDashed',
-  'GraduationCap', 'Briefcase', 'FileText', 'Building', 'HousePlus', 'House', 'MapPin', 'Calendar', 'Timer', 'Clock',
+  'GraduationCap', 'Award', 'Briefcase', 'FileText', 'Building', 'HousePlus', 'House', 'MapPin', 'Calendar', 'Timer', 'Clock',
   'Mail', 'Phone', 'MessagesSquare', 'Ticket', 'CircleEllipsis',
   'Plus', 'Pencil', 'Trash2', 'Check', 'X', 'ArrowRight', 'ArrowLeft', 'ChevronRight', 'ChevronLeft', 'ChevronDown',
   'MoveRight', 'ExternalLink', 'Copy', 'RotateCw', 'SlidersHorizontal', 'Eye', 'Save', 'Link', 'KeyRound', 'Bell', 'AlarmClock',
