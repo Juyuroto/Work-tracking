@@ -1,0 +1,291 @@
+.candidature-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.candidature-page__statut {
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.candidature-page__erreur {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.candidature-page__atelier {
+  display: grid;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.candidature-page__lettre,
+.candidature-page__envoi {
+  min-width: 0;
+}
+
+.candidature-section-titre {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.candidature-etapes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+}
+
+.candidature-etapes__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+.candidature-etapes__item + .candidature-etapes__item::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--control-height-small) / 2);
+  right: 50%;
+  width: 100%;
+  height: var(--border-width-strong);
+  background: var(--color-divider);
+}
+
+.candidature-etapes__item.is-fait + .candidature-etapes__item::before,
+.candidature-etapes__item.is-courant::before {
+  background: var(--color-success);
+}
+
+.candidature-etapes__pastille {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-small);
+  height: var(--control-height-small);
+  border: var(--border-width-strong) solid var(--color-divider);
+  border-radius: var(--radius-round);
+  background: var(--color-card);
+  font-weight: var(--font-weight-bold);
+}
+
+.is-fait .candidature-etapes__pastille {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-card);
+}
+
+.is-courant .candidature-etapes__pastille {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.is-courant,
+.is-fait {
+  color: var(--color-text);
+}
+
+.is-courant .candidature-etapes__libelle {
+  font-weight: var(--font-weight-bold);
+}
+
+.candidature-offre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.candidature-offre__entete {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.candidature-offre__texte {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.candidature-offre__titre {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.candidature-offre__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.candidature-offre__description summary {
+  width: fit-content;
+  color: var(--color-accent);
+  cursor: pointer;
+  font-weight: var(--font-weight-bold);
+}
+
+.candidature-offre__description summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.candidature-offre__description p {
+  margin-top: var(--space-2);
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.candidature-choix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.candidature-choix__entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.candidature-choix__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.candidature-choix__liste {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.candidature-choix__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--duration-base) var(--ease), border-color var(--duration-base) var(--ease);
+}
+
+.candidature-choix__option:hover {
+  background: var(--color-hover);
+}
+
+.candidature-choix__option:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.candidature-choix__option[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.candidature-choix__texte {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.candidature-choix__titre {
+  overflow: hidden;
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.candidature-choix__statut {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-field);
+  font-size: var(--font-size-xs);
+}
+
+@media (min-width: 768px) {
+  .candidature-page {
+    gap: var(--space-4);
+  }
+
+  .candidature-etapes {
+    padding: var(--space-4);
+    font-size: var(--font-size-base);
+  }
+
+  .candidature-choix__liste {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .candidature-page__atelier {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: var(--space-4);
+  }
+
+  .candidature-page__envoi {
+    position: sticky;
+    top: calc(var(--topnav-height) + var(--space-4));
+  }
+}
+
+@media (min-width: 1280px) {
+  .candidature-page__atelier {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-fait .candidature-etapes__pastille {
+    animation: candidature-pop 300ms var(--ease);
+  }
+
+  .is-courant .candidature-etapes__pastille {
+    animation: candidature-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes candidature-pop {
+  from {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+}
+
+@keyframes candidature-pulse {
+  50% {
+    box-shadow: 0 0 0 6px var(--color-accent-soft);
+  }
+}

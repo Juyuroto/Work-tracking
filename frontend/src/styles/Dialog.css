@@ -29,6 +29,10 @@
   max-width: var(--dialog-width-small);
 }
 
+.dialog--large {
+  max-width: var(--dialog-width-large);
+}
+
 .dialog__header {
   display: flex;
   align-items: center;

@@ -51,4 +51,34 @@ export const api = {
 
   annulerRecherche: () =>
     request('/recherche/annuler', "Erreur lors de l'annulation de la recherche.", { method: 'POST' }),
+
+  fetchProfil: (signal) => request('/profil', 'Erreur lors du chargement du profil.', { signal }),
+
+  saveProfil: (data) =>
+    request('/profil', 'Erreur lors de la sauvegarde du profil.', withBody('PUT', data)),
+
+  uploadCv: (file) =>
+    request(`/profil/cv?nom=${encodeURIComponent(file.name)}`, "Erreur lors de l'envoi du CV.", {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/pdf' },
+      body: file,
+    }),
+
+  fetchLettre: (offreId, signal) =>
+    request(`/offres/${offreId}/lettre`, 'Erreur lors du chargement de la lettre.', { signal }),
+
+  demanderLettre: (offreId) =>
+    request(`/offres/${offreId}/lettre`, 'Erreur lors de la demande de la lettre.', { method: 'POST' }),
+
+  saveLettre: (offreId, data) =>
+    request(`/offres/${offreId}/lettre`, 'Erreur lors de la sauvegarde de la lettre.', withBody('PUT', data)),
+
+  envoyerCandidature: (offreId, data) =>
+    request(`/offres/${offreId}/envoyer`, "Erreur lors de l'envoi de la candidature.", withBody('POST', data)),
+}
+
+export const fichiers = {
+  cvOrigine: `${API_BASE_URL}/profil/cv`,
+  lettrePdf: (id) => `${API_BASE_URL}/offres/${id}/lettre.pdf`,
+  cvPdf: (id) => `${API_BASE_URL}/offres/${id}/cv.pdf`,
 }

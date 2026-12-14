@@ -23,6 +23,12 @@ const CHEMINS = {
   mail: <path d="M3 6h18v12H3zM3 7l9 6 9-6" />,
   telephone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z" />,
   eclair: <path d="M13 3L5 13h6l-1 8 8-10h-6z" />,
+  lettre: <path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7" />,
+  envoyer: <path d="M21 3L3 10.5l7 3 3 7zM10 13.5L21 3" />,
+  etincelle: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" />,
+  televerser: <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />,
+  coche: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  pdf: <path d="M6 3h9l4 4v14H6zM15 3v4h4M8.5 17v-4h1.5a1.2 1.2 0 0 1 0 2.4H8.5" />,
 }
 
 export default function Icon({ name, size, className = '' }) {

@@ -6,7 +6,7 @@ import '../styles/Dialog.css'
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
-export default function Dialog({ title, onClose, children, footer, role = 'dialog', petite = false }) {
+export default function Dialog({ title, onClose, children, footer, role = 'dialog', petite = false, large = false }) {
   const titleId = useId()
   const boxRef = useRef(null)
   const contentRef = useRef(null)
@@ -64,7 +64,7 @@ export default function Dialog({ title, onClose, children, footer, role = 'dialo
         role={role}
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`dialog${petite ? ' dialog--petite' : ''}`}
+        className={`dialog${petite ? ' dialog--petite' : ''}${large ? ' dialog--large' : ''}`}
         onKeyDown={handleKeyDown}
       >
         <div className="dialog__header">

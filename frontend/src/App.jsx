@@ -1,25 +1,34 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import TopNav from './components/TopNav'
 import OffresPage from './pages/OffresPage'
 import ContactsPage from './pages/ContactsPage'
+import CandidaturePage from './pages/CandidaturePage'
 import './styles/App.css'
 
 const ENTREES = [
   { route: 'offres', libelle: 'Offres', icone: 'offres', Page: OffresPage },
   { route: 'contacts', libelle: 'Contacts', icone: 'contacts', Page: ContactsPage },
+  { route: 'candidature', libelle: 'Candidature', icone: 'lettre', Page: CandidaturePage },
 ]
 
-const lireRoute = () =>
-  ENTREES.find((entree) => `#/${entree.route}` === window.location.hash) ?? ENTREES[0]
+const lireRoute = () => {
+  const [route, param = ''] = window.location.hash.replace(/^#\//, '').split('/')
+  const entree = ENTREES.find((e) => e.route === route)
+  return { ...(entree ?? ENTREES[0]), param: entree ? param : '' }
+}
 
 export default function App() {
   const [entree, setEntree] = useState(lireRoute)
   const [filtre, setFiltre] = useState('')
 
+  const routeCourante = useRef(entree.route)
+
   useEffect(() => {
     const onHashChange = () => {
-      setEntree(lireRoute())
-      setFiltre('')
+      const suivante = lireRoute()
+      setEntree(suivante)
+      if (suivante.route !== routeCourante.current) setFiltre('')
+      routeCourante.current = suivante.route
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -27,7 +36,7 @@ export default function App() {
 
   useEffect(() => {
     document.title = `${entree.libelle} – Work-Tracking`
-  }, [entree])
+  }, [entree.libelle])
 
   const { Page } = entree
 
@@ -41,7 +50,7 @@ export default function App() {
       </a>
       <TopNav entrees={ENTREES} active={entree.route} filtre={filtre} onFiltre={setFiltre} />
       <main id="contenu" className="app__main" tabIndex={-1}>
-        <Page filtre={filtre} />
+        <Page filtre={filtre} param={entree.param} />
       </main>
     </>
   )

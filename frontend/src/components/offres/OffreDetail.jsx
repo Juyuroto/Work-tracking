@@ -75,6 +75,9 @@ export default function OffreDetail({ offre, enDialog, onStatut, onNotes, onSupp
             Voir l'annonce
           </Button>
         )}
+        <Button href={`#/candidature/${offre.id}`} icon="lettre">
+          Préparer ma candidature
+        </Button>
         <Field
           as="select"
           label="Statut"
