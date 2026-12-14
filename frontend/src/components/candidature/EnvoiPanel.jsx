@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Button from '../Button'
 import Card from '../Card'
 import ConfirmDialog from '../ConfirmDialog'
@@ -7,10 +7,15 @@ import Field from '../Field'
 import Icon from '../Icon'
 import { api, fichiers } from '../../services/api'
 import { dateRelative } from '../../utils/format'
+import Historique from './Historique'
+import Reponses from './Reponses'
 import '../../styles/EnvoiPanel.css'
 
 const OBJET_MAX = 200
 const CORPS_MAX = 5000
+const DELAI_BROUILLON = 800
+const RELANCES_MAX = 2
+const JOUR_MS = 86_400_000
 const EMAIL_VALIDE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const EMAIL_DANS_TEXTE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/
 
@@ -39,6 +44,20 @@ function corpsParDefaut(offre, profil) {
     'Je reste à votre disposition pour échanger à ce sujet.',
     `Cordialement,\n${profil?.nom ?? ''}`.trim(),
   ].join('\n\n')
+}
+
+function corpsRelance(offre, profil) {
+  return [
+    'Bonjour,',
+    `Je me permets de revenir vers vous au sujet de ma candidature pour le poste « ${offre.titre} » au sein de ${offre.entreprise}.`,
+    "Auriez-vous eu l'occasion de l'examiner ? Ma motivation reste entière et je serais ravi d'échanger avec vous.",
+    `Cordialement,\n${profil?.nom ?? ''}`.trim(),
+  ].join('\n\n')
+}
+
+function heure(iso) {
+  const date = iso ? new Date(iso) : new Date()
+  return (Number.isNaN(date.getTime()) ? new Date() : date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
 
 function contactsClasses(contacts, entreprise) {
@@ -84,11 +103,21 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const [apercu, setApercu] = useState(null)
   const [erreur, setErreur] = useState('')
   const [succes, setSucces] = useState(null)
+  const [candidature, setCandidature] = useState(null)
+  const [modeRelance, setModeRelance] = useState(false)
+  const [brouillon, setBrouillon] = useState({ etat: 'repos' })
+  const [vuesEnCours, setVuesEnCours] = useState(false)
+  const timer = useRef(null)
+  const enAttente = useRef(false)
+  const courant = useRef(null)
 
   if (saisie.offreId !== offre.id) {
     setSaisie({ offreId: offre.id })
     setPhase('repos')
     setErreur('')
+    setCandidature(null)
+    setModeRelance(false)
+    setBrouillon({ etat: 'repos' })
   }
 
   const { meme, autres } = contactsClasses(contacts, offre.entreprise)
@@ -102,7 +131,6 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const adresseManquante = !aDefaut && !EMAIL_VALIDE.test(a.trim())
   const objet = saisie.objet ?? objetParDefaut(offre)
   const corps = saisie.corps ?? corpsParDefaut(offre, profil)
-  const modifier = (champ) => (e) => setSaisie((s) => ({ ...s, [champ]: e.target.value }))
 
   const expediteur = profil?.expediteur
   const lettrePrete = lettre?.statut === 'prete' && Boolean(lettre.lettre?.trim())
@@ -117,6 +145,71 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const nomLettre = `Lettre de motivation – ${offre.entreprise}.pdf`
   const nomCv = cv === 'origine' ? (profil?.cv_nom || 'CV.pdf') : `CV adapté – ${profil?.nom ?? 'candidat'}.pdf`
 
+  const envois = candidature?.envois ?? []
+  const reponses = candidature?.reponses ?? []
+  const relancesFaites = envois.filter((e) => e.relance).length
+  const relance = modeRelance && envois.length > 0
+  const reponseHumaine = reponses.some((r) => !r.automatique)
+  const joursSansReponse = envois.length ? Math.max(0, Math.floor((Date.now() - new Date(envois[envois.length - 1].le)) / JOUR_MS)) : 0
+  const afficherRappel = Boolean(candidature?.a_relancer) && !reponseHumaine && relancesFaites < RELANCES_MAX && !relance
+
+  useEffect(() => {
+    courant.current = { offreId: offre.id, a, objet, corps, cv }
+  })
+
+  const sauver = useCallback(() => {
+    clearTimeout(timer.current)
+    if (!enAttente.current || !courant.current) return
+    enAttente.current = false
+    const { offreId, a: dest, objet: sujet, corps: texte, cv: choix } = courant.current
+    setBrouillon({ etat: 'envoi' })
+    api
+      .saveBrouillon(offreId, { a: dest.trim(), objet: sujet, corps: texte, cv: choix })
+      .then((c) => {
+        if (courant.current?.offreId !== offreId) return
+        setBrouillon({ etat: 'ok', heure: heure(c?.brouillon?.maj_le) })
+      })
+      .catch((e) => {
+        if (courant.current?.offreId !== offreId) return
+        setBrouillon({ etat: 'erreur', message: e.message || "Le brouillon n'a pas pu être enregistré." })
+      })
+  }, [])
+
+  const maj = useCallback(
+    (patch) => {
+      setSaisie((s) => ({ ...s, ...patch }))
+      enAttente.current = true
+      clearTimeout(timer.current)
+      timer.current = setTimeout(sauver, DELAI_BROUILLON)
+    },
+    [sauver],
+  )
+  const modifier = (champ) => (e) => maj({ [champ]: e.target.value })
+
+  useEffect(() => {
+    let annule = false
+    api
+      .fetchCandidature(offre.id)
+      .then((c) => {
+        if (annule) return
+        setCandidature(c)
+        const b = c?.brouillon
+        if (b && !enAttente.current) {
+          setSaisie({ offreId: offre.id, a: b.a, objet: b.objet, corps: b.corps, cv: b.cv })
+          setModeRelance((c.envois ?? []).length > 0)
+          setBrouillon({ etat: 'ok', heure: heure(b.maj_le) })
+        }
+      })
+      .catch(() => {})
+    const fermer = () => sauver()
+    window.addEventListener('pagehide', fermer)
+    return () => {
+      annule = true
+      window.removeEventListener('pagehide', fermer)
+      sauver()
+    }
+  }, [offre.id, sauver])
+
   const manques = []
   if (!expediteur) manques.push('envoi non configuré')
   if (lettre?.statut === 'demandee' || lettre?.statut === 'en_cours') manques.push("la lettre est en cours d'écriture")
@@ -128,9 +221,31 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   if (!corps.trim()) manques.push('le message')
 
   const envoyee = lettre?.envoyee_le && !(succes && succes.offreId === offre.id)
-  const dejaEnvoyee = Boolean(lettre?.envoyee_le) || succes?.offreId === offre.id
+  const dejaEnvoyee = Boolean(lettre?.envoyee_le) || succes?.offreId === offre.id || envois.length > 0
   const enCours = phase === 'envoi'
-  const libelleBouton = dejaEnvoyee ? 'Renvoyer' : 'Envoyer'
+  const libelleBouton = relance ? 'Envoyer la relance' : dejaEnvoyee ? 'Renvoyer' : 'Envoyer'
+
+  const preparerRelance = () => {
+    const premier = envois[0]
+    maj({
+      a: premier.a,
+      objet: `Re: ${premier.objet}`.slice(0, OBJET_MAX),
+      corps: corpsRelance(offre, profil),
+    })
+    setModeRelance(true)
+    setSucces(null)
+  }
+
+  const marquerVues = async () => {
+    setVuesEnCours(true)
+    try {
+      setCandidature(await api.marquerReponsesVues(offre.id))
+    } catch (e) {
+      setErreur(e.message || 'Impossible de marquer les réponses comme lues.')
+    } finally {
+      setVuesEnCours(false)
+    }
+  }
 
   const demander = (e) => {
     e.preventDefault()
@@ -141,9 +256,20 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
     setPhase('envoi')
     setErreur('')
     setSucces(null)
+    clearTimeout(timer.current)
+    enAttente.current = false
     try {
-      const resultat = await api.envoyerCandidature(offre.id, { a: a.trim(), objet: objet.trim(), corps, cv })
+      const resultat = await api.envoyerCandidature(offre.id, {
+        a: a.trim(),
+        objet: objet.trim(),
+        corps,
+        cv,
+        ...(relance && { relance: true }),
+      })
       setSucces({ ...resultat, offreId: offre.id })
+      setModeRelance(false)
+      setBrouillon({ etat: 'repos' })
+      api.fetchCandidature(offre.id).then(setCandidature).catch(() => {})
       setPhase('repos')
       onEnvoye?.(resultat)
     } catch (e) {
@@ -170,6 +296,17 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
       </div>
 
       <div className="envoi-panel__corps">
+        {reponses.length > 0 && <Reponses reponses={reponses} occupe={vuesEnCours} onVues={marquerVues} />}
+
+        {afficherRappel && (
+          <p className="envoi-panel__rappel" role="status">
+            <Icon name="envoyer" size="sm" />
+            <span>
+              Pas de réponse depuis {joursSansReponse} jour{joursSansReponse > 1 ? 's' : ''} : relance l'entreprise.
+            </span>
+          </p>
+        )}
+
         {!expediteur && (
           <p className="envoi-panel__bandeau-info envoi-panel__bandeau-info--alerte">
             Envoi non configuré sur le serveur (variables SMTP_HOST, SMTP_USER, SMTP_PASSWORD dans le .env du serveur).
@@ -209,6 +346,14 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
               {dateRelative(lettre.envoyee_le) ? ` (${dateRelative(lettre.envoyee_le)})` : ''}.
             </span>
           </p>
+        )}
+
+        {envois.length > 0 && (
+          <Historique
+            envois={envois}
+            peutRelancer={!relance && !reponseHumaine && relancesFaites < RELANCES_MAX}
+            onRelance={preparerRelance}
+          />
         )}
 
         <form className="envoi-panel__form" onSubmit={demander} noValidate>
@@ -287,7 +432,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
                         name="envoi-panel-cv"
                         className="visually-hidden"
                         checked={cv === valeur}
-                        onChange={() => setSaisie((s) => ({ ...s, cv: valeur }))}
+                        onChange={() => maj({ cv: valeur })}
                       />
                       <span>{libelle}</span>
                     </label>
@@ -312,6 +457,12 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
             </p>
           )}
 
+          <p className="envoi-panel__brouillon" aria-live="polite">
+            {brouillon.etat === 'envoi' && 'Enregistrement…'}
+            {brouillon.etat === 'ok' && `Brouillon enregistré à ${brouillon.heure}`}
+            {brouillon.etat === 'erreur' && brouillon.message}
+          </p>
+
           <Button
             type="submit"
             icon="envoyer"
@@ -325,7 +476,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
 
       {phase === 'confirmation' && (
         <ConfirmDialog
-          title={dejaEnvoyee ? 'Renvoyer la candidature ?' : 'Envoyer la candidature ?'}
+          title={relance ? 'Envoyer la relance ?' : dejaEnvoyee ? 'Renvoyer la candidature ?' : 'Envoyer la candidature ?'}
           confirmLabel={libelleBouton}
           danger={false}
           onCancel={() => setPhase('repos')}

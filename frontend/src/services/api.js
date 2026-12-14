@@ -87,6 +87,18 @@ export const api = {
 
   envoyerCandidature: (offreId, data) =>
     request(`/offres/${offreId}/envoyer`, "Erreur lors de l'envoi de la candidature.", withBody('POST', data)),
+
+  fetchCandidatures: (signal) =>
+    request('/candidatures', 'Erreur lors du chargement des candidatures.', { signal }),
+
+  fetchCandidature: (offreId, signal) =>
+    request(`/offres/${offreId}/candidature`, 'Erreur lors du chargement de la candidature.', { signal }),
+
+  saveBrouillon: (offreId, data) =>
+    request(`/offres/${offreId}/candidature/brouillon`, 'Erreur lors de la sauvegarde du brouillon.', withBody('PUT', data)),
+
+  marquerReponsesVues: (offreId) =>
+    request(`/offres/${offreId}/candidature/reponses/vues`, 'Erreur lors du marquage des réponses.', { method: 'POST' }),
 }
 
 export const fichiers = {
