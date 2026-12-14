@@ -64,7 +64,6 @@ Si `API_PORT` change, ajouter `Environment=WT_URL=http://127.0.0.1:<port>` à `s
 ```sh
 cd backend && python -m venv .venv && .venv/bin/pip install -r requirements.txt
 DATA_DIR=./data .venv/bin/uvicorn main:app --reload --port 8000
-.venv/bin/python -m unittest
 
 cd frontend && npm install && npm run dev
 npm test
