@@ -8,6 +8,51 @@ from fastapi import HTTPException
 
 VERROU = threading.Lock()
 
+MAIL_OBJET = "Candidature – {Type} – {poste}"
+MAIL_CORPS = (
+    "Bonjour,\n\nDans le cadre de ma recherche {de_type}, je vous adresse ma candidature pour le poste « {poste} » "
+    "au sein de {entreprise}.\n\nVous trouverez ci-joint mon CV ainsi que ma lettre de motivation.\n\n"
+    "Je reste à votre disposition pour échanger à ce sujet.\n\nCordialement,\n{nom}"
+)
+MAIL_RELANCE = (
+    "Bonjour,\n\nJe me permets de revenir vers vous au sujet de ma candidature pour le poste « {poste} » "
+    "au sein de {entreprise}.\n\nAuriez-vous eu l'occasion de l'examiner ? Ma motivation reste entière et je serais "
+    "ravi d'échanger avec vous.\n\nCordialement,\n{nom}"
+)
+
+
+def relance_jours_defaut() -> int:
+    try:
+        return min(60, max(1, int(os.environ.get("RELANCE_JOURS") or 7)))
+    except ValueError:
+        return 7
+
+
+def parametres_defaut() -> dict:
+    return {
+        "sources": [
+            {"nom": nom, "url": url, "active": True}
+            for nom, url in (
+                ("France Travail", "francetravail.fr"),
+                ("APEC", "apec.fr"),
+                ("Welcome to the Jungle", "welcometothejungle.com"),
+                ("HelloWork", "hellowork.com"),
+                ("Jobteaser", "jobteaser.com"),
+                ("La bonne alternance", "labonnealternance.apprentissage.beta.gouv.fr"),
+            )
+        ],
+        "sources_exclues": ["linkedin.com", "indeed.com", "indeed.fr"],
+        "recherche_large": True,
+        "relance_jours": relance_jours_defaut(),
+        "relances_max": 2,
+        "modele_lettres": "sonnet",
+        "boite_active": True,
+        "boite_intervalle_min": 10,
+        "mail_objet": MAIL_OBJET,
+        "mail_corps": MAIL_CORPS,
+        "mail_relance": MAIL_RELANCE,
+    }
+
 DEFAUTS = {
     "offres.json": list,
     "contacts.json": list,
@@ -21,6 +66,7 @@ DEFAUTS = {
     },
     "lettres.json": dict,
     "candidatures.json": dict,
+    "parametres.json": parametres_defaut,
     "recherche.json": lambda: {
         "domaine": "",
         "type": "les_deux",

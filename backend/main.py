@@ -31,6 +31,7 @@ from modeles import (
     OffreAgent,
     OffreManuelle,
     OffreModif,
+    ParametresEntree,
     PasseEntree,
     RechercheEntree,
     normaliser_url,
@@ -154,6 +155,21 @@ def supprimer_contact(identifiant: str):
     return Response(status_code=204)
 
 
+def vue_parametres() -> dict:
+    return {**stockage.lire("parametres.json"), "defauts": stockage.parametres_defaut()}
+
+
+@app.get("/api/parametres")
+def lire_parametres():
+    return vue_parametres()
+
+
+@app.put("/api/parametres")
+def modifier_parametres(entree: ParametresEntree):
+    stockage.modifier("parametres.json", lambda parametres: parametres.update(entree.model_dump(exclude_none=True)))
+    return vue_parametres()
+
+
 @app.get("/api/recherche")
 def lire_recherche():
     return stockage.lire("recherche.json")
@@ -267,9 +283,6 @@ def enregistrer_passe(entree: PasseEntree):
     stockage.modifier("offres.json", action_offres)
     stockage.modifier("recherche.json", action_recherche)
     return {"ajoutees": ajoutees, "ignorees": len(entree.offres) - ajoutees}
-
-
-RELANCES_MAX = 2
 
 
 def candidature_vide() -> dict:
@@ -759,7 +772,7 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
         relances = sum(1 for e in candidature["envois"] if e["relance"])
         candidature["relance_le"] = (
             (datetime.fromisoformat(envoyee_le) + timedelta(days=boite.jours_relance())).isoformat()
-            if relances < RELANCES_MAX else None
+            if relances < boite.relances_max() else None
         )
         ajouter_evenement(candidature, "relance" if entree.relance else "envoi", f"À {entree.a}", envoyee_le)
 
@@ -782,6 +795,7 @@ def prendre_demande_lettre():
     expirer_lettres_orphelines()
     offres = {o["id"]: o for o in stockage.lire("offres.json")}
     profil = stockage.lire("profil.json")
+    modele_ia = stockage.lire("parametres.json")["modele_lettres"]
 
     def action(lettres):
         limite = datetime.now(timezone.utc) - DELAI_AGENT_MORT
@@ -811,6 +825,7 @@ def prendre_demande_lettre():
                 "jeton": entree["jeton"],
                 "date": documents.date_en_francais(datetime.now().date()),
                 "nom": profil["nom"],
+                "modele_ia": modele_ia,
                 "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "teletravail", "description", "url")},
                 "lettre_modele": entree["lettre_modele"],
                 "cv_modele": "\n".join(f"B{n}: {t}" for n, t in enumerate(textes, 1)) if textes else entree["cv_modele"],

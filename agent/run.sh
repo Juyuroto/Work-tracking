@@ -31,6 +31,22 @@ recherche=$(curl -fsS -m 15 "$WT_URL/api/recherche" | jq -c '{domaine, type, lie
 jq -e '.domaine | test("\\S")' >/dev/null <<<"$recherche" || echec "Aucun domaine renseigné dans l'app."
 connues=$(curl -fsS -m 30 "$WT_URL/api/offres" | jq -c '[.[:300][].url]') || echec "Lecture des offres impossible."
 
+FILTRE_PARAMETRES='{
+  sources: [(.sources // [
+    {nom: "France Travail", url: "francetravail.fr", active: true},
+    {nom: "APEC", url: "apec.fr", active: true},
+    {nom: "Welcome to the Jungle", url: "welcometothejungle.com", active: true},
+    {nom: "HelloWork", url: "hellowork.com", active: true},
+    {nom: "Jobteaser", url: "jobteaser.com", active: true},
+    {nom: "La bonne alternance", url: "labonnealternance.apprentissage.beta.gouv.fr", active: true}
+  ])[] | select(.active) | {nom, url}],
+  sources_exclues: (.sources_exclues // ["linkedin.com", "indeed.com", "indeed.fr"]),
+  recherche_large: (if .recherche_large == null then true else .recherche_large end)
+}'
+parametres=$(curl -fsS -m 15 "$WT_URL/api/parametres" 2>/dev/null | jq -c "$FILTRE_PARAMETRES" 2>/dev/null) ||
+  parametres=$(jq -nc "{} | $FILTRE_PARAMETRES")
+recherche=$(jq -c --argjson p "$parametres" '. + $p' <<<"$recherche")
+
 consigne=$(jq -rn --argjson r "$recherche" --argjson u "$connues" \
   '"Fais une passe de veille en suivant CLAUDE.md.\n\nRecherche :\n\($r)\n\nURL déjà connues, à ne pas renvoyer :\n\($u)"')
 

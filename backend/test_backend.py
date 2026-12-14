@@ -30,6 +30,7 @@ from modeles import (
     LettreEntree,
     OffreManuelle,
     OffreModif,
+    ParametresEntree,
     PasseEntree,
     ProfilEntree,
     normaliser_url,
@@ -1461,7 +1462,7 @@ class FausseImap:
         self.appels.append(("logout",))
 
 
-class TestCandidatures(Base):
+class BaseCandidatures(Base):
     def setUp(self):
         super().setUp()
         FausseImap.messages, FausseImap.instances, FausseImap.erreur = {}, [], None
@@ -1487,6 +1488,8 @@ class TestCandidatures(Base):
     def candidature(self, identifiant=None):
         return main.lire_candidature_offre(identifiant or self.id)
 
+
+class TestCandidatures(BaseCandidatures):
     def test_brouillon(self):
         vide = self.candidature()
         self.assertEqual((vide["brouillon"], vide["envois"], vide["reponses"], vide["evenements"], vide["relance_le"], vide["etape"]), (None, [], [], [], None, "a_preparer"))
@@ -1726,6 +1729,111 @@ class TestCandidatures(Base):
     def test_activite_boite(self):
         with mock.patch.dict(os.environ, ENV_IMAP):
             self.assertTrue(main.lire_activite()["boite"]["active"])
+
+
+class TestParametres(BaseCandidatures):
+    def maj(self, **champs):
+        return main.modifier_parametres(ParametresEntree(**champs))
+
+    def test_defauts(self):
+        p = main.lire_parametres()
+        self.assertEqual(p["defauts"]["sources"], p["sources"])
+        self.assertEqual(len(p["sources"]), 6)
+        self.assertTrue(all(s["active"] for s in p["sources"]))
+        self.assertEqual(p["sources_exclues"], ["linkedin.com", "indeed.com", "indeed.fr"])
+        self.assertEqual((p["relance_jours"], p["relances_max"], p["modele_lettres"]), (7, 2, "sonnet"))
+        self.assertEqual((p["recherche_large"], p["boite_active"], p["boite_intervalle_min"]), (True, True, 10))
+        self.assertIn("{poste}", p["mail_objet"])
+        with mock.patch.dict(os.environ, {"RELANCE_JOURS": "4"}):
+            self.assertEqual(main.lire_parametres()["relance_jours"], 4)
+
+    def test_put_partiel(self):
+        p = self.maj(relances_max=0)
+        self.assertEqual((p["relances_max"], p["relance_jours"], len(p["sources"])), (0, 7, 6))
+        p = self.maj(recherche_large=False, modele_lettres="opus")
+        self.assertEqual((p["relances_max"], p["recherche_large"], p["modele_lettres"]), (0, False, "opus"))
+        self.assertEqual(main.lire_parametres()["modele_lettres"], "opus")
+        self.assertEqual(self.maj(sources=[], sources_exclues=[])["sources"], [])
+        self.assertEqual(main.lire_parametres()["defauts"]["relances_max"], 2)
+
+    def test_normalisation_et_doublons(self):
+        p = self.maj(
+            sources=[{"nom": " Un ", "url": "HTTPS://www.Exemple.FR/Emploi/", "active": False}],
+            sources_exclues=["http://WWW.Mauvais.com/", "mauvais.com", "autre.fr"],
+        )
+        self.assertEqual(p["sources"], [{"nom": "Un", "url": "exemple.fr/Emploi".lower(), "active": False}])
+        self.assertEqual(p["sources_exclues"], ["mauvais.com", "autre.fr"])
+        deux = [{"nom": "A", "url": "a.fr", "active": True}, {"nom": "B", "url": "https://www.a.fr/", "active": True}]
+        with self.assertRaises(ValidationError):
+            self.maj(sources=deux)
+
+    def test_validations(self):
+        source = {"nom": "A", "url": "a.fr", "active": True}
+        invalides = [
+            {"sources": [{**source, "nom": ""}]},
+            {"sources": [{**source, "nom": "x" * 81}]},
+            {"sources": [{**source, "nom": "a\nb"}]},
+            {"sources": [{**source, "url": "pas un domaine"}]},
+            {"sources": [{**source, "url": "a.fr/" + "x" * 200}]},
+            {"sources": [{**source, "url": "a.fr?x=1"}]},
+            {"sources": [{**source, "active": "oui"}]},
+            {"sources": [{"nom": f"s{i}", "url": f"s{i}.fr", "active": True} for i in range(51)]},
+            {"sources_exclues": [f"s{i}.fr" for i in range(51)]},
+            {"sources_exclues": ["localhost"]},
+            {"relance_jours": 0}, {"relance_jours": 61}, {"relance_jours": "7"},
+            {"relances_max": 6}, {"relances_max": -1},
+            {"modele_lettres": "haiku"},
+            {"boite_intervalle_min": 4}, {"boite_intervalle_min": 121},
+            {"boite_active": "non"},
+            {"mail_objet": "a\nb"}, {"mail_objet": "x" * 301},
+            {"mail_corps": "x" * 5001}, {"mail_relance": "x" * 5001},
+        ]
+        for mauvais in invalides:
+            with self.assertRaises(ValidationError, msg=str(mauvais)[:80]):
+                self.maj(**mauvais)
+        self.assertEqual(main.lire_parametres()["relance_jours"], 7)
+        self.maj(relance_jours=60, relances_max=5, boite_intervalle_min=5, mail_objet="x" * 300, mail_corps="x" * 5000)
+
+    def test_relances_suivent_les_parametres(self):
+        self.maj(relance_jours=3, relances_max=1)
+        self.lettre_prete()
+        self.envoyer()
+        c = self.candidature()
+        self.assertEqual(datetime.fromisoformat(c["relance_le"]), datetime.fromisoformat(c["envois"][0]["le"]) + timedelta(days=3))
+        self.envoyer(relance=True)
+        self.assertIsNone(self.candidature()["relance_le"])
+        self.maj(relances_max=0)
+        autre = main.ajouter_offre(OffreManuelle(**offre(url="https://exemple.fr/2", entreprise="B")))["id"]
+        self.lettre_prete(autre)
+        self.envoyer(autre)
+        self.assertIsNone(self.candidature(autre)["relance_le"])
+
+    def test_boite_desactivee(self):
+        self.lettre_prete()
+        self.envoyer()
+        self.maj(boite_active=False)
+        self.verifier()
+        self.assertEqual(FausseImap.instances, [])
+        with mock.patch.dict(os.environ, ENV_IMAP):
+            self.assertFalse(main.lire_activite()["boite"]["active"])
+        self.maj(boite_active=True)
+        self.verifier()
+        self.assertEqual(len(FausseImap.instances), 1)
+        with mock.patch.dict(os.environ, ENV_IMAP):
+            self.assertTrue(main.lire_activite()["boite"]["active"])
+
+    def test_intervalle_relu(self):
+        self.assertEqual(boite.intervalle(), 600)
+        self.maj(boite_intervalle_min=30)
+        self.assertEqual(boite.intervalle(), 1800)
+
+    def test_modele_ia_dans_la_demande(self):
+        self.maj(modele_lettres="opus")
+        main.demander_lettre(self.id)
+        self.assertEqual(main.prendre_demande_lettre()["modele_ia"], "opus")
+        main.demander_lettre(self.id)
+        self.maj(modele_lettres="sonnet")
+        self.assertEqual(main.prendre_demande_lettre()["modele_ia"], "sonnet")
 
 
 class TestStockage(Base):

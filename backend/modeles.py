@@ -3,7 +3,7 @@ from datetime import date
 from typing import Annotated, Any, Literal, Optional
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, BaseModel, Field, StrictBool, StrictInt, StringConstraints, field_validator
 
 TypeOffre = Literal["stage", "alternance"]
 Teletravail = Literal["", "non", "partiel", "total"]
@@ -114,6 +114,54 @@ def verifier_une_ligne(valeur: str) -> str:
     if "\n" in valeur or "\r" in valeur:
         raise ValueError("une seule ligne attendue")
     return valeur
+
+
+DOMAINE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?:/[^\s?#]*)?$")
+
+
+def normaliser_domaine(valeur: str) -> str:
+    v = re.sub(r"^[a-z][a-z0-9+.-]*://", "", valeur.strip().lower())
+    v = re.sub(r"^www\.", "", v).rstrip("/")
+    if len(v) > 200 or not DOMAINE.match(v):
+        raise ValueError("domaine invalide")
+    return v
+
+
+def normaliser_domaines(valeurs: list[str]) -> list[str]:
+    return list(dict.fromkeys(normaliser_domaine(v) for v in valeurs))
+
+
+Domaine = Annotated[texte(300), AfterValidator(normaliser_domaine)]
+UneLigne = AfterValidator(verifier_une_ligne)
+
+
+class SourceEntree(BaseModel):
+    nom: Annotated[texte(80, False), UneLigne]
+    url: Domaine
+    active: StrictBool
+
+
+class ParametresEntree(BaseModel):
+    sources: Optional[list[SourceEntree]] = Field(default=None, max_length=50)
+    sources_exclues: Optional[Annotated[list[Domaine], AfterValidator(normaliser_domaines)]] = Field(default=None, max_length=50)
+    recherche_large: Optional[StrictBool] = None
+    relance_jours: Optional[StrictInt] = Field(default=None, ge=1, le=60)
+    relances_max: Optional[StrictInt] = Field(default=None, ge=0, le=5)
+    modele_lettres: Optional[Literal["sonnet", "opus"]] = None
+    boite_active: Optional[StrictBool] = None
+    boite_intervalle_min: Optional[StrictInt] = Field(default=None, ge=5, le=120)
+    mail_objet: Optional[Annotated[texte(300), UneLigne]] = None
+    mail_corps: Optional[texte(5000)] = None
+    mail_relance: Optional[texte(5000)] = None
+
+    @field_validator("sources", mode="after")
+    @classmethod
+    def sans_doublon(cls, valeur):
+        if valeur is not None:
+            urls = [s.url for s in valeur]
+            if len(set(urls)) != len(urls):
+                raise ValueError("doublon dans les sources")
+        return valeur
 
 
 class ProfilEntree(BaseModel):

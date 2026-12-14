@@ -58,7 +58,11 @@ foreach inputs as $e ({texte: "", sortie: null};
 
 traiter() {
   local demande="$1" id jeton consigne errlog final="" attente="" dernier=0 maintenant corps rc=0 annule=0
+  local modele
   id=$(jq -r '.offre_id' <<<"$demande")
+  modele=$(jq -r '.modele_ia // empty' <<<"$demande")
+  case "$modele" in sonnet | opus) ;; *) modele="$MODELE" ;; esac
+  case "$modele" in sonnet | opus) ;; *) modele=sonnet ;; esac
   jeton=$(jq -r '.jeton' <<<"$demande")
 
   consigne=$(jq -r --rawfile regles "$REGLES" '
@@ -71,7 +75,7 @@ traiter() {
   errlog="$dossier/erreur.log"
   mkfifo "$dossier/flux"
 
-  (cd "$dossier" && exec timeout "$DELAI_MAX" claude -p "$consigne" --model "$MODELE" \
+  (cd "$dossier" && exec timeout "$DELAI_MAX" claude -p "$consigne" --model "$modele" \
     --output-format stream-json --verbose --include-partial-messages \
     --tools "" --no-session-persistence </dev/null >"$dossier/flux" 2>"$errlog") &
   pid=$!

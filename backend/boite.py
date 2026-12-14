@@ -51,18 +51,24 @@ def configuration() -> dict | None:
     return {"hote": hote, "port": port, "utilisateur": utilisateur, "mot_de_passe": mot_de_passe}
 
 
+def parametres() -> dict:
+    return stockage.lire("parametres.json")
+
+
 def intervalle() -> int:
-    try:
-        return max(60, int(os.environ.get("IMAP_INTERVALLE") or 600))
-    except ValueError:
-        return 600
+    return parametres()["boite_intervalle_min"] * 60
 
 
 def jours_relance() -> int:
-    try:
-        return int(os.environ.get("RELANCE_JOURS") or 7)
-    except ValueError:
-        return 7
+    return parametres()["relance_jours"]
+
+
+def relances_max() -> int:
+    return parametres()["relances_max"]
+
+
+def active() -> bool:
+    return parametres()["boite_active"] and configuration() is not None
 
 
 def migrer_anciens_envois() -> None:
@@ -91,7 +97,7 @@ def migrer_anciens_envois() -> None:
 
 
 def etat() -> dict:
-    return {"active": configuration() is not None, **ETAT}
+    return {"active": active(), **ETAT}
 
 
 def extrait_sans_citation(texte: str) -> str:
@@ -232,8 +238,8 @@ def enregistrer(trouvees: list[tuple[str, dict]]) -> list[str]:
 
 def verifier() -> None:
     try:
-        config = configuration()
         migrer_anciens_envois()
+        config = configuration() if parametres()["boite_active"] else None
         envois = [
             (offre_id, e)
             for offre_id, c in stockage.lire("candidatures.json").items()
@@ -251,4 +257,8 @@ def verifier() -> None:
 async def boucle() -> None:
     while True:
         await asyncio.to_thread(verifier)
-        await asyncio.sleep(intervalle())
+        try:
+            pause = await asyncio.to_thread(intervalle)
+        except Exception:
+            pause = 600
+        await asyncio.sleep(pause)
