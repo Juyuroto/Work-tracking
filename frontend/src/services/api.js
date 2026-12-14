@@ -52,6 +52,8 @@ export const api = {
   annulerRecherche: () =>
     request('/recherche/annuler', "Erreur lors de l'annulation de la recherche.", { method: 'POST' }),
 
+  fetchActivite: (signal) => request('/activite', "Erreur lors du chargement de l'activité.", { signal }),
+
   fetchProfil: (signal) => request('/profil', 'Erreur lors du chargement du profil.', { signal }),
 
   saveProfil: (data) =>

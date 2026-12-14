@@ -1,5 +1,6 @@
 import Icon from './Icon'
 import Logo from './Logo'
+import ActiviteClaude from './ActiviteClaude'
 import '../styles/TopNav.css'
 
 export default function TopNav({ entrees, active, filtre, onFiltre }) {
@@ -20,6 +21,7 @@ export default function TopNav({ entrees, active, filtre, onFiltre }) {
             onChange={(e) => onFiltre(e.target.value)}
           />
         </form>
+        <ActiviteClaude />
         <nav className="topnav__nav" aria-label="Navigation principale">
           {entrees.map(({ route, libelle, icone }) => (
             <a
