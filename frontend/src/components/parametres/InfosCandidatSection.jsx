@@ -1,33 +1,92 @@
+import { useState } from 'react'
+import ChampTelephone from '../ChampTelephone'
+import ChampUnite from '../ChampUnite'
+import ChoixSegmente from '../ChoixSegmente'
 import Field from '../Field'
 import SectionParametres from './SectionParametres'
 import useChampDiffere from './useChampDiffere'
+import {
+  OPTIONS_AUTORISATION,
+  OPTIONS_DISPONIBILITE,
+  OPTIONS_MOBILITE,
+  OPTIONS_PERMIS,
+  chiffres,
+  dateValide,
+  ecrireDisponibilite,
+  ecrireDuree,
+  ecrirePretentions,
+  lireCodePostal,
+  lireDisponibilite,
+  lireDuree,
+  lirePretentions,
+  lireTelephone,
+  normaliserDuree,
+  normaliserPretentions,
+} from '../../utils/infosCandidat'
 import '../../styles/InfosCandidatSection.css'
 
-const CHAMPS = [
-  { cle: 'email', label: 'Adresse e-mail', type: 'email', autoComplete: 'email' },
-  { cle: 'telephone', label: 'Téléphone', type: 'tel', autoComplete: 'tel' },
-  { cle: 'adresse', label: 'Adresse', autoComplete: 'street-address' },
-  { cle: 'code_postal', label: 'Code postal', autoComplete: 'postal-code' },
-  { cle: 'ville', label: 'Ville', autoComplete: 'address-level2' },
-  { cle: 'pays', label: 'Pays', autoComplete: 'country-name' },
-  { cle: 'linkedin', label: 'Profil LinkedIn', type: 'url', autoComplete: 'url' },
-  { cle: 'site', label: 'Site personnel ou portfolio', type: 'url', autoComplete: 'url' },
-  { cle: 'disponibilite', label: 'Disponibilité' },
-  { cle: 'duree', label: 'Durée souhaitée' },
-  { cle: 'permis', label: 'Permis de conduire' },
-  { cle: 'mobilite', label: 'Mobilité' },
-  { cle: 'pretentions', label: 'Prétentions salariales' },
-  { cle: 'autorisation_travail', label: 'Autorisation de travail' },
-]
+const PAYS = ['France', 'Belgique', 'Suisse', 'Luxembourg', 'Canada', 'Allemagne', 'Espagne', 'Italie', 'Portugal', 'Royaume-Uni', 'Irlande', 'Pays-Bas', 'États-Unis', 'Maroc', 'Tunisie', 'Algérie']
 
-function ChampInfo({ cle, label, valeur, onSave, ...props }) {
-  const [texte, changer] = useChampDiffere(valeur ?? '', (v) => onSave(cle, v))
-  return <Field label={label} value={texte} onChange={(e) => changer(e.target.value)} {...props} />
+const indiceActuelle = (inconnue, texte) => (inconnue && texte === '' ? `Valeur actuelle : ${inconnue}. Saisis une valeur pour la remplacer.` : undefined)
+
+function ChampInfo({ cle, label, valeur, onSave, nettoyer = (v) => v, lire = (v) => ({ valeur: v ?? '', inconnue: '' }), ...props }) {
+  const lu = lire(valeur)
+  const [texte, changer] = useChampDiffere(lu.valeur, (v) => onSave(cle, v))
+  return <Field label={label} value={texte} hint={indiceActuelle(lu.inconnue, texte)} onChange={(e) => changer(nettoyer(e.target.value))} {...props} />
+}
+
+function ChampTel({ valeur, onSave }) {
+  const lu = lireTelephone(valeur)
+  const [texte, changer] = useChampDiffere(lu.valeur, (v) => onSave('telephone', v))
+  return <ChampTelephone label="Téléphone" value={texte} hint={indiceActuelle(lu.inconnue, texte)} onChange={changer} />
+}
+
+function ChampFormate({ cle, valeur, lire, ecrire, normaliser, onSave, ...props }) {
+  const lu = lire(valeur)
+  const [texte, changer] = useChampDiffere(lu.valeur, (v) => onSave(cle, ecrire(v)))
+  return <ChampUnite value={texte} inconnue={lu.inconnue} onChange={(v) => changer(normaliser(v))} {...props} />
+}
+
+function ChampChoix({ cle, valeur, onSave, ...props }) {
+  return <ChoixSegmente valeur={valeur ?? ''} onChange={(v) => onSave(cle, v)} {...props} />
+}
+
+function ChampDate({ date, onSave }) {
+  const [saisie, setSaisie] = useState(date)
+
+  const changer = (e) => {
+    setSaisie(e.target.value)
+    if (dateValide(e.target.value)) onSave(e.target.value)
+  }
+
+  const quitter = () => {
+    if (saisie === '' && date) onSave('')
+    else if (!dateValide(saisie)) setSaisie(date)
+  }
+
+  return <Field label="À partir du (facultatif)" type="date" value={saisie} onChange={changer} onBlur={quitter} />
+}
+
+function ChampDisponibilite({ valeur, onSave }) {
+  const { option, date, inconnue } = lireDisponibilite(valeur)
+  const enregistrer = (v) => onSave('disponibilite', v)
+  return (
+    <div className="infos-candidat__groupe">
+      <ChoixSegmente
+        label="Disponibilité"
+        options={OPTIONS_DISPONIBILITE}
+        valeur={inconnue || option}
+        onChange={(v) => enregistrer(ecrireDisponibilite(v))}
+      />
+      {option === 'Disponible' && <ChampDate date={date} onSave={(v) => enregistrer(ecrireDisponibilite('Disponible', v))} />}
+    </div>
+  )
 }
 
 export default function InfosCandidatSection({ parametres, etat, sauver }) {
   const infos = parametres.infos_candidat
   const enregistrer = (cle, valeur) => sauver('infos', { infos_candidat: { [cle]: valeur } }).catch(() => {})
+  const commun = (cle) => ({ cle, valeur: infos[cle], onSave: enregistrer, maxLength: 200 })
 
   return (
     <SectionParametres
@@ -38,10 +97,62 @@ export default function InfosCandidatSection({ parametres, etat, sauver }) {
       etat={etat}
     >
       <div className="infos-candidat__grille">
-        {CHAMPS.map(({ cle, ...champ }) => (
-          <ChampInfo key={cle} cle={cle} valeur={infos[cle]} onSave={enregistrer} maxLength={200} {...champ} />
-        ))}
+        <ChampInfo {...commun('email')} label="Adresse e-mail" type="email" autoComplete="email" />
+        <ChampTel valeur={infos.telephone} onSave={enregistrer} />
+        <ChampInfo {...commun('adresse')} label="Adresse" autoComplete="street-address" />
+        <ChampInfo
+          {...commun('code_postal')}
+          label="Code postal"
+          autoComplete="postal-code"
+          inputMode="numeric"
+          pattern="[0-9]{5}"
+          maxLength={5}
+          lire={lireCodePostal}
+          nettoyer={(v) => chiffres(v, 5)}
+        />
+        <ChampInfo {...commun('ville')} label="Ville" autoComplete="address-level2" />
+        <ChampInfo {...commun('pays')} label="Pays" autoComplete="country-name" list="infos-candidat-pays" />
+        <ChampInfo {...commun('linkedin')} label="Profil LinkedIn" type="url" autoComplete="url" />
+        <ChampInfo {...commun('site')} label="Site personnel ou portfolio" type="url" autoComplete="url" />
+        <ChampDisponibilite valeur={infos.disponibilite} onSave={enregistrer} />
+        <ChampFormate
+          cle="duree"
+          valeur={infos.duree}
+          onSave={enregistrer}
+          lire={lireDuree}
+          ecrire={ecrireDuree}
+          normaliser={normaliserDuree}
+          label="Durée souhaitée"
+          unite="mois"
+          hint="Entre 1 et 36 mois."
+          placeholder="6"
+        />
+        <ChampChoix cle="permis" label="Permis de conduire" options={OPTIONS_PERMIS} valeur={infos.permis} onSave={enregistrer} />
+        <ChampChoix cle="mobilite" label="Mobilité" options={OPTIONS_MOBILITE} valeur={infos.mobilite} onSave={enregistrer} />
+        <ChampFormate
+          cle="pretentions"
+          valeur={infos.pretentions}
+          onSave={enregistrer}
+          lire={lirePretentions}
+          ecrire={ecrirePretentions}
+          normaliser={normaliserPretentions}
+          label="Prétentions salariales"
+          unite="€ brut / mois"
+          placeholder="1200"
+        />
+        <ChampChoix
+          cle="autorisation_travail"
+          label="Autorisé à travailler en France"
+          options={OPTIONS_AUTORISATION}
+          valeur={infos.autorisation_travail}
+          onSave={enregistrer}
+        />
       </div>
+      <datalist id="infos-candidat-pays">
+        {PAYS.map((pays) => (
+          <option key={pays} value={pays} />
+        ))}
+      </datalist>
       <ChampInfo
         cle="autres"
         label="Autres infos utiles (Claude ne les invente jamais, il ne fait que les reprendre)"

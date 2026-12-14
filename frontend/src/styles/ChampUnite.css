@@ -1,0 +1,16 @@
+.champ-unite {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.champ-unite__saisie {
+  flex: 1;
+  min-width: 0;
+}
+
+.champ-unite__unite {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+}

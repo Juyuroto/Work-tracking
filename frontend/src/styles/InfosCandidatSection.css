@@ -8,3 +8,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.infos-candidat__groupe {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
