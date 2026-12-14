@@ -1,0 +1,13 @@
+.logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.logo__fond {
+  fill: var(--color-logo);
+}
+
+.logo__lettres {
+  fill: var(--color-logo-lettres);
+}

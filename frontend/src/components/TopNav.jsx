@@ -1,4 +1,5 @@
 import Icon from './Icon'
+import Logo from './Logo'
 import '../styles/TopNav.css'
 
 export default function TopNav({ entrees, active, filtre, onFiltre }) {
@@ -6,7 +7,7 @@ export default function TopNav({ entrees, active, filtre, onFiltre }) {
     <header className="topnav">
       <div className="topnav__inner">
         <a className="topnav__logo" href={`#/${entrees[0].route}`} aria-label="Work-Tracking, accueil">
-          WT
+          <Logo />
         </a>
         <form className="topnav__search" role="search" onSubmit={(e) => e.preventDefault()}>
           <Icon name="recherche" className="topnav__search-icon" />

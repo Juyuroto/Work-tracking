@@ -18,23 +18,10 @@
 }
 
 .topnav__logo {
-  display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
   width: calc(var(--topnav-height) - var(--space-4));
   height: calc(var(--topnav-height) - var(--space-4));
   border-radius: var(--radius-sm);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  text-decoration: none;
-}
-
-.topnav__logo:hover {
-  background: var(--color-accent-hover);
-  color: var(--color-on-accent);
 }
 
 .topnav__search {
