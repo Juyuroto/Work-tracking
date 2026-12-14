@@ -1,5 +1,5 @@
 [Unit]
-Description=Vérifie toutes les 2 minutes si une passe de veille a été demandée
+Description=Vérifie toutes les 2 minutes si une passe de veille est demandée ou due
 
 [Timer]
 OnBootSec=2min

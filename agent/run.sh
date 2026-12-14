@@ -24,6 +24,7 @@ echec() {
   echo "$1" >&2
   exit 1
 }
+trap 'echec "Passe interrompue."' TERM INT
 
 recherche=$(curl -fsS -m 15 "$WT_URL/api/recherche" | jq -c '{domaine, type, lieux, mots_cles}') ||
   { echo "API injoignable sur $WT_URL" >&2; exit 1; }

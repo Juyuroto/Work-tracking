@@ -1,5 +1,5 @@
 [Unit]
-Description=Passe de veille demandée depuis l'app
+Description=Passe de veille de Claude, demandée depuis l'app ou à la fréquence choisie
 Wants=network-online.target
 After=network-online.target
 
@@ -10,3 +10,4 @@ WorkingDirectory=/opt/worktracking/agent
 Environment=PATH=/home/claude-runner/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/opt/worktracking/agent/poll.sh
 TimeoutStartSec=45min
+TimeoutStopSec=2min

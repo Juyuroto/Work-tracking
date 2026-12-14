@@ -40,8 +40,8 @@ docker run --rm -v worktracking_data:/data -v "$PWD":/backup alpine tar czf /bac
 
 L'agent (`agent/`) tourne sur la même machine que l'app, avec Claude Code connecté sous l'utilisateur `claude-runner`. Il lit la recherche (domaine, type, lieux, mots-clés) saisie dans l'app, cherche les offres sur le web avec WebSearch et WebFetch seulement, puis les envoie à l'API (`/api/agent/passe`). Les doublons sont ignorés.
 
-- `run.sh` : une passe, lancée par `stage-hunt.timer` à 7 h 30, 12 h 30 et 18 h 30.
-- `poll.sh` : toutes les 2 min (`stage-hunt-poll.timer`), lance une passe si « Lancer une recherche » a été cliqué dans l'app.
+- `poll.sh` : lancé toutes les 2 min par `stage-hunt-poll.timer`. Il lance une passe si « Lancer une recherche » a été cliqué, ou si la dernière passe date de plus que la fréquence choisie dans « Ma recherche » (8 h par défaut, « Jamais » = seulement à la demande).
+- `run.sh` : une passe.
 - `CLAUDE.md` : les consignes de l'agent.
 
 Prérequis : `claude`, `jq`, `curl`, `flock`, et le dépôt accessible en `/opt/worktracking`.
@@ -51,12 +51,12 @@ Installation (en root) :
 ```sh
 cp /opt/worktracking/agent/systemd/* /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now stage-hunt.timer stage-hunt-poll.timer
+systemctl enable --now stage-hunt-poll.timer
 ```
 
-Test d'une passe : `sudo -u claude-runner /opt/worktracking/agent/run.sh`. Journal : `journalctl -u stage-hunt -u stage-hunt-poll`.
+Test d'une passe : `sudo -u claude-runner /opt/worktracking/agent/run.sh`. Journal : `journalctl -u stage-hunt-poll`.
 
-Si `API_PORT` change, ajouter `Environment=WT_URL=http://127.0.0.1:<port>` aux deux services.
+Si `API_PORT` change, ajouter `Environment=WT_URL=http://127.0.0.1:<port>` à `stage-hunt-poll.service`.
 
 ## Développement
 
