@@ -3,6 +3,7 @@ import Button from '../Button'
 import Card from '../Card'
 import Dialog from '../Dialog'
 import Field from '../Field'
+import DomainesField from './DomainesField'
 import { api } from '../../services/api'
 import { dateRelative, libelleType, passeEnCours } from '../../utils/format'
 import '../../styles/RecherchePanel.css'
@@ -89,7 +90,7 @@ function RechercheDialog({ recherche, onClose, onSaved }) {
       }
     >
       <form id="recherche-form" className="recherche-form" onSubmit={envoyer}>
-        <Field label="Domaine" data-autofocus maxLength={200} hint="L'agent ne cherche rien sans domaine." {...champ('domaine')} />
+        <DomainesField value={valeurs.domaine} onChange={(domaine) => setValeurs((v) => ({ ...v, domaine }))} />
         <Field as="select" label="Type" {...champ('type')}>
           <option value="stage">Stage</option>
           <option value="alternance">Alternance</option>

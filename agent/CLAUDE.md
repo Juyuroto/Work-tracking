@@ -7,7 +7,7 @@ Tes seuls outils : WebSearch et WebFetch. Tu n'écris rien et tu ne lances aucun
 ## La recherche
 
 Le message qui te lance donne la recherche d'Alain en JSON :
-- `domaine` : le domaine visé, par exemple « cybersécurité » ;
+- `domaine` : un ou plusieurs domaines visés, séparés par des virgules, par exemple « Cybersécurité, Réseaux et télécoms » ;
 - `type` : `stage`, `alternance` ou `les_deux` ;
 - `lieux` : villes ou régions, parfois « télétravail » ; vide = toute la France ;
 - `mots_cles` : précisions en plus, parfois vide.
@@ -23,7 +23,7 @@ Jamais LinkedIn ni Indeed, même si une recherche y mène : ignore ces résultat
 ## Pour chaque offre
 
 1. Ouvre la page de l'offre elle-même, pas une page de résultats. Garde l'offre seulement si :
-   - elle correspond au `domaine`, et aux `mots_cles` s'il y en a ;
+   - elle correspond à au moins un des domaines de `domaine`, et aux `mots_cles` s'il y en a ;
    - c'est un stage ou une alternance, selon `type` ;
    - elle est dans un des `lieux`, ou en télétravail si « télétravail » y figure ;
    - elle est encore ouverte (ni pourvue, ni expirée).
