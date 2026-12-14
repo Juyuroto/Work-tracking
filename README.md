@@ -1,81 +1,121 @@
-# Work-Tracking
+<p align="center">
+  <img src="frontend/public/favicon.svg" width="96" alt="Logo de Work-tracking">
+</p>
 
-Suivi de ma recherche de stage et d'alternance :
+<h1 align="center">Work-tracking</h1>
 
-- **Offres** : les annonces du domaine choisi, trouvées sur le web par un agent Claude, à trier (enregistrer, postuler, écarter) avec leur statut et mes notes.
-- **Contacts** : mes contacts en entreprise.
-- **Candidature** : à partir de mon modèle de lettre de motivation et de mon CV, Claude adapte les deux à une offre ; l'app montre en direct ce qu'il modifie, puis « Envoyer » envoie un mail court depuis mon adresse avec la lettre et le CV en PDF.
+<p align="center">
+  <b>Ta recherche de stage ou d'alternance, en pilote automatique.</b><br>
+  Claude trouve les offres, adapte ta lettre et ton CV sur ton propre design,<br>
+  et l'app suit chaque candidature jusqu'à la réponse.
+</p>
 
-Stack : backend Python / FastAPI (données en fichiers JSON), frontend React / Vite servi par nginx, Docker Compose.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/offres-sombre.png">
+    <img src="docs/images/offres.png" width="900" alt="Page Offres : la recherche à gauche, les offres trouvées au centre, le détail d'une offre à droite">
+  </picture>
+</p>
 
-## Lancer
+## En bref
+
+- **Veille automatique** : Claude parcourt les sites d'emploi de ton choix toutes les quelques heures et dépose les nouvelles offres dans l'app.
+- **Lettre et CV sur mesure** : pour chaque offre, Claude réécrit ta lettre et ton CV directement sur tes PDF d'origine. Ton design est conservé.
+- **Envoi en un clic** : un mail prêt à partir depuis ton adresse, avec la lettre et le CV adaptés en pièces jointes.
+- **Suivi des réponses** : l'app lit ta boîte Gmail en lecture seule, repère les réponses et te propose les relances.
+- **Contacts** : tes contacts en entreprise, à côté de tes offres.
+- **Tout se règle dans l'app** : sources, sites exclus, relances, modèles de mail, modèle de Claude.
+
+## Exemple : la semaine de Léa
+
+> Léa est en 3ᵉ année de BUT Réseaux et Télécoms. Elle cherche une alternance en cybersécurité, à Bordeaux ou à Toulouse.
+>
+> *Les captures utilisent des données de démonstration : Léa et les entreprises sont fictives.*
+
+### 1. Elle décrit sa recherche, une seule fois
+
+« Cybersécurité, Réseaux et télécoms · alternance · Bordeaux, Toulouse, télétravail ». Toutes les 8 h, Claude cherche sur France Travail, HelloWork, Welcome to the Jungle et les autres sources, puis range les offres dans l'app. Ce matin, il en a trouvé 14 (capture ci-dessus).
+
+### 2. Elle choisit une offre : Claude adapte sa lettre et son CV
+
+Elle clique sur « Préparer ma candidature » pour *Analyste SOC junior chez Nordlys Sécurité*. Sa lettre avait été écrite pour une autre entreprise : Claude la réécrit pour cette offre, et Léa voit chaque mot changer en direct.
+
+<p align="center">
+  <img src="docs/images/candidature.png" width="900" alt="Claude réécrit la lettre : mots ajoutés en vert, mots retirés en rouge, et le panneau d'envoi à droite">
+</p>
+
+Le résultat garde **son propre design** : Claude réécrit le texte directement sur ses PDF d'origine.
+
+<p align="center">
+  <img src="docs/images/avant-apres.png" width="900" alt="Avant et après : la lettre et le CV d'origine, puis leurs versions adaptées par Claude, avec la même mise en page">
+</p>
+
+### 3. Elle envoie depuis l'app
+
+Le mail est déjà rempli à partir de ses modèles : objet, message, et l'adresse trouvée dans l'offre. La lettre et le CV adaptés sont joints. Elle relit, puis clique sur « Envoyer ».
+
+### 4. Elle suit tout au même endroit
+
+L'app lit sa boîte Gmail et classe chaque candidature :
+- Brèche Conseil a répondu : on lui propose un entretien ;
+- Hélio Data n'a pas répondu après 7 jours : un bouton « Relancer » prépare le mail de relance.
+
+<p align="center">
+  <img src="docs/images/suivi.png" width="900" alt="Page Suivi : les candidatures rangées en brouillons, envoyées, à relancer, réponses, entretiens et terminées">
+</p>
+
+### 5. Elle règle l'app à sa façon
+
+Elle peut :
+- ajouter un site d'emploi ou en exclure un ;
+- changer le délai avant une relance ;
+- modifier ses modèles de mail ;
+- choisir entre Sonnet (rapide) et Opus (plus soigné) pour les lettres.
+
+<p align="center">
+  <img src="docs/images/parametres.png" width="900" alt="Page Paramètres : les sources de recherche avec un interrupteur chacune, l'ajout d'une source et les sites exclus">
+</p>
+
+### Et sur téléphone
+
+<p align="center">
+  <img src="docs/images/mobile.png" width="760" alt="Les pages Offres, Candidature et Suivi sur mobile">
+</p>
+
+## Comment ça marche
+
+```mermaid
+flowchart LR
+  T([Toi]) --> W[App web<br/>React + Vite]
+  W <--> A[API<br/>FastAPI + fichiers JSON]
+  V[Agent de veille<br/>Claude Code] -- offres --> A
+  L[Agent lettres<br/>Claude Code] -- lettre et CV --> A
+  V -. recherche web .-> S[(Sites d'emploi)]
+  A -- envoi SMTP --> M[(Ta boîte mail)]
+  A -. lecture IMAP .-> M
+```
+
+- L'app et tes données (des fichiers JSON) restent chez toi, sur ta machine ou ton serveur. Seuls l'offre et tes documents partent à Claude pour la rédaction.
+- L'agent de veille n'a accès qu'à la recherche web. Il ne postule jamais et ne crée aucun compte.
+- L'agent des lettres n'a aucun outil : il reçoit l'offre et tes documents, et renvoie le texte.
+
+## Installer
 
 ```sh
+git clone https://github.com/Juyuroto/Work-tracking.git
+cd Work-tracking
 docker compose up -d --build
 ```
 
-L'app est sur `http://localhost:3000`. Elle n'a pas de connexion : ne l'ouvre que sur ta machine ou ton VPN.
+L'app s'ouvre sur `http://localhost:3000`. Elle n'a pas de connexion : garde-la sur ta machine ou derrière ton VPN.
 
-Variables facultatives, dans un `.env` à côté de `docker-compose.yml` :
+La veille et les lettres demandent en plus les agents Claude, qui s'installent à part.
 
-| Variable | Défaut | Rôle |
-|---|---|---|
-| `WEB_BIND` | `127.0.0.1` | adresse d'écoute de l'app ; `0.0.0.0` pour l'ouvrir par l'IP de la machine |
-| `WEB_PORT` | `3000` | port de l'app |
-| `API_PORT` | `8000` | port de l'API, publié sur `127.0.0.1` seulement, pour l'agent |
-| `TZ` | `Europe/Paris` | fuseau du backend |
-| `SMTP_HOST` | | serveur SMTP pour « Envoyer » (ex. `smtp.gmail.com`) ; sans `SMTP_HOST`, `SMTP_USER` et `SMTP_PASSWORD`, l'envoi est désactivé |
-| `SMTP_PORT` | `587` | `587` (STARTTLS) ou `465` (TLS direct) |
-| `SMTP_USER` | | identifiant SMTP, en général l'adresse mail |
-| `SMTP_PASSWORD` | | mot de passe SMTP ; pour Gmail, un mot de passe d'application (validation en deux étapes requise) |
-| `MAIL_FROM` | `SMTP_USER` | adresse d'expédition, si elle diffère de l'identifiant |
+Pour la suite, voir [docs/installation.md](docs/installation.md) :
+- les agents Claude ;
+- l'envoi des mails ;
+- la lecture de Gmail ;
+- les sauvegardes ;
+- le développement.
 
-Avec Gmail (`SMTP_HOST=smtp.gmail.com`), le backend lit aussi la boîte en IMAP (`imap.gmail.com`, lecture seule, même mot de passe d'application) toutes les 10 minutes par défaut. Il ne regarde que les réponses aux candidatures envoyées par l'app : même fil (Message-ID) ou même adresse que le destinataire. Une relance est proposée 7 jours après un envoi sans réponse, avec 2 relances maximum. Ces réglages, les sources de la veille, les sites exclus et les modèles de mail se modifient dans la page Paramètres (`parametres.json`).
-
-Mise à jour : `git pull && docker compose up -d --build`.
-
-## Données
-
-Elles sont dans le volume Docker `worktracking_data` (`offres.json`, `contacts.json`, `recherche.json`, `profil.json` pour le modèle de lettre et le texte du CV, `lettres.json` pour les lettres adaptées, `candidatures.json` pour les brouillons, les envois et les réponses reçues, `cv.pdf` et `lettre.pdf` pour les documents d'origine).
-
-Sauvegarde :
-
-```sh
-docker run --rm -v worktracking_data:/data -v "$PWD":/backup alpine tar czf /backup/worktracking-data.tgz -C /data .
-```
-
-## Agent de veille
-
-L'agent (`agent/`) tourne sur la même machine que l'app, avec Claude Code connecté sous l'utilisateur `claude`. Il lit la recherche (domaine, type, lieux, mots-clés) saisie dans l'app, cherche les offres sur le web avec WebSearch et WebFetch seulement, puis les envoie à l'API (`/api/agent/passe`). Les doublons sont ignorés.
-
-- `poll.sh` : lancé toutes les 2 min par `stage-hunt-poll.timer`. Il lance une passe si « Lancer une recherche » a été cliqué, ou si la dernière passe date de plus que la fréquence choisie dans « Ma recherche » (8 h par défaut, « Jamais » = seulement à la demande).
-- `run.sh` : une passe. Pendant qu'elle tourne, il vérifie toutes les 10 s si « Annuler » a été cliqué dans l'app, et arrête alors Claude.
-- `CLAUDE.md` : les consignes de l'agent.
-- `lettre.sh` : tourne en continu via `stage-hunt-lettre.service`. Toutes les 3 s, il regarde si une lettre est demandée dans l'app, lance Claude sans aucun outil avec les consignes de `lettre.md` et renvoie le texte à l'API au fil de l'écriture (`/api/agent/lettre/...`). Une nouvelle demande pour la même offre arrête la rédaction en cours. Le modèle (Sonnet ou Opus) se choisit dans Paramètres ; `LETTRE_MODELE` du service sert de repli.
-
-Prérequis : `claude`, `jq`, `curl`, `flock`, `timeout`, `mkfifo`, et le dépôt accessible en `/opt/worktracking`.
-
-Installation (en root) :
-
-```sh
-cp /opt/worktracking/agent/systemd/* /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable --now stage-hunt-poll.timer stage-hunt-lettre.service
-```
-
-Test d'une passe : `sudo -u claude /opt/worktracking/agent/run.sh`. Journal : `journalctl -u stage-hunt-poll` (veille) et `journalctl -u stage-hunt-lettre` (lettres).
-
-Si `API_PORT` change, ajouter `Environment=WT_URL=http://127.0.0.1:<port>` à `stage-hunt-poll.service` et `stage-hunt-lettre.service`.
-
-## Développement
-
-```sh
-cd backend && python -m venv .venv && .venv/bin/pip install -r requirements.txt
-DATA_DIR=./data .venv/bin/uvicorn main:app --reload --port 8000
-.venv/bin/python -m unittest
-
-cd frontend && npm install && npm run dev
-npm test
-```
-
-Le front de dev est sur `http://localhost:3000` et passe `/api` au backend du port 8000.
+**Stack** : React 19 + Vite, FastAPI (Python), Docker Compose, Claude Code.
