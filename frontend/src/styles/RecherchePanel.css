@@ -46,3 +46,7 @@
 .recherche-panel__resume {
   display: block;
 }
+
+.recherche-panel__auto {
+  font-size: var(--font-size-xs);
+}
