@@ -6,20 +6,7 @@ import Icon from '../Icon'
 import { api, fichiers } from '../../services/api'
 import '../../styles/DocumentsPanel.css'
 
-const TAILLE_MAX_CV = 5 * 1024 * 1024
-const EXEMPLE_LETTRE = `Alain Corazzini – Bordeaux
-
-[Date]
-
-Madame, Monsieur,
-
-Étudiant à Epitech, je souhaite rejoindre [Entreprise] en tant que stagiaire [Poste]…
-
-Cordialement,
-Alain Corazzini`
-const REPERES = ['[Entreprise]', '[Poste]', '[Date]']
-
-const compterMots = (texte) => texte.trim().split(/\s+/).filter(Boolean).length
+const TAILLE_MAX = 5 * 1024 * 1024
 
 const dateCourte = (iso) => {
   const date = new Date(iso)
@@ -28,17 +15,164 @@ const dateCourte = (iso) => {
 
 const depuisProfil = (p) => ({ nom: p.nom ?? '', lettre: p.lettre_modele ?? '', cv: p.cv_modele ?? '' })
 
-export default function DocumentsPanel({ profil, onProfil, offre = null, lettre = null }) {
-  const [valeurs, setValeurs] = useState(() => depuisProfil(profil))
-  const [ouvert, setOuvert] = useState(() => !(profil.lettre_modele?.trim() && profil.cv_pdf))
-  const [enregistrement, setEnregistrement] = useState(false)
-  const [enregistre, setEnregistre] = useState(false)
-  const [televersement, setTeleversement] = useState(false)
+const versionUrl = (url, v) => `${url}?v=${encodeURIComponent(v ?? '')}`
+const apercu = (url, v) => `${versionUrl(url, v)}#navpanes=0&view=FitH`
+
+function Importe({ titre, nom, defaut, pdf, le, urlOrigine, televerser, onMaj, aide }) {
+  const [envoi, setEnvoi] = useState(false)
   const [survol, setSurvol] = useState(false)
   const [erreur, setErreur] = useState('')
-  const precedent = useRef(profil)
-  const lettreRef = useRef(null)
   const fichierRef = useRef(null)
+  const ouvrir = () => fichierRef.current?.click()
+
+  const envoyer = async (fichier) => {
+    if (!fichier) return
+    if (fichier.type !== 'application/pdf' && !/\.pdf$/i.test(fichier.name)) {
+      setErreur(`${titre} doit être un fichier PDF.`)
+      return
+    }
+    if (fichier.size > TAILLE_MAX) {
+      setErreur(`Ce fichier fait ${(fichier.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo : le maximum est de 5 Mo.`)
+      return
+    }
+    setErreur('')
+    setEnvoi(true)
+    try {
+      onMaj(await televerser(fichier))
+    } catch (err) {
+      setErreur(err.message || `${titre} n'a pas pu être envoyé.`)
+    } finally {
+      setEnvoi(false)
+      if (fichierRef.current) fichierRef.current.value = ''
+    }
+  }
+
+  return (
+    <div className="documents__colonne">
+      <h3 className="documents__apercu-titre">{titre}</h3>
+      <input
+        ref={fichierRef}
+        type="file"
+        accept="application/pdf"
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-label={`Choisir ${titre.toLowerCase()} au format PDF`}
+        onChange={(e) => envoyer(e.target.files[0])}
+      />
+      {envoi && (
+        <div className="documents__envoi" aria-hidden="true">
+          <span className="documents__barre" />
+        </div>
+      )}
+      {pdf ? (
+        <div className="documents__page">
+          <iframe className="documents__apercu" title={`Aperçu de ${titre.toLowerCase()}`} src={apercu(urlOrigine, le)} />
+        </div>
+      ) : (
+        <div className="documents__page">
+          <div
+            className={`documents__depot${survol ? ' documents__depot--survol' : ''}${envoi ? ' documents__depot--envoi' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-disabled={envoi}
+            aria-label={`Déposer ${titre.toLowerCase()} en PDF ou parcourir tes fichiers`}
+            onClick={ouvrir}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                ouvrir()
+              }
+            }}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setSurvol(true)
+            }}
+            onDragLeave={() => setSurvol(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setSurvol(false)
+              envoyer(e.dataTransfer.files[0])
+            }}
+          >
+            <Icon name="televerser" />
+            <p className="documents__depot-titre">Glisse {titre.toLowerCase()} ici</p>
+            <p className="texte-secondaire">PDF, 5 Mo maximum</p>
+            <span className="button button--secondary button--small">Parcourir…</span>
+          </div>
+        </div>
+      )}
+      {pdf && (
+        <div className="documents__fichier">
+          <Icon name="pdf" />
+          <div className="documents__fichier-infos">
+            <p className="documents__fichier-nom">{nom || defaut}</p>
+            {le && <p className="texte-secondaire">Ajouté le {dateCourte(le)}</p>}
+          </div>
+          <Button variant="secondary" small icon="televerser" disabled={envoi} onClick={ouvrir}>
+            Remplacer
+          </Button>
+        </div>
+      )}
+      {!pdf && aide && <p className="texte-secondaire">{aide}</p>}
+      <p className="documents__statut texte-secondaire" role="status" aria-live="polite">
+        {envoi ? 'Envoi en cours…' : ''}
+      </p>
+      {erreur && (
+        <p className="field__error" role="alert">
+          {erreur}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function Adapte({ titre, genre, offre, statut, texte, url, version }) {
+  const adaptation = statut === 'demandee' || statut === 'en_cours'
+  const pret = statut === 'prete' && Boolean(texte?.trim())
+  const message = adaptation
+    ? 'Claude écrit…'
+    : statut === 'prete'
+      ? `Claude n'a pas produit ${genre} pour cette offre.`
+      : statut === 'erreur'
+        ? `${genre[0].toUpperCase() + genre.slice(1)} n'a pas pu être généré. Relance « Adapter avec Claude ».`
+        : `Choisis une offre puis lance « Adapter avec Claude » pour voir ${genre} ici.`
+  return (
+    <div className="documents__colonne">
+      <h3 className="documents__apercu-titre">{titre}</h3>
+      <div className="documents__page">
+        {pret ? (
+          <iframe className="documents__apercu" title={`Aperçu de ${titre.toLowerCase()} pour ${offre.entreprise}`} src={apercu(url, version)} />
+        ) : (
+          <div
+            className={`documents__vide${adaptation ? ' documents__vide--actif' : ''}`}
+            role={adaptation ? 'status' : undefined}
+            aria-live={adaptation ? 'polite' : undefined}
+          >
+            {adaptation && <span className="documents__pulse" aria-hidden="true" />}
+            <p>{message}</p>
+          </div>
+        )}
+      </div>
+      {pret && (
+        <div className="documents__fichier">
+          <Icon name="pdf" />
+          <p className="documents__fichier-infos texte-secondaire">pour {offre.entreprise}</p>
+          <Button variant="secondary" small href={versionUrl(url, version)} externe icon="externe">
+            Ouvrir dans un onglet
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function DocumentsPanel({ profil, onProfil, offre = null, lettre = null }) {
+  const [valeurs, setValeurs] = useState(() => depuisProfil(profil))
+  const [ouvert, setOuvert] = useState(true)
+  const [enregistrement, setEnregistrement] = useState(false)
+  const [enregistre, setEnregistre] = useState(false)
+  const [erreur, setErreur] = useState('')
+  const precedent = useRef(profil)
 
   useEffect(() => {
     const avant = depuisProfil(precedent.current)
@@ -49,19 +183,7 @@ export default function DocumentsPanel({ profil, onProfil, offre = null, lettre 
 
   const base = depuisProfil(profil)
   const modifie = Object.keys(base).some((k) => base[k] !== valeurs[k])
-  const motsLettre = compterMots(valeurs.lettre)
-  const complet = Boolean(profil.lettre_modele?.trim() && profil.cv_pdf)
-
-  const statutCv = offre ? lettre?.statut : 'aucune'
-  const adaptation = statutCv === 'demandee' || statutCv === 'en_cours'
-  const cvPret = statutCv === 'prete' && Boolean(lettre?.cv?.trim())
-  const messageAdapte = adaptation
-    ? 'Claude adapte ton CV…'
-    : statutCv === 'prete'
-      ? "Claude n'a pas produit de CV adapté pour cette offre."
-      : statutCv === 'erreur'
-        ? "Le CV adapté n'a pas pu être généré. Relance « Adapter avec Claude »."
-        : 'Choisis une offre puis lance « Adapter avec Claude » pour voir ton CV adapté ici'
+  const statut = offre ? lettre?.statut : 'aucune'
 
   const champ = (nom) => ({ value: valeurs[nom], onChange: (e) => setValeurs((v) => ({ ...v, [nom]: e.target.value })) })
 
@@ -80,53 +202,13 @@ export default function DocumentsPanel({ profil, onProfil, offre = null, lettre 
     }
   }
 
-  const inserer = (repere) => {
-    const zone = lettreRef.current
-    const debut = zone?.selectionStart ?? valeurs.lettre.length
-    const fin = zone?.selectionEnd ?? debut
-    setEnregistre(false)
-    setValeurs((v) => ({ ...v, lettre: v.lettre.slice(0, debut) + repere + v.lettre.slice(fin) }))
-    requestAnimationFrame(() => {
-      zone?.focus()
-      zone?.setSelectionRange(debut + repere.length, debut + repere.length)
-    })
+  const apresEnvoi = (cle, cleModele) => (maj) => {
+    setValeurs((v) => ({ ...v, [cle]: maj[cleModele] ?? '' }))
+    onProfil(maj)
+    setEnregistre(true)
   }
 
-  const televerser = async (fichier) => {
-    if (!fichier) return
-    if (fichier.type !== 'application/pdf' && !/\.pdf$/i.test(fichier.name)) {
-      setErreur('Le CV doit être un fichier PDF.')
-      return
-    }
-    if (fichier.size > TAILLE_MAX_CV) {
-      setErreur(`Ce fichier fait ${(fichier.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo : le maximum est de 5 Mo.`)
-      return
-    }
-    setErreur('')
-    setEnregistre(false)
-    setTeleversement(true)
-    try {
-      const maj = await api.uploadCv(fichier)
-      setValeurs((v) => ({ ...v, cv: maj.cv_modele ?? '' }))
-      onProfil(maj)
-      setEnregistre(true)
-    } catch (err) {
-      setErreur(err.message || "Le CV n'a pas pu être envoyé.")
-    } finally {
-      setTeleversement(false)
-      if (fichierRef.current) fichierRef.current.value = ''
-    }
-  }
-
-  const deposer = (e) => {
-    e.preventDefault()
-    setSurvol(false)
-    televerser(e.dataTransfer.files[0])
-  }
-
-  const ouvrirFichier = () => fichierRef.current?.click()
-
-  const statut = televersement ? 'Envoi du CV…' : enregistrement ? 'Enregistrement…' : enregistre && !modifie ? 'Enregistré ✓' : ''
+  const etat = enregistrement ? 'Enregistrement…' : enregistre && !modifie ? 'Enregistré ✓' : ''
 
   const entete = (
     <div className="documents__entete">
@@ -134,25 +216,25 @@ export default function DocumentsPanel({ profil, onProfil, offre = null, lettre 
         <Icon name="lettre" /> Mes documents
       </h2>
       <p className="documents__statut texte-secondaire" role="status" aria-live="polite">
-        {statut}
+        {etat}
       </p>
     </div>
   )
 
-  if (!ouvert && complet) {
+  if (!ouvert) {
     return (
       <Card className="documents documents--replie">
         {entete}
         <ul className="documents__pastilles">
           <li className="documents__pastille">
-            <Icon name="coche" size="sm" /> Lettre · {compterMots(profil.lettre_modele)} mots
+            <Icon name={profil.lettre_pdf ? 'coche' : 'pdf'} size="sm" /> Lettre · {profil.lettre_pdf ? profil.lettre_nom || 'lettre.pdf' : 'facultative'}
           </li>
           <li className="documents__pastille">
-            <Icon name="coche" size="sm" /> CV · {profil.cv_nom || 'cv.pdf'}
+            <Icon name={profil.cv_pdf ? 'coche' : 'pdf'} size="sm" /> CV · {profil.cv_pdf ? profil.cv_nom || 'cv.pdf' : 'manquant'}
           </li>
         </ul>
         <Button variant="secondary" small icon="crayon" onClick={() => setOuvert(true)}>
-          Modifier
+          Déplier
         </Button>
       </Card>
     )
@@ -161,154 +243,88 @@ export default function DocumentsPanel({ profil, onProfil, offre = null, lettre 
   return (
     <Card className="documents">
       {entete}
-      <div className="documents__colonne">
+      <div className="documents__nom">
         <Field
           label="Ton nom"
           autoComplete="name"
           maxLength={120}
-          hint="Sert à la signature de la lettre et à l'expéditeur du mail."
+          hint="Rempli automatiquement depuis ton CV si tu le laisses vide."
           {...champ('nom')}
           onBlur={enregistrer}
         />
-        <div className="documents__bloc">
+      </div>
+
+      <div className="documents__grille">
+        <Importe
+          titre="Ta lettre de motivation"
+          nom={profil.lettre_nom}
+          defaut="lettre.pdf"
+          pdf={profil.lettre_pdf}
+          le={profil.lettre_le}
+          urlOrigine={fichiers.lettreOrigine}
+          televerser={api.uploadLettre}
+          onMaj={apresEnvoi('lettre', 'lettre_modele')}
+          aide="Facultatif : sans lettre, Claude en écrit une à partir de ton CV et de l'offre."
+        />
+        <Importe
+          titre="Ton CV"
+          nom={profil.cv_nom}
+          defaut="cv.pdf"
+          pdf={profil.cv_pdf}
+          le={profil.cv_le}
+          urlOrigine={fichiers.cvOrigine}
+          televerser={api.uploadCv}
+          onMaj={apresEnvoi('cv', 'cv_modele')}
+        />
+      </div>
+
+      <h3 className="documents__sous-titre">{offre ? `Adaptés par Claude pour ${offre.entreprise}` : 'Adaptés par Claude'}</h3>
+      <div className="documents__grille">
+        <Adapte
+          titre="Lettre adaptée"
+          genre="ta lettre adaptée"
+          offre={offre}
+          statut={statut}
+          texte={lettre?.lettre}
+          url={offre && fichiers.lettrePdf(offre.id)}
+          version={lettre?.maj_le}
+        />
+        <Adapte
+          titre="CV adapté"
+          genre="ton CV adapté"
+          offre={offre}
+          statut={statut}
+          texte={lettre?.cv}
+          url={offre && fichiers.cvPdf(offre.id)}
+          version={lettre?.maj_le}
+        />
+      </div>
+
+      <details className="documents__texte">
+        <summary>Texte lu par Claude</summary>
+        <div className="documents__colonne">
           <Field
-            ref={lettreRef}
             as="textarea"
-            label="Modèle de lettre"
-            rows={14}
+            label="Lettre"
+            rows={10}
             maxLength={10000}
-            placeholder={EXEMPLE_LETTRE}
-            className="documents__lettre"
-            hint="Claude garde ta structure et ton ton, et n'invente rien : il remplace seulement les repères et ajuste le fond au poste."
+            className="documents__cv-texte"
+            hint="Claude garde ta structure et ton ton, et n'invente rien."
             {...champ('lettre')}
             onBlur={enregistrer}
           />
-          <div className="documents__reperes">
-            <span className="documents__compteur texte-secondaire">
-              {motsLettre} mot{motsLettre > 1 ? 's' : ''}
-            </span>
-            <span className="documents__reperes-titre texte-secondaire">Insérer :</span>
-            {REPERES.map((repere) => (
-              <button key={repere} type="button" className="documents__repere" onClick={() => inserer(repere)}>
-                {repere}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="documents__colonne">
-        <h3 className="documents__sous-titre">Mon CV</h3>
-        <input
-          ref={fichierRef}
-          type="file"
-          accept="application/pdf"
-          className="visually-hidden"
-          tabIndex={-1}
-          aria-label="Choisir un CV au format PDF"
-          onChange={(e) => televerser(e.target.files[0])}
-        />
-        {televersement && (
-          <div className="documents__envoi" aria-hidden="true">
-            <span className="documents__barre" />
-          </div>
-        )}
-        {!profil.cv_pdf && (
-          <div
-            className={`documents__depot${survol ? ' documents__depot--survol' : ''}${televersement ? ' documents__depot--envoi' : ''}`}
-            role="button"
-            tabIndex={0}
-            aria-disabled={televersement}
-            aria-label="Déposer ton CV en PDF ou parcourir tes fichiers"
-            onClick={ouvrirFichier}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                ouvrirFichier()
-              }
-            }}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setSurvol(true)
-            }}
-            onDragLeave={() => setSurvol(false)}
-            onDrop={deposer}
-          >
-            <Icon name="televerser" />
-            <p className="documents__depot-titre">Glisse ton CV ici</p>
-            <p className="texte-secondaire">PDF, 5 Mo maximum</p>
-            <span className="button button--secondary button--small">Parcourir…</span>
-          </div>
-        )}
-        {profil.cv_pdf && (
-          <div className="documents__comparaison">
-            <div className="documents__colonne">
-              <h4 className="documents__apercu-titre">Ton CV</h4>
-              <div className="documents__page">
-                <iframe
-                  className="documents__apercu"
-                  title="Aperçu de ton CV d'origine"
-                  src={`${fichiers.cvOrigine}?v=${encodeURIComponent(profil.cv_le ?? '')}#navpanes=0&view=FitH`}
-                />
-              </div>
-              <div className="documents__fichier">
-                <Icon name="pdf" />
-                <div className="documents__fichier-infos">
-                  <p className="documents__fichier-nom">{profil.cv_nom || 'cv.pdf'}</p>
-                  {profil.cv_le && <p className="texte-secondaire">Ajouté le {dateCourte(profil.cv_le)}</p>}
-                </div>
-                <Button variant="secondary" small icon="televerser" disabled={televersement} onClick={ouvrirFichier}>
-                  Remplacer
-                </Button>
-              </div>
-            </div>
-
-            <div className="documents__colonne">
-              <h4 className="documents__apercu-titre">CV adapté par Claude</h4>
-              <div className="documents__page">
-                {cvPret ? (
-                  <iframe
-                    className="documents__apercu"
-                    title={`Aperçu du CV adapté pour ${offre.entreprise}`}
-                    src={`${fichiers.cvPdf(offre.id)}?v=${encodeURIComponent(lettre.maj_le ?? '')}#navpanes=0&view=FitH`}
-                  />
-                ) : (
-                  <div
-                    className={`documents__vide${adaptation ? ' documents__vide--actif' : ''}`}
-                    role={adaptation ? 'status' : undefined}
-                    aria-live={adaptation ? 'polite' : undefined}
-                  >
-                    {adaptation && <span className="documents__pulse" aria-hidden="true" />}
-                    <p>{messageAdapte}</p>
-                  </div>
-                )}
-              </div>
-              {cvPret && (
-                <div className="documents__fichier">
-                  <Icon name="pdf" />
-                  <p className="documents__fichier-infos texte-secondaire">pour {offre.entreprise}</p>
-                  <Button variant="secondary" small href={`${fichiers.cvPdf(offre.id)}?v=${encodeURIComponent(lettre.maj_le ?? '')}`} externe icon="externe">
-                    Ouvrir dans un onglet
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-        <details className="documents__texte">
-          <summary>Texte lu par Claude</summary>
           <Field
             as="textarea"
-            label="Texte du CV"
+            label="CV"
             rows={12}
             maxLength={15000}
             className="documents__cv-texte"
-            hint="Claude lit et réécrit ce texte. Il utilise ce format : « # Ton nom », « ## Section » et « - puce ». Tu n'as pas à le mettre en forme : Claude le fait tout seul à la première adaptation."
+            hint="Claude lit et réécrit ce texte. Format : « # Ton nom », « ## Section » et « - puce »."
             {...champ('cv')}
             onBlur={enregistrer}
           />
-        </details>
-      </div>
+        </div>
+      </details>
 
       {erreur && (
         <p className="field__error" role="alert">
@@ -320,11 +336,9 @@ export default function DocumentsPanel({ profil, onProfil, offre = null, lettre 
         <Button icon="coche" disabled={!modifie || enregistrement} onClick={enregistrer}>
           Enregistrer
         </Button>
-        {complet && (
-          <Button variant="tertiary" disabled={modifie} onClick={() => setOuvert(false)}>
-            Replier
-          </Button>
-        )}
+        <Button variant="tertiary" disabled={modifie} onClick={() => setOuvert(false)}>
+          Replier
+        </Button>
       </div>
     </Card>
   )

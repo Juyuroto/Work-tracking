@@ -66,6 +66,13 @@ export const api = {
       body: file,
     }),
 
+  uploadLettre: (file) =>
+    request(`/profil/lettre?nom=${encodeURIComponent(file.name)}`, "Erreur lors de l'envoi de la lettre.", {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/pdf' },
+      body: file,
+    }),
+
   fetchLettre: (offreId, signal) =>
     request(`/offres/${offreId}/lettre`, 'Erreur lors du chargement de la lettre.', { signal }),
 
@@ -81,6 +88,7 @@ export const api = {
 
 export const fichiers = {
   cvOrigine: `${API_BASE_URL}/profil/cv`,
+  lettreOrigine: `${API_BASE_URL}/profil/lettre`,
   lettrePdf: (id) => `${API_BASE_URL}/offres/${id}/lettre.pdf`,
   cvPdf: (id) => `${API_BASE_URL}/offres/${id}/cv.pdf`,
 }

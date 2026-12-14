@@ -21,7 +21,7 @@ const VUES = [
   { id: 'cote', label: 'Côte à côte' },
 ]
 const ETAPES = [
-  { icon: 'lettre', titre: 'Ton modèle', texte: 'Ta lettre type et ton CV servent de base.' },
+  { icon: 'lettre', titre: 'Ton modèle', texte: 'Ton CV et ta lettre type, si tu en as une, servent de base.' },
   { icon: 'etincelle', titre: 'Claude adapte', texte: 'Il réécrit au poste, et tu vois chaque mot arriver.' },
   { icon: 'coche', titre: 'Lettre adaptée', texte: 'Tu relis les changements, ajustes, puis exportes en PDF.' },
 ]
@@ -240,10 +240,12 @@ export default function LettreLive({ offre, lettre: lettreRecue, profil, onLettr
   const cvPresent = Boolean(lettre.cv)
   const cvAvant = useRef(cvPresent)
 
-  const modeleVide = !profil?.lettre_modele?.trim()
+  const modeleVide = !profil?.lettre_modele?.trim() && !profil?.cv_modele?.trim()
   const cv = onglet === 'cv'
   const modele = (cv ? lettre.cv_modele : lettre.lettre_modele) ?? ''
   const texte = (cv ? lettre.cv : lettre.lettre) ?? ''
+  const sansBase = !modele.trim() && Boolean(texte)
+  const vueActive = sansBase ? 'finale' : vue
 
   useEffect(() => {
     setLent(false)
@@ -304,11 +306,11 @@ export default function LettreLive({ offre, lettre: lettreRecue, profil, onLettr
 
   const colonnes = () => {
     const adaptee = segments.filter((s) => s.type !== 'retrait' && s.type !== 'a_venir')
-    if (vue === 'finale') {
+    if (vueActive === 'finale') {
       const propre = segments.filter((s) => s.type === 'egal' || s.type === 'ajout').map((s) => ({ ...s, type: 'egal' }))
       return [{ segments: enCours ? avecCurseur(propre) : propre }]
     }
-    if (vue === 'cote') {
+    if (vueActive === 'cote') {
       return [
         { titre: 'Ton modèle', modele: true, segments: segments.filter((s) => s.type !== 'ajout') },
         { titre: 'Version adaptée', segments: statut === 'en_cours' ? avecCurseur(adaptee) : adaptee },
@@ -331,7 +333,7 @@ export default function LettreLive({ offre, lettre: lettreRecue, profil, onLettr
       </Button>
       {modeleVide && (
         <p id={`${idBase}-modele`} className="lettre-live__aide">
-          Ajoute d'abord ton modèle de lettre
+          Dépose d'abord ton CV ou ta lettre de motivation
         </p>
       )}
     </div>
@@ -382,7 +384,7 @@ export default function LettreLive({ offre, lettre: lettreRecue, profil, onLettr
                 </button>
               ))}
             </div>
-            {!edition && (
+            {!edition && !sansBase && (
               <div className="lettre-live__vues" role="group" aria-label="Affichage">
                 {VUES.map(({ id, label }) => (
                   <button
@@ -400,7 +402,10 @@ export default function LettreLive({ offre, lettre: lettreRecue, profil, onLettr
           </div>
 
           <div className="lettre-live__infos">
-            {texte && (
+            {sansBase && (
+              <p className="lettre-live__aide">{cv ? 'CV écrit par Claude' : 'Lettre écrite par Claude à partir de ton CV'}</p>
+            )}
+            {texte && !sansBase && (
               <ul className="lettre-live__stats" aria-label="Statistiques des modifications">
                 <li className="lettre-live__stat lettre-live__stat--ajout">+{mots(stats.ajoutes)}</li>
                 <li className="lettre-live__stat lettre-live__stat--retrait">−{mots(stats.retires)}</li>
@@ -424,7 +429,7 @@ export default function LettreLive({ offre, lettre: lettreRecue, profil, onLettr
             )}
           </div>
 
-          {vue === 'diff' && !edition && (
+          {vueActive === 'diff' && !edition && (
             <ul className="lettre-live__legende" aria-label="Légende">
               <li>
                 <ins className="lettre-live__ajout">ajouté</ins>
@@ -463,7 +468,7 @@ export default function LettreLive({ offre, lettre: lettreRecue, profil, onLettr
                 </div>
               </div>
             ) : (
-              <div className={`lettre-live__feuilles${vue === 'cote' ? ' lettre-live__feuilles--cote' : ''}`}>
+              <div className={`lettre-live__feuilles${vueActive === 'cote' ? ' lettre-live__feuilles--cote' : ''}`}>
                 {colonnes().map((colonne) => (
                   <Feuille key={colonne.titre ?? 'unique'} cv={cv} {...colonne} />
                 ))}

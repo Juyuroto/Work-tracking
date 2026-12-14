@@ -213,7 +213,7 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
   }
 
   const etapes = [
-    { libelle: 'Mes documents', fait: Boolean(profil?.lettre_modele?.trim()) },
+    { libelle: 'Mes documents', fait: Boolean(profil?.cv_pdf || profil?.cv_modele?.trim() || profil?.lettre_modele?.trim()) },
     { libelle: 'Choisir l\'offre', fait: offrePresente },
     { libelle: 'Claude adapte', fait: lettre?.statut === 'prete' || Boolean(lettre?.envoyee_le), actif: enCours },
     { libelle: 'Envoyer', fait: Boolean(lettre?.envoyee_le) },
