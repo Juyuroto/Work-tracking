@@ -2,6 +2,7 @@ export const LIBELLES_STATUT = {
   nouvelle: 'Nouvelle',
   enregistree: 'Enregistrée',
   postulee: 'Postulée',
+  reponse: 'Réponse reçue',
   entretien: 'Entretien',
   refusee: 'Refusée',
   acceptee: 'Acceptée',
@@ -72,4 +73,35 @@ export function passeEnCours(recherche) {
   if (Number.isNaN(prise) || Date.now() - prise > PASSE_MAX_MS) return false
   const fin = Date.parse(recherche.derniere_passe?.le)
   return Number.isNaN(fin) || prise > fin
+}
+
+export function dureeDepuis(iso, maintenant = Date.now()) {
+  const t = Date.parse(iso)
+  if (Number.isNaN(t)) return ''
+  const min = Math.max(0, Math.floor((maintenant - t) / 60_000))
+  if (min < 1) return 'moins d’1 min'
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  return h < 24 ? `${h} h` : `${Math.floor(h / 24)} j`
+}
+
+export function libelleDate(c, maintenant = Date.now()) {
+  const depuis = (iso) => dureeDepuis(iso, maintenant)
+  const ilYA = (iso) => (depuis(iso) ? `il y a ${depuis(iso)}` : '')
+  switch (c.etape) {
+    case 'a_preparer':
+      return 'à préparer'
+    case 'brouillon':
+      return `brouillon modifié ${ilYA(c.brouillon_maj_le)}`.trim()
+    case 'envoyee':
+      return `envoyée ${ilYA(c.dernier_envoi_le)}${c.envoyee_a ? ` à ${c.envoyee_a}` : ''}`.trim()
+    case 'a_relancer':
+      return depuis(c.relance_le) ? `à relancer depuis ${depuis(c.relance_le)}` : 'à relancer'
+    case 'reponse':
+      return `réponse ${ilYA(c.derniere_reponse?.le)}`.trim()
+    case 'entretien':
+      return `entretien, mis à jour ${ilYA(c.maj_le)}`.trim()
+    default:
+      return `terminée ${ilYA(c.maj_le)}`.trim()
+  }
 }

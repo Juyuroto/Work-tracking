@@ -1,0 +1,168 @@
+.suivi-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.suivi-page__erreur {
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.suivi-page__chargement {
+  padding: var(--space-4);
+}
+
+.suivi-page__compteurs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-2);
+}
+
+.suivi-page__compteur {
+  --couleur: var(--color-text-secondary);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "icone nombre" "libelle libelle" "badge badge";
+  align-items: center;
+  justify-items: start;
+  column-gap: var(--space-2);
+  width: 100%;
+  min-height: 4.5rem;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-divider);
+  border-top: var(--space-1) solid var(--couleur);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--duration-base) var(--ease);
+}
+
+.suivi-page__compteur:hover {
+  background: var(--color-hover);
+}
+
+.suivi-page__compteur[aria-pressed="true"] {
+  border-color: var(--couleur);
+  background: var(--color-accent-soft);
+}
+
+.suivi-page__compteur--envoyees,
+.suivi-page__compteur--entretiens {
+  --couleur: var(--color-accent);
+}
+
+.suivi-page__compteur--a_relancer {
+  --couleur: var(--color-danger);
+}
+
+.suivi-page__compteur--reponses {
+  --couleur: var(--color-success);
+}
+
+.suivi-page__compteur-icone {
+  grid-area: icone;
+  color: var(--couleur);
+}
+
+.suivi-page__compteur-nombre {
+  grid-area: nombre;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+.suivi-page__compteur-libelle {
+  grid-area: libelle;
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-bold);
+}
+
+.suivi-page__compteur .badge {
+  grid-area: badge;
+  margin-top: var(--space-1);
+}
+
+.suivi-page__tableau {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--border-width-strong);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.suivi-page__colonne {
+  --couleur: var(--color-text-secondary);
+  flex: none;
+  width: min(85vw, 20rem);
+  padding: var(--space-3);
+  border-top: var(--space-1) solid var(--couleur);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  scroll-snap-align: start;
+}
+
+.suivi-page__colonne--envoyees,
+.suivi-page__colonne--entretiens {
+  --couleur: var(--color-accent);
+}
+
+.suivi-page__colonne--a_relancer {
+  --couleur: var(--color-danger);
+}
+
+.suivi-page__colonne--reponses {
+  --couleur: var(--color-success);
+}
+
+.suivi-page__colonne-titre {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-base);
+}
+
+.suivi-page__colonne-titre .icon {
+  color: var(--couleur);
+}
+
+.suivi-page__nombre {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+}
+
+.suivi-page__cartes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.suivi-page__vide {
+  padding: var(--space-3) 0;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .suivi-page__compteurs {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .suivi-page__tableau {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .suivi-page__colonne {
+    width: auto;
+    min-width: 0;
+  }
+}

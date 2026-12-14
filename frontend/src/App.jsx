@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import TopNav from './components/TopNav'
 import OffresPage from './pages/OffresPage'
 import ContactsPage from './pages/ContactsPage'
+import SuiviPage from './pages/SuiviPage'
 import CandidaturePage from './pages/CandidaturePage'
 import './styles/App.css'
 
 const ENTREES = [
   { route: 'offres', libelle: 'Offres', icone: 'offres', Page: OffresPage },
+  { route: 'suivi', libelle: 'Suivi', icone: 'envoyer', Page: SuiviPage },
   { route: 'contacts', libelle: 'Contacts', icone: 'contacts', Page: ContactsPage },
   { route: 'candidature', libelle: 'Candidature', icone: 'lettre', Page: CandidaturePage },
 ]

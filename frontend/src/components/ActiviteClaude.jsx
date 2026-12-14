@@ -195,6 +195,13 @@ export default function ActiviteClaude() {
     ? `vue il y a ${duree(a.vuVeille ?? 0)}${a.veilleHorsLigne ? ' : hors ligne' : ''}`
     : 'jamais vue depuis le démarrage'
 
+  const boite = activite?.services?.boite ?? activite?.boite ?? null
+  let statutBoite = 'inactive'
+  if (boite?.erreur) statutBoite = `erreur : ${boite.erreur}`
+  else if (boite?.active) {
+    statutBoite = boite.derniere_verif ? `vérifiée il y a ${duree(ecoule(boite.derniere_verif, now) ?? 0)}` : 'pas encore vérifiée'
+  }
+
   const annonce = `${a.texte}${horsLigne ? ', service hors ligne' : ''}`
 
   return (
@@ -276,6 +283,11 @@ export default function ActiviteClaude() {
               </>
             )}
           </li>
+          {boite && (
+            <li className={`activite__service${boite.erreur ? ' activite__service--hors' : ''}`}>
+              Boîte mail : {statutBoite}
+            </li>
+          )}
         </ul>
       </div>
     </div>

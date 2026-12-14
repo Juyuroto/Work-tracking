@@ -1,0 +1,60 @@
+import Avatar from '../Avatar'
+import Button from '../Button'
+import { libelleDate } from '../../utils/format'
+import '../../styles/SuiviCarte.css'
+import { libelleAction } from './colonnes'
+
+export default function CarteSuivi({ candidature: c, maintenant, onOuvrir }) {
+  const { offre } = c
+  const pluriel = c.reponses_non_lues > 1 ? 's' : ''
+  return (
+    <li className="carte-suivi">
+      <button type="button" className="carte-suivi__corps" onClick={onOuvrir}>
+        <Avatar nom={offre.entreprise} forme="carre" taille="sm" />
+        <span className="carte-suivi__texte">
+          <span className="carte-suivi__titre">{offre.titre}</span>
+          <span className="carte-suivi__entreprise">{offre.entreprise}</span>
+          <span className="carte-suivi__date texte-secondaire">{libelleDate(c, maintenant)}</span>
+          <span className="carte-suivi__badges">
+            {c.reponses_non_lues > 0 && (
+              <span className="badge badge--alerte">
+                <span className="carte-suivi__pastille" aria-hidden="true" />
+                {c.reponses_non_lues} réponse{pluriel} non lue{pluriel}
+              </span>
+            )}
+            {c.nb_relances > 0 && (
+              <span className="badge">
+                {c.nb_relances} relance{c.nb_relances > 1 ? 's' : ''}
+              </span>
+            )}
+            {c.derniere_reponse?.automatique && (
+              <span className="badge badge--accent">Réponse automatique</span>
+            )}
+          </span>
+        </span>
+      </button>
+      <div className="carte-suivi__actions">
+        <Button
+          small
+          variant={c.a_relancer ? 'primary' : 'secondary'}
+          href={`#/candidature/${offre.id}`}
+          aria-label={`${libelleAction(c.etape)} : ${offre.titre}, ${offre.entreprise}`}
+        >
+          {libelleAction(c.etape)}
+        </Button>
+        {offre.url && (
+          <Button
+            small
+            variant="secondary"
+            icon="externe"
+            href={offre.url}
+            externe
+            aria-label={`Voir l’annonce : ${offre.titre} (nouvel onglet)`}
+          >
+            Voir l’annonce
+          </Button>
+        )}
+      </div>
+    </li>
+  )
+}

@@ -91,6 +91,27 @@
   background: var(--color-text);
 }
 
+.topnav__icone {
+  position: relative;
+  display: flex;
+}
+
+.topnav__pastille {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.125rem;
+  text-align: center;
+}
+
 @media (min-width: 768px) {
   .topnav__search {
     flex: 0 1 var(--search-width);

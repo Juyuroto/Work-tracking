@@ -1,0 +1,97 @@
+.suivi-dialog__erreur {
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.suivi-dialog__frise {
+  display: flex;
+  flex-direction: column;
+}
+
+.suivi-dialog__item {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.suivi-dialog__item:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: var(--icon-size);
+  bottom: 0;
+  left: calc(var(--icon-size) / 2 - var(--border-width) / 2);
+  width: var(--border-width-strong);
+  background: var(--color-divider);
+}
+
+.suivi-dialog__puce {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  border-radius: var(--radius-round);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.suivi-dialog__item--reponse .suivi-dialog__puce {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.suivi-dialog__item--relance .suivi-dialog__puce {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.suivi-dialog__bloc {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.suivi-dialog__titre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-bold);
+}
+
+.suivi-dialog__date {
+  font-size: var(--font-size-xs);
+}
+
+.suivi-dialog__meta,
+.suivi-dialog__extrait {
+  overflow-wrap: anywhere;
+}
+
+.suivi-dialog__extrait {
+  padding: var(--space-2) var(--space-3);
+  border-left: var(--border-width-strong) solid var(--color-success);
+  background: var(--color-field);
+  white-space: pre-wrap;
+}
+
+.suivi-dialog__details summary {
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.suivi-dialog__corps {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-field);
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
