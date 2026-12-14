@@ -16,4 +16,5 @@ data/
 *.dump
 *.env
 !agent/.claude/
+CLAUDE.md
 __pycache__/
