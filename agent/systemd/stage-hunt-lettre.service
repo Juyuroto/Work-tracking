@@ -1,0 +1,17 @@
+[Unit]
+Description=Rédaction des lettres de motivation de Claude, demandées depuis l'app
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=claude
+WorkingDirectory=/opt/worktracking/agent
+Environment=PATH=/home/claude/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/worktracking/agent/lettre.sh
+Restart=always
+RestartSec=10
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
