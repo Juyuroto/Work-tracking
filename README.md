@@ -30,11 +30,13 @@ Variables facultatives, dans un `.env` à côté de `docker-compose.yml` :
 | `SMTP_PASSWORD` | | mot de passe SMTP ; pour Gmail, un mot de passe d'application (validation en deux étapes requise) |
 | `MAIL_FROM` | `SMTP_USER` | adresse d'expédition, si elle diffère de l'identifiant |
 
+Avec Gmail (`SMTP_HOST=smtp.gmail.com`), le backend lit aussi la boîte en IMAP (`imap.gmail.com`, lecture seule, même mot de passe d'application) toutes les 10 minutes. Il ne regarde que les réponses aux candidatures envoyées par l'app : même fil (Message-ID) ou même adresse que le destinataire. Une relance est proposée 7 jours après un envoi sans réponse, avec 2 relances maximum.
+
 Mise à jour : `git pull && docker compose up -d --build`.
 
 ## Données
 
-Elles sont dans le volume Docker `worktracking_data` (`offres.json`, `contacts.json`, `recherche.json`, `profil.json` pour le modèle de lettre et le texte du CV, `lettres.json` pour les lettres adaptées, `cv.pdf` pour le CV d'origine).
+Elles sont dans le volume Docker `worktracking_data` (`offres.json`, `contacts.json`, `recherche.json`, `profil.json` pour le modèle de lettre et le texte du CV, `lettres.json` pour les lettres adaptées, `candidatures.json` pour les brouillons, les envois et les réponses reçues, `cv.pdf` et `lettre.pdf` pour les documents d'origine).
 
 Sauvegarde :
 
