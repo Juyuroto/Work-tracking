@@ -24,7 +24,7 @@ echec() {
   echo "$1" >&2
   exit 1
 }
-trap 'echec "Passe interrompue."' TERM INT
+trap 'kill "${pid:-}" 2>/dev/null || true; echec "Passe interrompue."' TERM INT
 
 recherche=$(curl -fsS -m 15 "$WT_URL/api/recherche" | jq -c '{domaine, type, lieux, mots_cles}') ||
   { echo "API injoignable sur $WT_URL" >&2; exit 1; }
@@ -37,15 +37,32 @@ consigne=$(jq -rn --argjson r "$recherche" --argjson u "$connues" \
 schema='{"type":"object","additionalProperties":false,"required":["statut","resume","offres"],"properties":{"statut":{"type":"string","enum":["ok","partiel","erreur"]},"resume":{"type":"string"},"offres":{"type":"array","maxItems":100,"items":{"type":"object","additionalProperties":false,"required":["url","titre","entreprise","type","lieu","teletravail","description","source","publiee_le"],"properties":{"url":{"type":"string"},"titre":{"type":"string"},"entreprise":{"type":"string"},"type":{"type":"string","enum":["stage","alternance"]},"lieu":{"type":"string"},"teletravail":{"type":"string","enum":["","non","partiel","total"]},"description":{"type":"string"},"source":{"type":"string"},"publiee_le":{"type":["string","null"]}}}}}}'
 
 errlog=$(mktemp)
-trap 'rm -f "$errlog"' EXIT
+sortie=$(mktemp)
+trap 'rm -f "$errlog" "$sortie"' EXIT
 
-rc=0
-out=$(claude -p "$consigne" \
+claude -p "$consigne" \
   --output-format json \
   --json-schema "$schema" \
   --permission-mode dontAsk \
   --no-session-persistence \
-  --allowedTools WebSearch WebFetch 2>"$errlog") || rc=$?
+  --allowedTools WebSearch WebFetch >"$sortie" 2>"$errlog" 9>&- &
+pid=$!
+
+while kill -0 "$pid" 2>/dev/null; do
+  sleep 10 9>&- &
+  wait $!
+  if [[ $(curl -fsS -m 10 "$WT_URL/api/agent/annulation" 2>/dev/null | jq -r '.annulee' 2>/dev/null) == true ]]; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    jq -n '{statut: "annulee", resume: "Passe annulée depuis l'"'"'app.", offres: []}' | envoyer >/dev/null || echec "Annulation non enregistrée par l'API."
+    echo "Passe annulée depuis l'app."
+    exit 0
+  fi
+done
+
+rc=0
+wait "$pid" || rc=$?
+out=$(<"$sortie")
 
 if ((rc != 0)) || ! jq -e '.structured_output | type == "object"' >/dev/null 2>&1 <<<"$out"; then
   msg=$(jq -r '.result // empty' 2>/dev/null <<<"$out" | head -c 500 || true)

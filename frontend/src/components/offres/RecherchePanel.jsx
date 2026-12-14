@@ -4,7 +4,7 @@ import Card from '../Card'
 import Dialog from '../Dialog'
 import Field from '../Field'
 import { api } from '../../services/api'
-import { dateRelative, libelleType } from '../../utils/format'
+import { dateRelative, libelleType, passeEnCours } from '../../utils/format'
 import '../../styles/RecherchePanel.css'
 
 function ilYa(iso) {
@@ -117,7 +117,7 @@ function RechercheDialog({ recherche, onClose, onSaved }) {
   )
 }
 
-export default function RecherchePanel({ recherche, lancement, onLancer, onSaved, onMessage }) {
+export default function RecherchePanel({ recherche, lancement, onLancer, onAnnuler, onSaved, onMessage }) {
   const [edition, setEdition] = useState(false)
 
   if (!recherche) {
@@ -133,6 +133,8 @@ export default function RecherchePanel({ recherche, lancement, onLancer, onSaved
   }
 
   const { domaine, type, lieux, mots_cles: motsCles, demande_en_attente: enAttente, derniere_passe: passe } = recherche
+  const enCours = passeEnCours(recherche)
+  const annulation = enCours && recherche.annulation_demandee
   const intervalle = recherche.intervalle_heures ?? 8
   const depart = [passe?.le, recherche.passe_prise_le].filter(Boolean).sort().at(-1)
   const suite = domaine && intervalle > 0 && depart ? prochaine(depart, intervalle) : ''
@@ -170,9 +172,14 @@ export default function RecherchePanel({ recherche, lancement, onLancer, onSaved
         </Button>
       </div>
       <div className="recherche-panel__lancer">
-        <Button icon="eclair" disabled={!domaine || enAttente || lancement} onClick={onLancer}>
-          {enAttente ? 'Recherche demandée…' : 'Lancer une recherche'}
+        <Button icon="eclair" disabled={!domaine || enAttente || enCours || lancement} onClick={onLancer}>
+          {enCours ? 'Recherche en cours…' : enAttente ? 'Recherche demandée…' : 'Lancer une recherche'}
         </Button>
+        {(enAttente || enCours) && (
+          <Button variant="secondary" disabled={annulation} onClick={onAnnuler}>
+            {annulation ? 'Annulation…' : 'Annuler'}
+          </Button>
+        )}
         <p className="recherche-panel__auto texte-secondaire">
           Recherche automatique : {intervalle > 0 ? libelleIntervalle(intervalle).toLowerCase() : 'désactivée'}
           {suite && ` · ${suite}`}

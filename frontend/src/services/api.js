@@ -48,4 +48,7 @@ export const api = {
 
   lancerRecherche: () =>
     request('/recherche/lancer', 'Erreur lors du lancement de la recherche.', { method: 'POST' }),
+
+  annulerRecherche: () =>
+    request('/recherche/annuler', "Erreur lors de l'annulation de la recherche.", { method: 'POST' }),
 }

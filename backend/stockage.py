@@ -18,6 +18,7 @@ DEFAUTS = {
         "mots_cles": "",
         "intervalle_heures": 8,
         "demande_en_attente": False,
+        "annulation_demandee": False,
         "derniere_passe": None,
         "passe_prise_le": None,
     },

@@ -97,6 +97,6 @@ class RechercheEntree(BaseModel):
 
 
 class PasseEntree(BaseModel):
-    statut: Literal["ok", "partiel", "erreur"]
+    statut: Literal["ok", "partiel", "erreur", "annulee"]
     resume: texte(1000) = ""
     offres: list[Any] = Field(max_length=500)

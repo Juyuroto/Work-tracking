@@ -114,6 +114,34 @@ class TestAgent(Base):
         self.assertEqual(main.prendre_demande(), {"demandee": False})
         self.assertFalse(main.lire_recherche()["demande_en_attente"])
 
+    def test_annuler_demande_en_attente(self):
+        main.lancer_recherche()
+        res = main.annuler_recherche()
+        self.assertEqual((res["demande_en_attente"], res["annulation_demandee"]), (False, True))
+        self.assertEqual(main.prendre_demande(), {"demandee": False})
+        self.assertEqual(main.lire_annulation(), {"annulee": True})
+
+    def test_annuler_pendant_une_passe(self):
+        main.lancer_recherche()
+        self.assertTrue(main.prendre_demande()["demandee"])
+        self.assertEqual(main.lire_annulation(), {"annulee": False})
+        main.annuler_recherche()
+        self.assertEqual(main.lire_annulation(), {"annulee": True})
+        self.assertEqual(main.lire_annulation(), {"annulee": True})
+        self.passe([], statut="annulee")
+        self.assertEqual(main.lire_annulation(), {"annulee": False})
+        self.assertEqual(main.lire_recherche()["derniere_passe"]["statut"], "annulee")
+
+    def test_drapeau_remis_a_la_prise(self):
+        main.annuler_recherche()
+        main.lancer_recherche()
+        self.assertTrue(main.prendre_demande()["demandee"])
+        self.assertFalse(main.lire_recherche()["annulation_demandee"])
+
+    def test_drapeau_absent_du_fichier(self):
+        stockage.ecrire_json_atomique({"domaine": "x"}, os.path.join(self.tmp.name, "recherche.json"))
+        self.assertEqual(main.lire_annulation(), {"annulee": False})
+
     def regler(self, intervalle=8, domaine="info", il_y_a=None):
         main.modifier_recherche(main.RechercheEntree(domaine=domaine, type="stage", lieux="", mots_cles="", intervalle_heures=intervalle))
         if il_y_a is not None:

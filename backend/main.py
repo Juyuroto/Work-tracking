@@ -139,6 +139,16 @@ def lancer_recherche():
     return stockage.modifier("recherche.json", action)
 
 
+@app.post("/api/recherche/annuler")
+def annuler_recherche():
+    def action(recherche):
+        recherche["demande_en_attente"] = False
+        recherche["annulation_demandee"] = True
+        return recherche
+
+    return stockage.modifier("recherche.json", action)
+
+
 def lire_date(valeur) -> Optional[datetime]:
     try:
         date = datetime.fromisoformat(valeur)
@@ -166,9 +176,15 @@ def prendre_demande():
         recherche["demande_en_attente"] = False
         if demandee:
             recherche["passe_prise_le"] = maintenant()
+            recherche["annulation_demandee"] = False
         return {"demandee": demandee}
 
     return stockage.modifier("recherche.json", action)
+
+
+@app.get("/api/agent/annulation")
+def lire_annulation():
+    return {"annulee": bool(stockage.lire("recherche.json")["annulation_demandee"])}
 
 
 @app.post("/api/agent/passe")
@@ -191,6 +207,7 @@ def enregistrer_passe(entree: PasseEntree):
             ajoutees += 1
 
     def action_recherche(recherche):
+        recherche["annulation_demandee"] = False
         recherche["derniere_passe"] = {
             "le": maintenant(),
             "statut": entree.statut,

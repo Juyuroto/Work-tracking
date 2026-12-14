@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../services/api'
-import { LIBELLES_STATUT } from '../utils/format'
+import { LIBELLES_STATUT, passeEnCours } from '../utils/format'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import Dialog from '../components/Dialog'
@@ -85,16 +85,16 @@ export default function OffresPage({ filtre = '' }) {
     return () => controle.abort()
   }, [charger])
 
-  const enAttente = recherche?.demande_en_attente
+  const actif = Boolean(recherche?.demande_en_attente || passeEnCours(recherche))
   useEffect(() => {
-    if (!enAttente) return undefined
+    if (!actif) return undefined
     const controle = new AbortController()
     const minuteur = setInterval(() => charger(controle.signal, true), 20_000)
     return () => {
       clearInterval(minuteur)
       controle.abort()
     }
-  }, [enAttente, charger])
+  }, [actif, charger])
 
   const reessayer = () => {
     setErreur('')
@@ -110,6 +110,16 @@ export default function OffresPage({ filtre = '' }) {
       setMessage(e.message)
     } finally {
       setLancement(false)
+    }
+  }
+
+  const annuler = async () => {
+    const enCours = passeEnCours(recherche)
+    try {
+      setRecherche(await api.annulerRecherche())
+      setMessage(enCours ? "Annulation demandée, l'agent s'arrête sous quelques secondes." : 'Recherche annulée.')
+    } catch (e) {
+      setMessage(e.message)
     }
   }
 
@@ -242,6 +252,7 @@ export default function OffresPage({ filtre = '' }) {
           recherche={recherche}
           lancement={lancement}
           onLancer={lancer}
+          onAnnuler={annuler}
           onSaved={setRecherche}
           onMessage={setMessage}
         />

@@ -41,7 +41,7 @@ docker run --rm -v worktracking_data:/data -v "$PWD":/backup alpine tar czf /bac
 L'agent (`agent/`) tourne sur la même machine que l'app, avec Claude Code connecté sous l'utilisateur `claude`. Il lit la recherche (domaine, type, lieux, mots-clés) saisie dans l'app, cherche les offres sur le web avec WebSearch et WebFetch seulement, puis les envoie à l'API (`/api/agent/passe`). Les doublons sont ignorés.
 
 - `poll.sh` : lancé toutes les 2 min par `stage-hunt-poll.timer`. Il lance une passe si « Lancer une recherche » a été cliqué, ou si la dernière passe date de plus que la fréquence choisie dans « Ma recherche » (8 h par défaut, « Jamais » = seulement à la demande).
-- `run.sh` : une passe.
+- `run.sh` : une passe. Pendant qu'elle tourne, il vérifie toutes les 10 s si « Annuler » a été cliqué dans l'app, et arrête alors Claude.
 - `CLAUDE.md` : les consignes de l'agent.
 
 Prérequis : `claude`, `jq`, `curl`, `flock`, et le dépôt accessible en `/opt/worktracking`.
