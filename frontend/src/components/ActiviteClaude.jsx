@@ -28,6 +28,12 @@ const depuis = (iso, now) => {
   return ms === null ? '' : `depuis ${duree(ms)}`
 }
 
+function libelleStatut(t) {
+  if (t.statut !== 'en_cours') return 'En attente'
+  if (!t.lettre) return 'En cours'
+  return t.texteRecu ? 'Claude écrit' : 'Claude réfléchit…'
+}
+
 function analyser(activite, now) {
   const recherche = activite?.recherche ?? { etat: 'repos' }
   const lettres = activite?.lettres ?? []
@@ -50,6 +56,7 @@ function analyser(activite, now) {
       depuis: l.depuis,
       entreprise: l.entreprise || l.titre,
       lettre: true,
+      texteRecu: Boolean(l.texte_recu),
       offreId: l.offre_id,
     })
   }
@@ -69,7 +76,9 @@ function analyser(activite, now) {
     etat = 'travail'
     detail = depuis(enCours.map((t) => t.depuis).sort()[0], now)
     if (enCours.length > 1) texte = `Claude travaille · ${enCours.length} tâches`
-    else if (enCours[0].lettre) texte = `Claude écrit ta lettre · ${enCours[0].entreprise}`
+    else if (enCours[0].lettre) {
+      texte = `${enCours[0].texteRecu ? 'Claude écrit ta lettre' : 'Claude réfléchit'} · ${enCours[0].entreprise}`
+    }
     else texte = 'Claude cherche des offres…'
   } else if (enAttente.length) {
     etat = 'attente'
@@ -231,7 +240,7 @@ export default function ActiviteClaude() {
                 <a className="activite__tache" href={t.href} onClick={() => fermer(false)}>
                   <span className="activite__tache-titre">{t.titre}</span>
                   <span className="activite__tache-meta">
-                    {t.statut === 'en_cours' ? 'En cours' : 'En attente'} · {depuis(t.depuis, now)}
+                    {libelleStatut(t)} · {depuis(t.depuis, now)}
                   </span>
                 </a>
                 <BoutonAnnuler
