@@ -58,6 +58,38 @@ def intervalle() -> int:
         return 600
 
 
+def jours_relance() -> int:
+    try:
+        return int(os.environ.get("RELANCE_JOURS") or 7)
+    except ValueError:
+        return 7
+
+
+def migrer_anciens_envois() -> None:
+    lettres = stockage.lire("lettres.json")
+    donnees = stockage.lire("candidatures.json")
+    anciens = [i for i, l in lettres.items() if l.get("envoyee_le") and not donnees.get(i, {}).get("envois")]
+    if not anciens:
+        return
+
+    def action(candidatures):
+        for identifiant in anciens:
+            lettre = lettres[identifiant]
+            entree = candidatures.setdefault(identifiant, {})
+            if entree.get("envois"):
+                continue
+            le = lettre["envoyee_le"]
+            entree.setdefault("brouillon", None)
+            entree.setdefault("reponses", [])
+            entree.setdefault("evenements", [])
+            entree["envois"] = [{"le": le, "a": lettre.get("envoyee_a") or "", "objet": "", "corps": "", "cv": "", "relance": False, "message_id": ""}]
+            entree["evenements"].append({"le": le, "type": "envoi", "texte": f"À {lettre.get('envoyee_a') or ''}"})
+            date = lire_date(le)
+            entree["relance_le"] = (date + timedelta(days=jours_relance())).isoformat() if date else None
+
+    stockage.modifier("candidatures.json", action)
+
+
 def etat() -> dict:
     return {"active": configuration() is not None, **ETAT}
 
@@ -201,6 +233,7 @@ def enregistrer(trouvees: list[tuple[str, dict]]) -> list[str]:
 def verifier() -> None:
     try:
         config = configuration()
+        migrer_anciens_envois()
         envois = [
             (offre_id, e)
             for offre_id, c in stockage.lire("candidatures.json").items()

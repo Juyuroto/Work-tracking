@@ -272,13 +272,6 @@ def enregistrer_passe(entree: PasseEntree):
 RELANCES_MAX = 2
 
 
-def jours_relance() -> int:
-    try:
-        return int(os.environ.get("RELANCE_JOURS") or 7)
-    except ValueError:
-        return 7
-
-
 def candidature_vide() -> dict:
     return {"brouillon": None, "envois": [], "reponses": [], "evenements": [], "relance_le": None}
 
@@ -337,6 +330,7 @@ def vue_candidature(identifiant: str, offre: dict, candidature: dict, lettre: di
 
 def candidature_de(identifiant: str) -> dict:
     offre = trouver_offre(identifiant)
+    boite.migrer_anciens_envois()
     lettre = stockage.lire("lettres.json").get(identifiant, {})
     return vue_candidature(identifiant, offre, lire_candidature(stockage.lire("candidatures.json"), identifiant), lettre)
 
@@ -375,6 +369,7 @@ def marquer_reponses_vues(identifiant: str):
 
 @app.get("/api/candidatures")
 def lister_candidatures():
+    boite.migrer_anciens_envois()
     lettres = stockage.lire("lettres.json")
     donnees = stockage.lire("candidatures.json")
     resultat = []
@@ -700,6 +695,7 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
         raise HTTPException(status_code=409, detail="La lettre est en cours d'écriture")
     if not lettre.get("lettre", "").strip():
         raise HTTPException(status_code=400, detail="Aucune lettre à envoyer")
+    boite.migrer_anciens_envois()
     precedents = lire_candidature(stockage.lire("candidatures.json"), identifiant)["envois"]
     if entree.relance and not precedents:
         raise HTTPException(status_code=409, detail="Aucun envoi à relancer")
@@ -762,7 +758,7 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
         candidature["brouillon"] = None
         relances = sum(1 for e in candidature["envois"] if e["relance"])
         candidature["relance_le"] = (
-            (datetime.fromisoformat(envoyee_le) + timedelta(days=jours_relance())).isoformat()
+            (datetime.fromisoformat(envoyee_le) + timedelta(days=boite.jours_relance())).isoformat()
             if relances < RELANCES_MAX else None
         )
         ajouter_evenement(candidature, "relance" if entree.relance else "envoi", f"À {entree.a}", envoyee_le)

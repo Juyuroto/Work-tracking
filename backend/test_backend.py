@@ -1601,6 +1601,35 @@ class TestCandidatures(Base):
         self.assertIsNone(par_id[b]["derniere_reponse"])
         self.assertIsNotNone(par_id[c]["brouillon_maj_le"])
 
+    def test_ancien_envoi_migre(self):
+        le = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
+        self.lettre_prete()
+        stockage.modifier("lettres.json", lambda l: l[self.id].update(envoyee_le=le, envoyee_a="rh@acme.fr"))
+        liste = main.lister_candidatures()
+        self.assertEqual((liste[0]["etape"], liste[0]["nb_envois"], liste[0]["envoyee_a"], liste[0]["a_relancer"]), ("a_relancer", 1, "rh@acme.fr", True))
+        main.lister_candidatures()
+        c = self.candidature()
+        self.assertEqual(len(c["envois"]), 1)
+        self.assertEqual(c["envois"][0], {"le": le, "a": "rh@acme.fr", "objet": "", "corps": "", "cv": "", "relance": False, "message_id": ""})
+        self.assertEqual(datetime.fromisoformat(c["relance_le"]), datetime.fromisoformat(le) + timedelta(days=7))
+        with mock.patch.dict(os.environ, ENV_SMTP), mock.patch.object(documents, "envoyer_mail") as envoyer:
+            main.envoyer_candidature(self.id, EnvoiEntree(a="rh@acme.fr", objet="Relance", corps="Bonjour", cv="adapte", relance=True))
+        self.assertIsNone(envoyer.call_args.kwargs["references"])
+        self.assertEqual(self.candidature()["evenements"][-1]["type"], "relance")
+
+    def test_ancien_envoi_reponse_par_expediteur(self):
+        le = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+        self.lettre_prete()
+        stockage.modifier("lettres.json", lambda l: l[self.id].update(envoyee_le=le, envoyee_a="rh@acme.fr"))
+        main.modifier_offre(self.id, OffreModif(statut="postulee"))
+        FausseImap.messages = {1: mail_recu()}
+        self.verifier()
+        recherches = [a[1] for a in FausseImap.instances[0].appels if a[0] == "search"]
+        self.assertTrue(all("HEADER" not in r for r in recherches))
+        c = self.candidature()
+        self.assertEqual((len(c["reponses"]), c["etape"], c["relance_le"]), (1, "reponse", None))
+        self.assertEqual(main.lister_offres()[0]["statut"], "reponse")
+
     def test_suppression_offre(self):
         self.lettre_prete()
         self.envoyer()
