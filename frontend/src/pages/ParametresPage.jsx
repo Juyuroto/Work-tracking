@@ -4,13 +4,17 @@ import EmptyState from '../components/EmptyState'
 import BoiteSection from '../components/parametres/BoiteSection'
 import CandidatureSection from '../components/parametres/CandidatureSection'
 import ClaudeSection from '../components/parametres/ClaudeSection'
+import InfosCandidatSection from '../components/parametres/InfosCandidatSection'
 import RemiseAZeroSection from '../components/parametres/RemiseAZeroSection'
 import SourcesSection from '../components/parametres/SourcesSection'
+import SitesCarrieresSection from '../components/parametres/SitesCarrieresSection'
 import useParametres from '../components/parametres/useParametres'
 import '../styles/ParametresPage.css'
 
 const SECTIONS = [
   { id: 'sources', libelle: 'Sources', Composant: SourcesSection },
+  { id: 'sites', libelle: 'Sites carrières', Composant: SitesCarrieresSection },
+  { id: 'infos', libelle: 'Mes infos', Composant: InfosCandidatSection },
   { id: 'candidature', libelle: 'Candidature', Composant: CandidatureSection },
   { id: 'claude', libelle: 'Claude', Composant: ClaudeSection },
   { id: 'boite', libelle: 'Boîte mail', Composant: BoiteSection },

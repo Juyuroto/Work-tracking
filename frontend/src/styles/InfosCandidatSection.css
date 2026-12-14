@@ -1,0 +1,10 @@
+.infos-candidat__grille {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 768px) {
+  .infos-candidat__grille {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
