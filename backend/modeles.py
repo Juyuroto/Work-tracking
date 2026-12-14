@@ -1,6 +1,6 @@
 import re
 from datetime import date
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional, Union
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import AfterValidator, BaseModel, Field, StrictBool, StrictInt, StringConstraints, field_validator
@@ -141,7 +141,38 @@ class SourceEntree(BaseModel):
     active: StrictBool
 
 
+class SiteCarriereEntree(BaseModel):
+    nom: Annotated[texte(80, False), UneLigne]
+    url: Domaine
+    active: StrictBool
+    compte: StrictBool
+
+
+Ligne200 = Annotated[texte(200), UneLigne]
+Lien200 = Annotated[texte(200), UneLigne, AfterValidator(verifier_url_ou_vide)]
+
+
+class InfosCandidatEntree(BaseModel):
+    email: Optional[Annotated[texte(200), UneLigne, AfterValidator(verifier_email)]] = None
+    telephone: Optional[Ligne200] = None
+    adresse: Optional[Ligne200] = None
+    code_postal: Optional[Ligne200] = None
+    ville: Optional[Ligne200] = None
+    pays: Optional[Ligne200] = None
+    linkedin: Optional[Lien200] = None
+    site: Optional[Lien200] = None
+    disponibilite: Optional[Ligne200] = None
+    duree: Optional[Ligne200] = None
+    permis: Optional[Ligne200] = None
+    mobilite: Optional[Ligne200] = None
+    pretentions: Optional[Ligne200] = None
+    autorisation_travail: Optional[Ligne200] = None
+    autres: Optional[texte(2000)] = None
+
+
 class ParametresEntree(BaseModel):
+    sites_carrieres: Optional[list[SiteCarriereEntree]] = Field(default=None, max_length=50)
+    infos_candidat: Optional[InfosCandidatEntree] = None
     sources: Optional[list[SourceEntree]] = Field(default=None, max_length=50)
     sources_exclues: Optional[Annotated[list[Domaine], AfterValidator(normaliser_domaines)]] = Field(default=None, max_length=50)
     recherche_large: Optional[StrictBool] = None
@@ -154,13 +185,13 @@ class ParametresEntree(BaseModel):
     mail_corps: Optional[texte(5000)] = None
     mail_relance: Optional[texte(5000)] = None
 
-    @field_validator("sources", mode="after")
+    @field_validator("sources", "sites_carrieres", mode="after")
     @classmethod
     def sans_doublon(cls, valeur):
         if valeur is not None:
             urls = [s.url for s in valeur]
             if len(set(urls)) != len(urls):
-                raise ValueError("doublon dans les sources")
+                raise ValueError("doublon dans la liste")
         return valeur
 
 
@@ -195,3 +226,40 @@ class AgentLettreEntree(BaseModel):
     brut: texte(40000)
     statut: Literal["en_cours", "prete", "erreur"]
     erreur: texte(1000) = ""
+
+
+class ChampsFormulaireEntree(BaseModel):
+    valeurs: dict[str, Union[StrictBool, texte(10000), None]] = Field(default={}, max_length=200)
+    fichiers: dict[str, Optional[Literal["cv", "lettre"]]] = Field(default={}, max_length=200)
+
+
+class ValiderEntree(BaseModel):
+    maj_le: Optional[str] = None
+
+
+class ChampAgent(BaseModel):
+    id: Annotated[texte(200, False), UneLigne]
+    label: texte(500)
+    type: Literal["texte", "email", "tel", "zone", "choix", "radio", "case", "fichier", "date", "nombre"]
+    requis: bool = False
+    options: list[texte(300)] = Field(default=[], max_length=300)
+    valeur: Union[StrictBool, texte(10000), None] = None
+    fichier: Optional[Literal["cv", "lettre"]] = None
+    a_completer: bool = False
+    note: texte(500) = ""
+
+
+class AgentFormulaireEntree(BaseModel):
+    jeton: texte(100, False)
+    statut: Literal["a_valider", "a_finir", "erreur", "envoye", "a_verifier"]
+    raison: texte(500) = ""
+    url: texte(2000) = ""
+    champs: list[ChampAgent] = Field(default=[], max_length=200)
+
+    @field_validator("champs", mode="after")
+    @classmethod
+    def ids_uniques(cls, valeur):
+        ids = [c.id for c in valeur]
+        if len(set(ids)) != len(ids):
+            raise ValueError("identifiants de champ en double")
+        return valeur

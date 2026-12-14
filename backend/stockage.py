@@ -20,6 +20,11 @@ MAIL_RELANCE = (
     "ravi d'échanger avec vous.\n\nCordialement,\n{nom}"
 )
 
+INFOS_CANDIDAT = (
+    "email", "telephone", "adresse", "code_postal", "ville", "pays", "linkedin", "site",
+    "disponibilite", "duree", "permis", "mobilite", "pretentions", "autorisation_travail", "autres",
+)
+
 
 def relance_jours_defaut() -> int:
     try:
@@ -51,6 +56,11 @@ def parametres_defaut() -> dict:
         "mail_objet": MAIL_OBJET,
         "mail_corps": MAIL_CORPS,
         "mail_relance": MAIL_RELANCE,
+        "sites_carrieres": [],
+        "infos_candidat": {
+            **{c: "" for c in INFOS_CANDIDAT},
+            "pays": "France",
+        },
     }
 
 DEFAUTS = {
@@ -66,6 +76,7 @@ DEFAUTS = {
     },
     "lettres.json": dict,
     "candidatures.json": dict,
+    "formulaires.json": dict,
     "parametres.json": parametres_defaut,
     "recherche.json": lambda: {
         "domaine": "",

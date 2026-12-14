@@ -8,6 +8,7 @@ import uuid
 from contextlib import asynccontextmanager
 from email.utils import make_msgid, parseaddr
 from typing import Optional
+from urllib.parse import urlsplit
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -21,12 +22,15 @@ import boite
 import documents
 import stockage
 from modeles import (
+    AgentFormulaireEntree,
     AgentLettreEntree,
     BrouillonEntree,
+    ChampsFormulaireEntree,
     ContactEntree,
     EnvoiEntree,
     LettreEntree,
     ProfilEntree,
+    ValiderEntree,
     OffreAgent,
     OffreManuelle,
     OffreModif,
@@ -108,6 +112,8 @@ def modifier_offre(identifiant: str, entree: OffreModif):
             "candidatures.json",
             lambda donnees: ajouter_evenement(entree_modifiable(donnees, identifiant), "statut", offre["statut"]),
         )
+        if offre["statut"] == "enregistree":
+            declencher_formulaire(offre)
     return offre
 
 
@@ -119,6 +125,7 @@ def supprimer_offre(identifiant: str):
     stockage.modifier("offres.json", action)
     stockage.modifier("lettres.json", lambda lettres: lettres.pop(identifiant, None))
     stockage.modifier("candidatures.json", lambda donnees: donnees.pop(identifiant, None))
+    supprimer_formulaires([identifiant])
     return Response(status_code=204)
 
 
@@ -126,6 +133,7 @@ def supprimer_offre(identifiant: str):
 def reinitialiser():
     for nom in ("offres.json", "lettres.json", "candidatures.json"):
         stockage.modifier(nom, lambda donnees: donnees.clear())
+    supprimer_formulaires(None)
 
     def action(recherche):
         defauts = stockage.DEFAUTS["recherche.json"]()
@@ -192,6 +200,8 @@ def verifier_sources_exclues(parametres: dict) -> None:
 def modifier_parametres(entree: ParametresEntree):
     def action(parametres):
         fusion = {**parametres, **entree.model_dump(exclude_none=True)}
+        if "infos_candidat" in fusion and entree.infos_candidat is not None:
+            fusion["infos_candidat"] = {**stockage.parametres_defaut()["infos_candidat"], **parametres.get("infos_candidat", {}), **fusion["infos_candidat"]}
         verifier_sources_exclues(fusion)
         parametres.update(fusion)
 
@@ -252,7 +262,7 @@ def passe_due(recherche: dict) -> bool:
     return datetime.now(timezone.utc) - max(dates) >= timedelta(hours=intervalle)
 
 
-DERNIER_APPEL = {"veille": None, "lettre": None}
+DERNIER_APPEL = {"veille": None, "lettre": None, "formulaire": None}
 PASSE_MAX = timedelta(minutes=45)
 
 
@@ -339,10 +349,10 @@ def reponse_humaine(candidature: dict) -> bool:
 
 def est_a_relancer(candidature: dict) -> bool:
     echeance = lire_date(candidature["relance_le"])
-    return bool(candidature["envois"]) and echeance is not None and echeance <= datetime.now(timezone.utc) and not reponse_humaine(candidature)
+    return any(e.get("canal") != "formulaire" for e in candidature["envois"]) and echeance is not None and echeance <= datetime.now(timezone.utc) and not reponse_humaine(candidature)
 
 
-def calculer_etape(statut: str, candidature: dict, lettre: dict) -> str:
+def calculer_etape(statut: str, candidature: dict, lettre: dict, formulaire: dict) -> str:
     if statut in ("acceptee", "refusee", "ecartee"):
         return "terminee"
     if statut == "entretien":
@@ -351,12 +361,12 @@ def calculer_etape(statut: str, candidature: dict, lettre: dict) -> str:
         return "reponse"
     if candidature["envois"]:
         return "a_relancer" if est_a_relancer(candidature) else "envoyee"
-    if candidature["brouillon"] or lettre.get("statut") == "prete":
+    if candidature["brouillon"] or lettre.get("statut") == "prete" or formulaire.get("statut") == "a_valider":
         return "brouillon"
     return "a_preparer"
 
 
-def vue_candidature(identifiant: str, offre: dict, candidature: dict, lettre: dict) -> dict:
+def vue_candidature(identifiant: str, offre: dict, candidature: dict, lettre: dict, formulaire: dict) -> dict:
     return {
         "offre_id": identifiant,
         "brouillon": candidature["brouillon"],
@@ -366,7 +376,7 @@ def vue_candidature(identifiant: str, offre: dict, candidature: dict, lettre: di
         "relance_le": candidature["relance_le"],
         "a_relancer": est_a_relancer(candidature),
         "reponses_non_lues": sum(1 for r in candidature["reponses"] if not r["automatique"] and not r["vue"]),
-        "etape": calculer_etape(offre["statut"], candidature, lettre),
+        "etape": calculer_etape(offre["statut"], candidature, lettre, formulaire),
     }
 
 
@@ -374,7 +384,9 @@ def candidature_de(identifiant: str) -> dict:
     offre = trouver_offre(identifiant)
     boite.migrer_anciens_envois()
     lettre = stockage.lire("lettres.json").get(identifiant, {})
-    return vue_candidature(identifiant, offre, lire_candidature(stockage.lire("candidatures.json"), identifiant), lettre)
+    expirer_formulaires_orphelins()
+    formulaire = stockage.lire("formulaires.json").get(identifiant, {})
+    return vue_candidature(identifiant, offre, lire_candidature(stockage.lire("candidatures.json"), identifiant), lettre, formulaire)
 
 
 @app.get("/api/offres/{identifiant}/candidature")
@@ -412,23 +424,30 @@ def marquer_reponses_vues(identifiant: str):
 @app.get("/api/candidatures")
 def lister_candidatures():
     boite.migrer_anciens_envois()
+    expirer_formulaires_orphelins()
     lettres = stockage.lire("lettres.json")
+    formulaires = stockage.lire("formulaires.json")
     donnees = stockage.lire("candidatures.json")
     resultat = []
     for offre in stockage.lire("offres.json"):
         identifiant = offre["id"]
         lettre = lettres.get(identifiant, {})
+        formulaire = formulaires.get(identifiant, {})
         candidature = lire_candidature(donnees, identifiant)
-        if not (lettre.get("statut") == "prete" or candidature["brouillon"] or candidature["envois"]):
+        if not (
+            lettre.get("statut") == "prete" or candidature["brouillon"] or candidature["envois"]
+            or formulaire.get("statut") not in (None, "annule")
+        ):
             continue
-        vue = vue_candidature(identifiant, offre, candidature, lettre)
+        vue = vue_candidature(identifiant, offre, candidature, lettre, formulaire)
         envois = candidature["envois"]
         derniere = candidature["reponses"][-1] if candidature["reponses"] else None
         brouillon_maj = (candidature["brouillon"] or {}).get("maj_le")
-        dates = [brouillon_maj, lettre.get("maj_le"), *(e["le"] for e in candidature["evenements"])]
+        dates = [brouillon_maj, lettre.get("maj_le"), formulaire.get("maj_le"), *(e["le"] for e in candidature["evenements"])]
         resultat.append({
             "offre": {c: offre.get(c, "") for c in ("id", "titre", "entreprise", "lieu", "type", "statut", "url")},
             "etape": vue["etape"],
+            "formulaire_statut": formulaire.get("statut"),
             "brouillon_maj_le": brouillon_maj,
             "dernier_envoi_le": envois[-1]["le"] if envois else lettre.get("envoyee_le"),
             "envoyee_a": envois[-1]["a"] if envois else lettre.get("envoyee_a"),
@@ -720,13 +739,29 @@ def pdf_cv_offre(identifiant: str) -> tuple[bytes, str]:
 
 
 @app.get("/api/offres/{identifiant}/lettre.pdf")
-def lire_lettre_pdf(identifiant: str):
-    return pdf_reponse(*pdf_lettre_offre(identifiant))
+def lire_lettre_pdf(identifiant: str, repli: int = 0):
+    if not repli:
+        return pdf_reponse(*pdf_lettre_offre(identifiant))
+    trouver_offre(identifiant)
+    try:
+        return pdf_reponse(*pdf_lettre_offre(identifiant))
+    except HTTPException as e:
+        if e.status_code != 404:
+            raise
+    return servir_pdf("lettre", "Lettre.pdf", "Aucune lettre pour cette offre")
 
 
 @app.get("/api/offres/{identifiant}/cv.pdf")
-def lire_cv_pdf(identifiant: str):
-    return pdf_reponse(*pdf_cv_offre(identifiant))
+def lire_cv_pdf(identifiant: str, repli: int = 0):
+    if not repli:
+        return pdf_reponse(*pdf_cv_offre(identifiant))
+    trouver_offre(identifiant)
+    try:
+        return pdf_reponse(*pdf_cv_offre(identifiant))
+    except HTTPException as e:
+        if e.status_code != 404:
+            raise
+    return servir_pdf("cv", "CV.pdf", "Aucun CV pour cette offre")
 
 
 @app.post("/api/offres/{identifiant}/envoyer")
@@ -897,9 +932,371 @@ def enregistrer_lettre_agent(offre_id: str, entree: AgentLettreEntree):
     return {"ok": True}
 
 
+DELAI_FORMULAIRE_ORPHELIN = timedelta(minutes=20)
+DELAI_LETTRE_ATTENDUE = timedelta(minutes=15)
+TAILLE_CAPTURE_MAX = 5 * 1024 * 1024
+SIGNATURE_PNG = b"\x89PNG\r\n\x1a\n"
+FORMULAIRE_INTERNE = ("prise", "commencee_le")
+
+
+def hote_et_chemin(url: str) -> tuple[str, str]:
+    morceaux = urlsplit(url.strip())
+    return re.sub(r"^www\.", "", (morceaux.hostname or "").lower()), morceaux.path.rstrip("/")
+
+
+def site_carriere_de(url: str) -> Optional[dict]:
+    hote, chemin = hote_et_chemin(url)
+    for site in stockage.lire("parametres.json")["sites_carrieres"]:
+        domaine, _, base = site["url"].partition("/")
+        if (hote == domaine or hote.endswith("." + domaine)) and (not base or chemin == "/" + base or chemin.startswith("/" + base + "/")):
+            return site
+    return None
+
+
+def chemin_capture(identifiant: str, type_: str) -> str:
+    return os.path.join(stockage.dossier_donnees(), f"formulaire-{identifiant}-{type_}.png")
+
+
+def effacer_captures(identifiant: str) -> None:
+    for type_ in ("preparation", "envoi"):
+        try:
+            os.remove(chemin_capture(identifiant, type_))
+        except OSError:
+            pass
+
+
+def supprimer_formulaires(identifiants: Optional[list]) -> None:
+    def action(formulaires):
+        cibles = list(formulaires) if identifiants is None else identifiants
+        for identifiant in cibles:
+            formulaires.pop(identifiant, None)
+        return cibles
+
+    for identifiant in stockage.modifier("formulaires.json", action):
+        effacer_captures(identifiant)
+
+
+def vue_formulaire(entree: Optional[dict]) -> dict:
+    if not entree:
+        return {"statut": "aucun"}
+    return {c: v for c, v in entree.items() if c not in FORMULAIRE_INTERNE}
+
+
+def expirer_formulaires_orphelins() -> None:
+    limite = datetime.now(timezone.utc) - DELAI_FORMULAIRE_ORPHELIN
+
+    def orphelin(e):
+        return e.get("statut") in ("en_preparation", "en_envoi") and (lire_date(e.get("maj_le")) or limite) < limite
+
+    if not any(orphelin(e) for e in stockage.lire("formulaires.json").values()):
+        return
+
+    def action(formulaires):
+        for e in formulaires.values():
+            if orphelin(e) and e["statut"] == "en_envoi" and e.get("prise"):
+                e.update(statut="a_verifier", raison="Envoi interrompu : vérifie sur le site si ta candidature est partie.", jeton="", maj_le=maintenant())
+            elif orphelin(e):
+                e.update(statut="erreur", raison="Interrompu : relance la préparation.", jeton="", maj_le=maintenant())
+
+    stockage.modifier("formulaires.json", action)
+
+
+def verifier_preparable(entree: dict) -> None:
+    if entree.get("statut") == "en_envoi":
+        raise HTTPException(status_code=409, detail="Un envoi est en cours")
+    if entree.get("statut") in ("envoye", "a_verifier"):
+        raise HTTPException(status_code=409, detail="Formulaire déjà envoyé sur ce site.")
+
+
+def preparer_formulaire(identifiant: str, offre: dict) -> dict:
+    verifier_preparable(stockage.lire("formulaires.json").get(identifiant, {}))
+    lettre = stockage.lire("lettres.json").get(identifiant, {})
+    if not lettre.get("lettre", "").strip() and lettre.get("statut") not in ("demandee", "en_cours"):
+        demander_lettre(identifiant)
+    hote = hote_et_chemin(offre["url"])[0]
+
+    def action(formulaires):
+        verifier_preparable(formulaires.get(identifiant, {}))
+        instant = maintenant()
+        formulaires[identifiant] = {
+            "statut": "a_preparer", "raison": "", "url": "", "site": hote, "jeton": uuid.uuid4().hex,
+            "demandee_le": instant, "maj_le": instant, "envoye_le": None,
+            "champs": [], "capture": False, "capture_envoi": False,
+        }
+        return vue_formulaire(formulaires[identifiant])
+
+    resultat = stockage.modifier("formulaires.json", action)
+    effacer_captures(identifiant)
+    return resultat
+
+
+def declencher_formulaire(offre: dict) -> None:
+    site = site_carriere_de(offre["url"])
+    if site is None or not site["active"]:
+        return
+    if stockage.lire("formulaires.json").get(offre["id"], {}).get("statut") not in (None, "annule", "erreur"):
+        return
+    try:
+        preparer_formulaire(offre["id"], offre)
+    except HTTPException:
+        pass
+
+
+def formulaire_de(identifiant: str) -> dict:
+    trouver_offre(identifiant)
+    expirer_formulaires_orphelins()
+    return vue_formulaire(stockage.lire("formulaires.json").get(identifiant))
+
+
+@app.get("/api/offres/{identifiant}/formulaire")
+def lire_formulaire(identifiant: str):
+    return formulaire_de(identifiant)
+
+
+@app.post("/api/offres/{identifiant}/formulaire/preparer")
+def demander_formulaire(identifiant: str):
+    return preparer_formulaire(identifiant, trouver_offre(identifiant))
+
+
+def modifier_formulaire(identifiant: str, action):
+    trouver_offre(identifiant)
+    expirer_formulaires_orphelins()
+
+    def enveloppe(formulaires):
+        entree = formulaires.get(identifiant)
+        if entree is None:
+            raise HTTPException(status_code=404, detail="Aucun formulaire pour cette offre")
+        return vue_formulaire(action(entree) or entree)
+
+    return stockage.modifier("formulaires.json", enveloppe)
+
+
+def vide(valeur) -> bool:
+    return valeur is None or valeur == ""
+
+
+@app.put("/api/offres/{identifiant}/formulaire/champs")
+def modifier_champs_formulaire(identifiant: str, entree: ChampsFormulaireEntree):
+    def action(formulaire):
+        if formulaire["statut"] != "a_valider":
+            raise HTTPException(status_code=409, detail="Le formulaire n'est pas à valider")
+        champs = {c["id"]: c for c in formulaire["champs"]}
+        inconnus = [i for i in (*entree.valeurs, *entree.fichiers) if i not in champs]
+        if inconnus:
+            raise HTTPException(status_code=422, detail=f"Champs inconnus : {', '.join(inconnus)}")
+        for i, valeur in entree.valeurs.items():
+            champs[i]["valeur"] = valeur
+            if not vide(valeur):
+                champs[i]["a_completer"] = False
+        for i, fichier in entree.fichiers.items():
+            champs[i]["fichier"] = fichier
+            if fichier:
+                champs[i]["a_completer"] = False
+        formulaire["maj_le"] = maintenant()
+
+    return modifier_formulaire(identifiant, action)
+
+
+def champ_manquant(champ: dict) -> bool:
+    if champ["a_completer"]:
+        return True
+    if not champ["requis"]:
+        return False
+    if champ["type"] == "fichier":
+        return not champ.get("fichier")
+    return vide(champ.get("valeur")) or champ.get("valeur") is False
+
+
+@app.post("/api/offres/{identifiant}/formulaire/valider")
+def valider_formulaire(identifiant: str, entree: Optional[ValiderEntree] = None):
+    def action(formulaire):
+        if formulaire["statut"] != "a_valider":
+            raise HTTPException(status_code=409, detail="Le formulaire n'est pas à valider")
+        if entree is not None and entree.maj_le is not None and entree.maj_le != formulaire["maj_le"]:
+            raise HTTPException(status_code=409, detail="Le formulaire a changé : relis-le avant de valider.")
+        manquants = [c["label"] or c["id"] for c in formulaire["champs"] if champ_manquant(c)]
+        if manquants:
+            raise HTTPException(status_code=422, detail="Champs à compléter : " + ", ".join(manquants))
+        formulaire.update(statut="en_envoi", jeton=uuid.uuid4().hex, maj_le=maintenant(), prise=False, commencee_le=None)
+
+    return modifier_formulaire(identifiant, action)
+
+
+@app.post("/api/offres/{identifiant}/formulaire/annuler")
+def annuler_formulaire(identifiant: str):
+    def action(formulaire):
+        if formulaire["statut"] == "envoye":
+            raise HTTPException(status_code=409, detail="Le formulaire est déjà envoyé")
+        if formulaire["statut"] == "en_envoi" and formulaire.get("prise"):
+            raise HTTPException(status_code=409, detail="Envoi déjà en cours : impossible d'annuler.")
+        formulaire.update(statut="annule", jeton="", maj_le=maintenant())
+
+    return modifier_formulaire(identifiant, action)
+
+
+@app.get("/api/offres/{identifiant}/formulaire/capture.png")
+def lire_capture_formulaire(identifiant: str, type: str = "preparation"):
+    trouver_offre(identifiant)
+    entree = stockage.lire("formulaires.json").get(identifiant, {})
+    if type not in ("preparation", "envoi") or not entree.get("capture" if type == "preparation" else "capture_envoi"):
+        raise HTTPException(status_code=404, detail="Aucune capture")
+    try:
+        with open(chemin_capture(identifiant, type), "rb") as f:
+            contenu = f.read()
+    except OSError:
+        raise HTTPException(status_code=404, detail="Aucune capture")
+    return Response(contenu, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+def lettre_en_attente(lettre: dict) -> bool:
+    if lettre.get("statut") not in ("demandee", "en_cours"):
+        return False
+    depuis = lire_date(lettre.get("maj_le")) or lire_date(lettre.get("demandee_le"))
+    return depuis is None or datetime.now(timezone.utc) - depuis <= DELAI_LETTRE_ATTENDUE
+
+
+@app.post("/api/agent/formulaire/demande")
+def prendre_demande_formulaire():
+    signaler("formulaire")
+    expirer_formulaires_orphelins()
+    offres = {o["id"]: o for o in stockage.lire("offres.json")}
+    lettres = stockage.lire("lettres.json")
+    profil = stockage.lire("profil.json")
+    parametres = stockage.lire("parametres.json")
+
+    disparues = []
+
+    def action(formulaires):
+        envois = [(e["maj_le"] or "", i) for i, e in formulaires.items() if e["statut"] == "en_envoi" and not e.get("prise")]
+        preparations = [
+            (e["demandee_le"] or "", i) for i, e in formulaires.items()
+            if e["statut"] == "a_preparer" and not lettre_en_attente(lettres.get(i, {}))
+        ]
+        for _, identifiant in sorted(envois) + sorted(preparations):
+            if identifiant not in offres:
+                del formulaires[identifiant]
+                disparues.append(identifiant)
+                continue
+            entree = formulaires[identifiant]
+            envoi = entree["statut"] == "en_envoi"
+            instant = maintenant()
+            entree.update(statut="en_envoi" if envoi else "en_preparation", maj_le=instant, commencee_le=instant, prise=True)
+            offre = offres[identifiant]
+            lettre = lettres.get(identifiant, {})
+            return {
+                "demandee": True,
+                "mode": "envoyer" if envoi else "preparer",
+                "offre_id": identifiant,
+                "jeton": entree["jeton"],
+                "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "url", "description")},
+                "site": site_carriere_de(offre["url"]),
+                "candidat": {"nom": profil["nom"], **parametres["infos_candidat"]},
+                "lettre": lettre.get("lettre", ""),
+                "cv": lettre.get("cv", ""),
+                "fichiers": {"cv": f"/api/offres/{identifiant}/cv.pdf?repli=1", "lettre": f"/api/offres/{identifiant}/lettre.pdf?repli=1"},
+                "champs": entree["champs"] if envoi else [],
+            }
+        return {"demandee": False}
+
+    resultat = stockage.modifier("formulaires.json", action)
+    for identifiant in disparues:
+        effacer_captures(identifiant)
+    return resultat
+
+
+def enregistrer_envoi_formulaire(identifiant: str, site: str, instant: str) -> None:
+    def action_offres(offres):
+        for offre in offres:
+            if offre["id"] == identifiant and offre["statut"] in ("nouvelle", "enregistree"):
+                offre["statut"] = "postulee"
+
+    def action_candidatures(donnees):
+        candidature = entree_modifiable(donnees, identifiant)
+        candidature["envois"].append({
+            "le": instant, "a": "", "objet": f"Formulaire en ligne – {site}", "corps": "",
+            "cv": "adapte", "relance": False, "canal": "formulaire", "message_id": "",
+        })
+        ajouter_evenement(candidature, "envoi", f"Formulaire envoyé sur {site}", instant)
+
+    stockage.modifier("offres.json", action_offres)
+    stockage.modifier("candidatures.json", action_candidatures)
+
+
+@app.put("/api/agent/formulaire/{offre_id}")
+def enregistrer_formulaire_agent(offre_id: str, entree: AgentFormulaireEntree):
+    def controler(formulaires):
+        formulaire = formulaires.get(offre_id)
+        if formulaire is None or formulaire.get("jeton") != entree.jeton or formulaire["statut"] not in ("en_preparation", "en_envoi"):
+            raise HTTPException(status_code=409, detail="Demande remplacée ou supprimée")
+        autorises = ("a_valider", "a_finir", "erreur") if formulaire["statut"] == "en_preparation" else ("envoye", "a_verifier", "a_finir", "erreur")
+        if entree.statut not in autorises:
+            raise HTTPException(status_code=422, detail=f"Statut {entree.statut} refusé en {formulaire['statut']}")
+        return formulaire
+
+    def action(formulaires):
+        formulaire = controler(formulaires)
+        instant = maintenant()
+        if formulaire["statut"] == "en_preparation":
+            formulaire["champs"] = [c.model_dump() for c in entree.champs]
+        if entree.url:
+            formulaire["url"] = entree.url
+        formulaire.update(statut=entree.statut, raison=entree.raison, maj_le=instant)
+        if entree.statut == "envoye":
+            formulaire["envoye_le"] = instant
+
+    if entree.statut == "envoye":
+        site = stockage.modifier("formulaires.json", lambda formulaires: controler(formulaires)["site"])
+        correspondance = next((o for o in stockage.lire("offres.json") if o["id"] == offre_id), None)
+        carriere = site_carriere_de(correspondance["url"]) if correspondance else None
+        enregistrer_envoi_formulaire(offre_id, carriere["nom"] if carriere else site, maintenant())
+    stockage.modifier("formulaires.json", action)
+    return {"ok": True}
+
+
+@app.put("/api/agent/formulaire/{offre_id}/capture")
+async def enregistrer_capture_agent(offre_id: str, request: Request, jeton: str = "", type: str = "preparation"):
+    if type not in ("preparation", "envoi"):
+        raise HTTPException(status_code=422, detail="type : preparation ou envoi")
+    cle = "capture" if type == "preparation" else "capture_envoi"
+
+    def controler(formulaires):
+        formulaire = formulaires.get(offre_id)
+        if formulaire is None or not jeton or formulaire.get("jeton") != jeton:
+            raise HTTPException(status_code=409, detail="Demande remplacée ou supprimée")
+        if formulaire.get(cle):
+            raise HTTPException(status_code=409, detail="Capture déjà enregistrée")
+        return formulaire
+
+    controler(stockage.lire("formulaires.json"))
+    if int(request.headers.get("content-length") or 0) > TAILLE_CAPTURE_MAX:
+        raise HTTPException(status_code=413, detail="Image trop grosse (5 Mo maximum)")
+    morceaux = []
+    taille = 0
+    async for morceau in request.stream():
+        taille += len(morceau)
+        if taille > TAILLE_CAPTURE_MAX:
+            raise HTTPException(status_code=413, detail="Image trop grosse (5 Mo maximum)")
+        morceaux.append(morceau)
+    contenu = b"".join(morceaux)
+    if not contenu.startswith(SIGNATURE_PNG):
+        raise HTTPException(status_code=400, detail="L'image doit être un PNG")
+
+    def action(formulaires):
+        formulaire = controler(formulaires)
+        os.makedirs(stockage.dossier_donnees(), exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=stockage.dossier_donnees(), delete=False, suffix=".tmp") as f:
+            f.write(contenu)
+        os.replace(f.name, chemin_capture(offre_id, type))
+        formulaire["capture" if type == "preparation" else "capture_envoi"] = True
+
+    stockage.modifier("formulaires.json", action)
+    return {"ok": True}
+
+
 @app.get("/api/activite")
 def lire_activite():
     expirer_lettres_orphelines()
+    expirer_formulaires_orphelins()
     recherche = stockage.lire("recherche.json")
     prise = lire_date(recherche["passe_prise_le"])
     derniere = recherche["derniere_passe"]
@@ -926,4 +1323,14 @@ def lire_activite():
             "texte_recu": bool(e.get("lettre") or e.get("cv")),
         })
     lettres.sort(key=lambda l: l["depuis"] or "")
-    return {"recherche": {"etat": etat, "depuis": depuis}, "lettres": lettres, "agents": dict(DERNIER_APPEL), "boite": boite.etat()}
+    formulaire = None
+    for identifiant, e in stockage.lire("formulaires.json").items():
+        if e.get("statut") in ("en_preparation", "en_envoi") and identifiant in offres:
+            formulaire = {
+                "offre_id": identifiant,
+                "entreprise": offres[identifiant].get("entreprise", ""),
+                "mode": "preparer" if e["statut"] == "en_preparation" else "envoyer",
+                "depuis": e.get("commencee_le") or e.get("maj_le"),
+            }
+            break
+    return {"recherche": {"etat": etat, "depuis": depuis}, "lettres": lettres, "formulaire": formulaire, "agents": dict(DERNIER_APPEL), "boite": boite.etat()}
