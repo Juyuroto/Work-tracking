@@ -20,6 +20,7 @@ DEFAUTS = {
         "envois": [],
     },
     "lettres.json": dict,
+    "candidatures.json": dict,
     "recherche.json": lambda: {
         "domaine": "",
         "type": "les_deux",

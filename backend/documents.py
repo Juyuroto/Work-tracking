@@ -1151,11 +1151,16 @@ def expediteur() -> str | None:
     return config["expediteur"] if config else None
 
 
-def envoyer_mail(config: dict, nom: str, destinataire: str, objet: str, corps: str, pieces: list[tuple[str, bytes]]) -> None:
+def envoyer_mail(config: dict, nom: str, destinataire: str, objet: str, corps: str, pieces: list[tuple[str, bytes]], message_id: str | None = None, references: str | None = None) -> None:
     message = EmailMessage()
     message["From"] = formataddr((nom, config["expediteur"]))
     message["To"] = destinataire
     message["Subject"] = objet
+    if message_id:
+        message["Message-ID"] = message_id
+    if references:
+        message["In-Reply-To"] = references
+        message["References"] = references
     message.set_content(corps)
     for nom_fichier, contenu in pieces:
         message.add_attachment(contenu, maintype="application", subtype="pdf", filename=nom_fichier)

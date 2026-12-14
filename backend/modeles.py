@@ -7,7 +7,7 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_
 
 TypeOffre = Literal["stage", "alternance"]
 Teletravail = Literal["", "non", "partiel", "total"]
-Statut = Literal["nouvelle", "enregistree", "postulee", "entretien", "refusee", "acceptee", "ecartee"]
+Statut = Literal["nouvelle", "enregistree", "postulee", "entretien", "refusee", "acceptee", "ecartee", "reponse"]
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -131,6 +131,14 @@ class EnvoiEntree(BaseModel):
     a: Annotated[texte(254, False), AfterValidator(verifier_email)]
     objet: Annotated[texte(200, False), AfterValidator(verifier_une_ligne)]
     corps: texte(5000, False)
+    cv: Literal["adapte", "origine"]
+    relance: bool = False
+
+
+class BrouillonEntree(BaseModel):
+    a: texte(320)
+    objet: Annotated[texte(300), AfterValidator(verifier_une_ligne)]
+    corps: texte(10000)
     cv: Literal["adapte", "origine"]
 
 

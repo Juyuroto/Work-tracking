@@ -1,8 +1,11 @@
 import asyncio
+import email
 import glob
+import imaplib
 import os
 import tempfile
 import threading
+from email.message import EmailMessage
 from io import BytesIO
 from unittest import mock
 from datetime import datetime, timedelta, timezone
@@ -15,11 +18,13 @@ from fpdf import FPDF
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ContentStream, DecodedStreamObject, DictionaryObject, NameObject, NumberObject, ArrayObject, RectangleObject
 
+import boite
 import documents
 import main
 import stockage
 from modeles import (
     AgentLettreEntree,
+    BrouillonEntree,
     ContactEntree,
     EnvoiEntree,
     LettreEntree,
@@ -1335,7 +1340,12 @@ class TestActivite(Base):
     def test_repos_par_defaut(self):
         self.assertEqual(
             main.lire_activite(),
-            {"recherche": {"etat": "repos", "depuis": None}, "lettres": [], "agents": {"veille": None, "lettre": None}},
+            {
+                "recherche": {"etat": "repos", "depuis": None},
+                "lettres": [],
+                "agents": {"veille": None, "lettre": None},
+                "boite": {"active": False, "derniere_verif": None, "erreur": ""},
+            },
         )
 
     def test_recherche_demandee(self):
@@ -1389,6 +1399,304 @@ class TestActivite(Base):
         self.assertIsNone(agents["lettre"])
         main.prendre_demande_lettre()
         self.assertIsNotNone(main.lire_activite()["agents"]["lettre"])
+
+
+ENV_IMAP = {**ENV_SMTP, "SMTP_HOST": "smtp.gmail.com"}
+
+
+def mail_recu(de="rh@acme.fr", objet="Re: Candidature", corps="Merci pour votre candidature.", identifiant="<r1@acme.fr>", en_reponse_a=None, quand=None, **entetes):
+    m = EmailMessage()
+    m["From"] = de
+    m["To"] = "alain@exemple.fr"
+    m["Subject"] = objet
+    m["Message-ID"] = identifiant
+    m["Date"] = (quand or datetime.now(timezone.utc) + timedelta(minutes=1)).strftime("%a, %d %b %Y %H:%M:%S +0000")
+    if en_reponse_a:
+        m["In-Reply-To"] = en_reponse_a
+        m["References"] = en_reponse_a
+    for cle, valeur in entetes.items():
+        m[cle.replace("_", "-")] = valeur
+    m.set_content(corps)
+    return m.as_bytes()
+
+
+class FausseImap:
+    messages: dict = {}
+    instances: list = []
+    erreur = None
+
+    def __init__(self, hote, port, ssl_context=None, timeout=None):
+        if FausseImap.erreur:
+            raise FausseImap.erreur
+        self.args = (hote, port, timeout)
+        self.appels = []
+        FausseImap.instances.append(self)
+
+    def login(self, utilisateur, mot_de_passe):
+        self.appels.append(("login", utilisateur))
+
+    def select(self, dossier, readonly=False):
+        self.appels.append(("select", dossier, readonly))
+        return "OK", [b"1"]
+
+    def search(self, charset, *criteres):
+        self.appels.append(("search", criteres))
+        trouves = []
+        for numero, brut in FausseImap.messages.items():
+            m = email.message_from_bytes(brut)
+            if criteres[2] == "HEADER":
+                ok = criteres[4].strip('"') in (m.get(criteres[3]) or "")
+            else:
+                ok = criteres[3].strip('"') in (m.get("From") or "").lower()
+            if ok:
+                trouves.append(str(numero).encode())
+        return "OK", [b" ".join(trouves)]
+
+    def fetch(self, numero, partie):
+        self.appels.append(("fetch", numero, partie))
+        brut = FausseImap.messages[int(numero)]
+        return "OK", [(b"%s (BODY[] {%d}" % (numero if isinstance(numero, bytes) else str(numero).encode(), len(brut)), brut), b")"]
+
+    def logout(self):
+        self.appels.append(("logout",))
+
+
+class TestCandidatures(Base):
+    def setUp(self):
+        super().setUp()
+        FausseImap.messages, FausseImap.instances, FausseImap.erreur = {}, [], None
+        boite.ETAT.update(derniere_verif=None, erreur="")
+        self.id = main.ajouter_offre(OffreManuelle(**offre(entreprise="Acme")))["id"]
+        main.modifier_profil(ProfilEntree(nom="Alain", lettre_modele="Bonjour", cv_modele="# Alain"))
+
+    def lettre_prete(self, identifiant=None):
+        identifiant = identifiant or self.id
+        main.demander_lettre(identifiant)
+        d = main.prendre_demande_lettre()
+        main.enregistrer_lettre_agent(identifiant, AgentLettreEntree(jeton=d["jeton"], brut="=== LETTRE ===\nBonjour\n=== CV ===\n# Alain\ntexte", statut="prete"))
+
+    def envoyer(self, identifiant=None, a="rh@acme.fr", relance=False):
+        with mock.patch.dict(os.environ, ENV_SMTP), mock.patch.object(documents, "envoyer_mail") as envoyer:
+            main.envoyer_candidature(identifiant or self.id, EnvoiEntree(a=a, objet="Candidature", corps="Bonjour", cv="adapte", relance=relance))
+        return envoyer.call_args
+
+    def verifier(self):
+        with mock.patch.dict(os.environ, ENV_IMAP), mock.patch("boite.imaplib.IMAP4_SSL", FausseImap):
+            boite.verifier()
+
+    def candidature(self, identifiant=None):
+        return main.lire_candidature_offre(identifiant or self.id)
+
+    def test_brouillon(self):
+        vide = self.candidature()
+        self.assertEqual((vide["brouillon"], vide["envois"], vide["reponses"], vide["evenements"], vide["relance_le"], vide["etape"]), (None, [], [], [], None, "a_preparer"))
+        res = main.enregistrer_brouillon(self.id, BrouillonEntree(a="rh@", objet="Objet", corps="Corps", cv="origine"))
+        self.assertEqual((res["brouillon"]["a"], res["brouillon"]["cv"], res["etape"]), ("rh@", "origine", "brouillon"))
+        self.assertIsNotNone(res["brouillon"]["maj_le"])
+        res = main.enregistrer_brouillon(self.id, BrouillonEntree(a="", objet="", corps="", cv="adapte"))
+        self.assertEqual([e["type"] for e in res["evenements"]], ["brouillon"])
+        for mauvais in ({"a": "x" * 321}, {"objet": "x" * 301}, {"objet": "a\nb"}, {"corps": "x" * 10001}, {"cv": "autre"}):
+            with self.assertRaises(ValidationError, msg=str(mauvais)):
+                BrouillonEntree(**{"a": "", "objet": "", "corps": "", "cv": "adapte", **mauvais})
+        with self.assertRaises(HTTPException) as e:
+            main.enregistrer_brouillon("inconnu", BrouillonEntree(a="", objet="", corps="", cv="adapte"))
+        self.assertEqual(e.exception.status_code, 404)
+        with self.assertRaises(HTTPException):
+            main.lire_candidature_offre("inconnu")
+
+    def test_envoi_et_historique(self):
+        self.lettre_prete()
+        main.enregistrer_brouillon(self.id, BrouillonEntree(a="rh@", objet="o", corps="c", cv="adapte"))
+        with mock.patch.dict(os.environ, {**ENV_SMTP, "MAIL_FROM": "moi@exemple.fr"}), mock.patch("documents.smtplib.SMTP") as smtp:
+            main.envoyer_candidature(self.id, EnvoiEntree(a="rh@acme.fr", objet="Candidature", corps="Bonjour", cv="adapte"))
+            message = smtp.return_value.send_message.call_args.args[0]
+        self.assertTrue(message["Message-ID"].endswith("@exemple.fr>"))
+        self.assertIsNone(message["In-Reply-To"])
+        c = self.candidature()
+        self.assertIsNone(c["brouillon"])
+        self.assertEqual((len(c["envois"]), c["envois"][0]["message_id"], c["envois"][0]["relance"], c["envois"][0]["a"]), (1, message["Message-ID"], False, "rh@acme.fr"))
+        self.assertEqual([e["type"] for e in c["evenements"]], ["brouillon", "envoi"])
+        self.assertEqual(c["etape"], "envoyee")
+        attendu = datetime.fromisoformat(c["envois"][0]["le"]) + timedelta(days=7)
+        self.assertEqual(datetime.fromisoformat(c["relance_le"]), attendu)
+        self.assertEqual(main.lire_lettre(self.id)["envoyee_a"], "rh@acme.fr")
+        self.assertEqual(main.lister_offres()[0]["statut"], "postulee")
+
+    def test_relance_et_maximum(self):
+        self.lettre_prete()
+        with self.assertRaises(HTTPException) as e:
+            self.envoyer(relance=True)
+        self.assertEqual(e.exception.status_code, 409)
+        self.envoyer()
+        premier = self.candidature()["envois"][0]["message_id"]
+        with mock.patch.dict(os.environ, {**ENV_SMTP, "RELANCE_JOURS": "3"}), mock.patch("documents.smtplib.SMTP") as smtp:
+            main.envoyer_candidature(self.id, EnvoiEntree(a="rh@acme.fr", objet="Relance", corps="Bonjour", cv="adapte", relance=True))
+            message = smtp.return_value.send_message.call_args.args[0]
+        self.assertEqual((message["In-Reply-To"], message["References"]), (premier, premier))
+        self.assertNotEqual(message["Message-ID"], premier)
+        c = self.candidature()
+        self.assertEqual(c["evenements"][-1]["type"], "relance")
+        self.assertEqual(datetime.fromisoformat(c["relance_le"]), datetime.fromisoformat(c["envois"][1]["le"]) + timedelta(days=3))
+        self.envoyer(relance=True)
+        c = self.candidature()
+        self.assertEqual(len(c["envois"]), 3)
+        self.assertIsNone(c["relance_le"])
+        self.assertFalse(c["a_relancer"])
+
+    def test_a_relancer_et_etapes(self):
+        self.assertEqual(self.candidature()["etape"], "a_preparer")
+        self.lettre_prete()
+        self.assertEqual(self.candidature()["etape"], "brouillon")
+        self.envoyer()
+        self.assertEqual((self.candidature()["etape"], self.candidature()["a_relancer"]), ("envoyee", False))
+        passee = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        stockage.modifier("candidatures.json", lambda d: d[self.id].update(relance_le=passee))
+        self.assertEqual((self.candidature()["etape"], self.candidature()["a_relancer"]), ("a_relancer", True))
+        stockage.modifier("candidatures.json", lambda d: d[self.id]["reponses"].append({"le": passee, "de": "x", "objet": "", "extrait": "", "automatique": True, "vue": False, "message_id": "<a>"}))
+        self.assertEqual(self.candidature()["etape"], "a_relancer")
+        stockage.modifier("candidatures.json", lambda d: d[self.id]["reponses"].append({"le": passee, "de": "x", "objet": "", "extrait": "", "automatique": False, "vue": False, "message_id": "<b>"}))
+        c = self.candidature()
+        self.assertEqual((c["etape"], c["a_relancer"], c["reponses_non_lues"]), ("reponse", False, 1))
+        main.modifier_offre(self.id, OffreModif(statut="entretien"))
+        self.assertEqual(self.candidature()["etape"], "entretien")
+        for statut in ("acceptee", "refusee", "ecartee"):
+            main.modifier_offre(self.id, OffreModif(statut=statut))
+            self.assertEqual(self.candidature()["etape"], "terminee")
+        res = main.marquer_reponses_vues(self.id)
+        self.assertEqual(res["reponses_non_lues"], 0)
+        self.assertTrue(all(r["vue"] for r in res["reponses"]))
+
+    def test_evenement_statut(self):
+        main.modifier_offre(self.id, OffreModif(notes="rien"))
+        self.assertEqual(self.candidature()["evenements"], [])
+        main.modifier_offre(self.id, OffreModif(statut="entretien"))
+        main.modifier_offre(self.id, OffreModif(statut="entretien"))
+        evenements = self.candidature()["evenements"]
+        self.assertEqual([(e["type"], e["texte"]) for e in evenements], [("statut", "entretien")])
+        main.modifier_offre(self.id, OffreModif(statut="reponse"))
+        self.assertEqual(main.lister_offres()[0]["statut"], "reponse")
+
+    def test_liste(self):
+        self.assertEqual(main.lister_candidatures(), [])
+        b = main.ajouter_offre(OffreManuelle(**offre(url="https://a.fr/b", titre="Beta")))["id"]
+        c = main.ajouter_offre(OffreManuelle(**offre(url="https://a.fr/c", titre="Gamma")))["id"]
+        main.ajouter_offre(OffreManuelle(**offre(url="https://a.fr/d", titre="Delta")))
+        self.lettre_prete(b)
+        main.enregistrer_brouillon(c, BrouillonEntree(a="", objet="", corps="", cv="adapte"))
+        self.lettre_prete()
+        self.envoyer()
+        stockage.modifier("candidatures.json", lambda d: d[self.id]["reponses"].append({"le": "2026-01-01T00:00:00+00:00", "de": "RH <rh@acme.fr>", "objet": "Re", "extrait": "Bonjour", "automatique": False, "vue": False, "message_id": "<x>"}))
+        liste = main.lister_candidatures()
+        self.assertEqual({e["offre"]["id"] for e in liste}, {self.id, b, c})
+        self.assertEqual(liste[0]["offre"]["id"], self.id)
+        mienne = liste[0]
+        self.assertEqual(
+            {k: mienne[k] for k in ("etape", "nb_envois", "nb_relances", "envoyee_a", "reponses_non_lues", "a_relancer")},
+            {"etape": "reponse", "nb_envois": 1, "nb_relances": 0, "envoyee_a": "rh@acme.fr", "reponses_non_lues": 1, "a_relancer": False},
+        )
+        self.assertEqual(mienne["derniere_reponse"], {"le": "2026-01-01T00:00:00+00:00", "de": "RH <rh@acme.fr>", "objet": "Re", "extrait": "Bonjour", "automatique": False})
+        self.assertEqual(sorted(mienne["offre"]), ["entreprise", "id", "lieu", "statut", "titre", "type", "url"])
+        par_id = {e["offre"]["id"]: e for e in liste}
+        self.assertEqual((par_id[b]["etape"], par_id[c]["etape"]), ("brouillon", "brouillon"))
+        self.assertIsNone(par_id[b]["derniere_reponse"])
+        self.assertIsNotNone(par_id[c]["brouillon_maj_le"])
+
+    def test_suppression_offre(self):
+        self.lettre_prete()
+        self.envoyer()
+        main.supprimer_offre(self.id)
+        self.assertNotIn(self.id, stockage.lire("candidatures.json"))
+
+    def envoye_avec_id(self, a="rh@acme.fr"):
+        self.lettre_prete()
+        self.envoyer(a=a)
+        return self.candidature()["envois"][0]["message_id"]
+
+    def test_reponse_par_in_reply_to(self):
+        mid = self.envoye_avec_id()
+        FausseImap.messages = {
+            1: mail_recu(de="Autre Personne <quelquun@autre.fr>", en_reponse_a=mid, corps="Oui\n\nLe lun. 1 déc. 2026 à 10:00, Alain a écrit :\n> Bonjour\n> candidature"),
+            2: mail_recu(de="inconnu@ailleurs.fr", identifiant="<z@z>", corps="spam"),
+        }
+        self.verifier()
+        c = self.candidature()
+        self.assertEqual(len(c["reponses"]), 1)
+        r = c["reponses"][0]
+        self.assertEqual((r["de"], r["extrait"], r["automatique"], r["vue"], r["message_id"]), ("Autre Personne <quelquun@autre.fr>", "Oui", False, False, "<r1@acme.fr>"))
+        self.assertEqual((c["etape"], c["relance_le"], c["reponses_non_lues"]), ("reponse", None, 1))
+        self.assertEqual(c["evenements"][-1]["type"], "reponse")
+        self.assertEqual(main.lister_offres()[0]["statut"], "reponse")
+        self.assertIsNotNone(boite.ETAT["derniere_verif"])
+        ouverts = [a[1] for i in FausseImap.instances for a in i.appels if a[0] == "fetch"]
+        self.assertEqual(ouverts, [b"1"])
+
+    def test_reponse_par_expediteur_et_dedoublonnage(self):
+        self.envoye_avec_id()
+        FausseImap.messages = {1: mail_recu(corps="Bonjour " + "x" * 800)}
+        self.verifier()
+        self.verifier()
+        c = self.candidature()
+        self.assertEqual(len(c["reponses"]), 1)
+        self.assertEqual(len(c["reponses"][0]["extrait"]), 500)
+        self.assertEqual([e["type"] for e in c["evenements"]].count("reponse"), 1)
+
+    def test_adresse_partagee_prend_envoi_le_plus_recent(self):
+        autre = main.ajouter_offre(OffreManuelle(**offre(url="https://a.fr/z", entreprise="Zeta")))["id"]
+        self.envoye_avec_id()
+        self.lettre_prete(autre)
+        self.envoyer(identifiant=autre)
+        FausseImap.messages = {1: mail_recu()}
+        self.verifier()
+        self.assertEqual(len(self.candidature(autre)["reponses"]), 1)
+        self.assertEqual(self.candidature()["reponses"], [])
+
+    def test_reponse_automatique(self):
+        self.envoye_avec_id()
+        FausseImap.messages = {
+            1: mail_recu(identifiant="<a1@acme.fr>", Auto_Submitted="auto-replied"),
+            2: mail_recu(identifiant="<a2@acme.fr>", objet="Absence du bureau"),
+        }
+        self.verifier()
+        c = self.candidature()
+        self.assertEqual([r["automatique"] for r in c["reponses"]], [True, True])
+        self.assertEqual(main.lister_offres()[0]["statut"], "postulee")
+        self.assertEqual((c["etape"], c["reponses_non_lues"]), ("envoyee", 0))
+        self.assertIsNotNone(c["relance_le"])
+        self.assertEqual([e["type"] for e in c["evenements"]], ["envoi"])
+
+    def test_lecture_seule(self):
+        mid = self.envoye_avec_id()
+        FausseImap.messages = {1: mail_recu(en_reponse_a=mid), 2: mail_recu(identifiant="<q@q>", de="x@y.fr")}
+        self.verifier()
+        appels = FausseImap.instances[0].appels
+        self.assertIn(("select", "INBOX", True), appels)
+        self.assertEqual(FausseImap.instances[0].args, ("imap.gmail.com", 993, 30))
+        self.assertEqual({a[0] for a in appels}, {"login", "select", "search", "fetch", "logout"})
+        fetchs = [a for a in appels if a[0] == "fetch"]
+        self.assertTrue(fetchs)
+        self.assertTrue(all(a[2] == "(BODY.PEEK[])" for a in fetchs))
+
+    def test_erreur_imap_rattrapee(self):
+        self.envoye_avec_id()
+        FausseImap.erreur = imaplib.IMAP4.error("AUTHENTICATIONFAILED mot-de-passe-secret")
+        self.verifier()
+        self.assertNotEqual(boite.ETAT["erreur"], "")
+        self.assertNotIn("secret", boite.ETAT["erreur"])
+        activite = main.lire_activite()["boite"]
+        self.assertEqual((activite["active"], activite["derniere_verif"]), (False, None))
+
+    def test_inactive_sans_envoi_ou_sans_hote(self):
+        with mock.patch.dict(os.environ, ENV_IMAP), mock.patch("boite.imaplib.IMAP4_SSL", FausseImap):
+            boite.verifier()
+            self.assertEqual(FausseImap.instances, [])
+        with mock.patch.dict(os.environ, ENV_SMTP):
+            self.assertIsNone(boite.configuration())
+        with mock.patch.dict(os.environ, {**ENV_SMTP, "IMAP_HOST": "imap.exemple.fr", "IMAP_PORT": "143"}):
+            self.assertEqual((boite.configuration()["hote"], boite.configuration()["port"]), ("imap.exemple.fr", 143))
+
+    def test_activite_boite(self):
+        with mock.patch.dict(os.environ, ENV_IMAP):
+            self.assertTrue(main.lire_activite()["boite"]["active"])
 
 
 class TestStockage(Base):

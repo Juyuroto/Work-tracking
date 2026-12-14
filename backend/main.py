@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import io
 import os
@@ -5,6 +6,8 @@ import re
 import smtplib
 import tempfile
 import uuid
+from contextlib import asynccontextmanager
+from email.utils import make_msgid, parseaddr
 from typing import Optional
 from datetime import datetime, timedelta, timezone
 
@@ -15,10 +18,12 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from pypdf import PdfReader
 
+import boite
 import documents
 import stockage
 from modeles import (
     AgentLettreEntree,
+    BrouillonEntree,
     ContactEntree,
     EnvoiEntree,
     LettreEntree,
@@ -31,7 +36,16 @@ from modeles import (
     normaliser_url,
 )
 
-app = FastAPI(title="Work-Tracking")
+@asynccontextmanager
+async def duree_de_vie(_: FastAPI):
+    tache = asyncio.create_task(boite.boucle())
+    try:
+        yield
+    finally:
+        tache.cancel()
+
+
+app = FastAPI(title="Work-Tracking", lifespan=duree_de_vie)
 
 
 @app.exception_handler(RequestValidationError)
@@ -80,12 +94,21 @@ def ajouter_offre(entree: OffreManuelle):
 
 @app.patch("/api/offres/{identifiant}")
 def modifier_offre(identifiant: str, entree: OffreModif):
+    ancien = {}
+
     def action(offres):
         offre = trouver(offres, identifiant, "Offre introuvable")
+        ancien["statut"] = offre["statut"]
         offre.update(entree.model_dump(exclude_none=True))
         return offre
 
-    return stockage.modifier("offres.json", action)
+    offre = stockage.modifier("offres.json", action)
+    if offre["statut"] != ancien["statut"]:
+        stockage.modifier(
+            "candidatures.json",
+            lambda donnees: ajouter_evenement(entree_modifiable(donnees, identifiant), "statut", offre["statut"]),
+        )
+    return offre
 
 
 @app.delete("/api/offres/{identifiant}", status_code=204)
@@ -95,6 +118,7 @@ def supprimer_offre(identifiant: str):
 
     stockage.modifier("offres.json", action)
     stockage.modifier("lettres.json", lambda lettres: lettres.pop(identifiant, None))
+    stockage.modifier("candidatures.json", lambda donnees: donnees.pop(identifiant, None))
     return Response(status_code=204)
 
 
@@ -243,6 +267,144 @@ def enregistrer_passe(entree: PasseEntree):
     stockage.modifier("offres.json", action_offres)
     stockage.modifier("recherche.json", action_recherche)
     return {"ajoutees": ajoutees, "ignorees": len(entree.offres) - ajoutees}
+
+
+RELANCES_MAX = 2
+
+
+def jours_relance() -> int:
+    try:
+        return int(os.environ.get("RELANCE_JOURS") or 7)
+    except ValueError:
+        return 7
+
+
+def candidature_vide() -> dict:
+    return {"brouillon": None, "envois": [], "reponses": [], "evenements": [], "relance_le": None}
+
+
+def lire_candidature(donnees: dict, identifiant: str) -> dict:
+    return {**candidature_vide(), **donnees.get(identifiant, {})}
+
+
+def entree_modifiable(donnees: dict, identifiant: str) -> dict:
+    entree = donnees.setdefault(identifiant, {})
+    for cle, defaut in candidature_vide().items():
+        entree.setdefault(cle, defaut)
+    return entree
+
+
+def ajouter_evenement(entree: dict, type_: str, texte: str, le: Optional[str] = None) -> None:
+    entree["evenements"].append({"le": le or maintenant(), "type": type_, "texte": texte})
+
+
+def reponse_humaine(candidature: dict) -> bool:
+    return any(not r["automatique"] for r in candidature["reponses"])
+
+
+def est_a_relancer(candidature: dict) -> bool:
+    echeance = lire_date(candidature["relance_le"])
+    return bool(candidature["envois"]) and echeance is not None and echeance <= datetime.now(timezone.utc) and not reponse_humaine(candidature)
+
+
+def calculer_etape(statut: str, candidature: dict, lettre: dict) -> str:
+    if statut in ("acceptee", "refusee", "ecartee"):
+        return "terminee"
+    if statut == "entretien":
+        return "entretien"
+    if reponse_humaine(candidature):
+        return "reponse"
+    if candidature["envois"]:
+        return "a_relancer" if est_a_relancer(candidature) else "envoyee"
+    if candidature["brouillon"] or lettre.get("statut") == "prete":
+        return "brouillon"
+    return "a_preparer"
+
+
+def vue_candidature(identifiant: str, offre: dict, candidature: dict, lettre: dict) -> dict:
+    return {
+        "offre_id": identifiant,
+        "brouillon": candidature["brouillon"],
+        "envois": candidature["envois"],
+        "reponses": candidature["reponses"],
+        "evenements": candidature["evenements"],
+        "relance_le": candidature["relance_le"],
+        "a_relancer": est_a_relancer(candidature),
+        "reponses_non_lues": sum(1 for r in candidature["reponses"] if not r["automatique"] and not r["vue"]),
+        "etape": calculer_etape(offre["statut"], candidature, lettre),
+    }
+
+
+def candidature_de(identifiant: str) -> dict:
+    offre = trouver_offre(identifiant)
+    lettre = stockage.lire("lettres.json").get(identifiant, {})
+    return vue_candidature(identifiant, offre, lire_candidature(stockage.lire("candidatures.json"), identifiant), lettre)
+
+
+@app.get("/api/offres/{identifiant}/candidature")
+def lire_candidature_offre(identifiant: str):
+    return candidature_de(identifiant)
+
+
+@app.put("/api/offres/{identifiant}/candidature/brouillon")
+def enregistrer_brouillon(identifiant: str, entree: BrouillonEntree):
+    trouver_offre(identifiant)
+
+    def action(donnees):
+        candidature = entree_modifiable(donnees, identifiant)
+        premier = not any(e["type"] == "brouillon" for e in candidature["evenements"])
+        candidature["brouillon"] = {**entree.model_dump(), "maj_le": maintenant()}
+        if premier:
+            ajouter_evenement(candidature, "brouillon", "Brouillon enregistré")
+
+    stockage.modifier("candidatures.json", action)
+    return candidature_de(identifiant)
+
+
+@app.post("/api/offres/{identifiant}/candidature/reponses/vues")
+def marquer_reponses_vues(identifiant: str):
+    trouver_offre(identifiant)
+
+    def action(donnees):
+        for reponse in entree_modifiable(donnees, identifiant)["reponses"]:
+            reponse["vue"] = True
+
+    stockage.modifier("candidatures.json", action)
+    return candidature_de(identifiant)
+
+
+@app.get("/api/candidatures")
+def lister_candidatures():
+    lettres = stockage.lire("lettres.json")
+    donnees = stockage.lire("candidatures.json")
+    resultat = []
+    for offre in stockage.lire("offres.json"):
+        identifiant = offre["id"]
+        lettre = lettres.get(identifiant, {})
+        candidature = lire_candidature(donnees, identifiant)
+        if not (lettre.get("statut") == "prete" or candidature["brouillon"] or candidature["envois"]):
+            continue
+        vue = vue_candidature(identifiant, offre, candidature, lettre)
+        envois = candidature["envois"]
+        derniere = candidature["reponses"][-1] if candidature["reponses"] else None
+        brouillon_maj = (candidature["brouillon"] or {}).get("maj_le")
+        dates = [brouillon_maj, lettre.get("maj_le"), *(e["le"] for e in candidature["evenements"])]
+        resultat.append({
+            "offre": {c: offre.get(c, "") for c in ("id", "titre", "entreprise", "lieu", "type", "statut", "url")},
+            "etape": vue["etape"],
+            "brouillon_maj_le": brouillon_maj,
+            "dernier_envoi_le": envois[-1]["le"] if envois else lettre.get("envoyee_le"),
+            "envoyee_a": envois[-1]["a"] if envois else lettre.get("envoyee_a"),
+            "nb_envois": len(envois),
+            "nb_relances": sum(1 for e in envois if e["relance"]),
+            "reponses_non_lues": vue["reponses_non_lues"],
+            "derniere_reponse": {c: derniere[c] for c in ("le", "de", "objet", "extrait", "automatique")} if derniere else None,
+            "relance_le": candidature["relance_le"],
+            "a_relancer": vue["a_relancer"],
+            "maj_le": max((d for d in dates if d), default=None),
+        })
+    resultat.sort(key=lambda c: c["maj_le"] or "", reverse=True)
+    return resultat
 
 
 TAILLE_CV_MAX = 5 * 1024 * 1024
@@ -538,6 +700,9 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
         raise HTTPException(status_code=409, detail="La lettre est en cours d'écriture")
     if not lettre.get("lettre", "").strip():
         raise HTTPException(status_code=400, detail="Aucune lettre à envoyer")
+    precedents = lire_candidature(stockage.lire("candidatures.json"), identifiant)["envois"]
+    if entree.relance and not precedents:
+        raise HTTPException(status_code=409, detail="Aucun envoi à relancer")
     pdf_de_la_lettre, nom_lettre = pdf_lettre_offre(identifiant)
     if entree.cv == "adapte":
         pdf_du_cv, nom_cv = pdf_cv_offre_ou_400(identifiant)
@@ -553,6 +718,8 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
         raise HTTPException(status_code=503, detail="Envoi non configuré")
     profil = stockage.lire("profil.json")
     creneau = maintenant()
+    message_id = make_msgid(domain=parseaddr(config["expediteur"])[1].rpartition("@")[2] or None)
+    references = (precedents[0].get("message_id") or None) if entree.relance else None
 
     def reserver(profil):
         limite = datetime.now(timezone.utc) - timedelta(hours=24)
@@ -570,6 +737,7 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
         documents.envoyer_mail(
             config, profil["nom"], entree.a, entree.objet, entree.corps,
             [(nom_lettre, pdf_de_la_lettre), (nom_cv, pdf_du_cv)],
+            message_id=message_id, references=references,
         )
     except (smtplib.SMTPException, OSError, ValueError) as e:
         stockage.modifier("profil.json", liberer)
@@ -585,7 +753,22 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
             offre["statut"] = "postulee"
         return offre["statut"]
 
+    def action_candidatures(donnees):
+        candidature = entree_modifiable(donnees, identifiant)
+        candidature["envois"].append({
+            "le": envoyee_le, "a": entree.a, "objet": entree.objet, "corps": entree.corps,
+            "cv": entree.cv, "relance": entree.relance, "message_id": message_id,
+        })
+        candidature["brouillon"] = None
+        relances = sum(1 for e in candidature["envois"] if e["relance"])
+        candidature["relance_le"] = (
+            (datetime.fromisoformat(envoyee_le) + timedelta(days=jours_relance())).isoformat()
+            if relances < RELANCES_MAX else None
+        )
+        ajouter_evenement(candidature, "relance" if entree.relance else "envoi", f"À {entree.a}", envoyee_le)
+
     stockage.modifier("lettres.json", action_lettres)
+    stockage.modifier("candidatures.json", action_candidatures)
     statut_offre = stockage.modifier("offres.json", action_offres)
     return {"envoyee_le": envoyee_le, "envoyee_a": entree.a, "statut_offre": statut_offre}
 
@@ -703,4 +886,4 @@ def lire_activite():
             "texte_recu": bool(e.get("lettre") or e.get("cv")),
         })
     lettres.sort(key=lambda l: l["depuis"] or "")
-    return {"recherche": {"etat": etat, "depuis": depuis}, "lettres": lettres, "agents": dict(DERNIER_APPEL)}
+    return {"recherche": {"etat": etat, "depuis": depuis}, "lettres": lettres, "agents": dict(DERNIER_APPEL), "boite": boite.etat()}
