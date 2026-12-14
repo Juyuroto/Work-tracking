@@ -39,7 +39,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    document.title = `${entree.libelle} – Work-Tracking`
+    document.title = `${entree.libelle} – Work-tracking`
   }, [entree.libelle])
 
   const { Page } = entree

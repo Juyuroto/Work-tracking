@@ -40,7 +40,7 @@ export default function TopNav({ entrees, active, filtre, onFiltre }) {
   return (
     <header className="topnav">
       <div className="topnav__inner">
-        <a className="topnav__logo" href={`#/${entrees[0].route}`} aria-label="Work-Tracking, accueil">
+        <a className="topnav__logo" href={`#/${entrees[0].route}`} aria-label="Work-tracking, accueil">
           <Logo />
         </a>
         <form className="topnav__search" role="search" onSubmit={(e) => e.preventDefault()}>

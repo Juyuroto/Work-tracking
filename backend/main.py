@@ -45,7 +45,7 @@ async def duree_de_vie(_: FastAPI):
         tache.cancel()
 
 
-app = FastAPI(title="Work-Tracking", lifespan=duree_de_vie)
+app = FastAPI(title="Work-tracking", lifespan=duree_de_vie)
 
 
 @app.exception_handler(RequestValidationError)
