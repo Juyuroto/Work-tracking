@@ -43,8 +43,18 @@
   color: var(--color-danger);
 }
 
+.recherche-panel__details {
+  font-size: var(--font-size-xs);
+}
+
+.recherche-panel__details summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
 .recherche-panel__resume {
-  display: block;
+  margin-top: var(--space-1);
+  white-space: pre-line;
 }
 
 .recherche-panel__auto {

@@ -40,10 +40,10 @@ function prochaine(depart, heures) {
   if (date <= maintenant) return "prochaine d'ici quelques minutes"
   const heure = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
   const ecart = Math.round((debutJour(date) - debutJour(maintenant)) / JOUR_MS)
-  if (ecart === 0) return `prochaine vers ${heure}`
-  if (ecart === 1) return `prochaine demain vers ${heure}`
+  if (ecart === 0) return `prochaine ${heure}`
+  if (ecart === 1) return `prochaine demain ${heure}`
   const jour = date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })
-  return `prochaine le ${jour} vers ${heure}`
+  return `prochaine le ${jour} ${heure}`
 }
 
 function RechercheDialog({ recherche, onClose, onSaved }) {
@@ -182,14 +182,21 @@ export default function RecherchePanel({ recherche, lancement, onLancer, onAnnul
           </Button>
         )}
         <p className="recherche-panel__auto texte-secondaire">
-          Recherche automatique : {intervalle > 0 ? libelleIntervalle(intervalle).toLowerCase() : 'désactivée'}
+          Auto : {intervalle > 0 ? libelleIntervalle(intervalle).toLowerCase() : 'désactivée'}
           {suite && ` · ${suite}`}
         </p>
         {passe && (
-          <p className={`recherche-panel__passe${passe.statut === 'erreur' ? ' recherche-panel__passe--erreur' : ' texte-secondaire'}`}>
-            Dernière recherche {ilYa(passe.le)} · {passe.ajoutees} nouvelle{passe.ajoutees > 1 ? 's' : ''} offre{passe.ajoutees > 1 ? 's' : ''}
-            {passe.resume && <span className="recherche-panel__resume">{passe.resume}</span>}
-          </p>
+          <>
+            <p className={`recherche-panel__passe${passe.statut === 'erreur' ? ' recherche-panel__passe--erreur' : ' texte-secondaire'}`}>
+              Dernière recherche {ilYa(passe.le)} · {passe.ajoutees} nouvelle{passe.ajoutees > 1 ? 's' : ''} offre{passe.ajoutees > 1 ? 's' : ''}
+            </p>
+            {passe.resume && (
+              <details className="recherche-panel__details texte-secondaire">
+                <summary>Voir le résumé</summary>
+                <p className="recherche-panel__resume">{passe.resume}</p>
+              </details>
+            )}
+          </>
         )}
       </div>
       {edition && <RechercheDialog recherche={recherche} onClose={() => setEdition(false)} onSaved={sauvegardee} />}
