@@ -52,6 +52,13 @@ async def duree_de_vie(_: FastAPI):
 app = FastAPI(title="Work-tracking", lifespan=duree_de_vie)
 
 
+@app.middleware("http")
+async def refuser_inter_sites(request: Request, appel):
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return JSONResponse(status_code=403, content={"detail": "Requête refusée"})
+    return await appel(request)
+
+
 @app.exception_handler(RequestValidationError)
 async def erreur_validation(_: Request, exc: RequestValidationError):
     messages = []
