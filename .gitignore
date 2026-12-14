@@ -18,3 +18,5 @@ data/
 !agent/.claude/
 CLAUDE.md
 __pycache__/
+agent/formulaire/.venv/
+agent/bot/.venv/
