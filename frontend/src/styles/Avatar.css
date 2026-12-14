@@ -1,0 +1,71 @@
+.avatar {
+  --avatar-size: var(--avatar-md);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  background: var(--avatar-bg);
+  color: var(--avatar-fg);
+  font-size: calc(var(--avatar-size) * 0.38);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  user-select: none;
+}
+
+.avatar--rond {
+  border-radius: var(--radius-round);
+}
+
+.avatar--carre {
+  border-radius: var(--radius-sm);
+}
+
+.avatar--sm {
+  --avatar-size: var(--avatar-sm);
+}
+
+.avatar--lg {
+  --avatar-size: var(--avatar-lg);
+}
+
+.avatar--c0 {
+  --avatar-bg: var(--avatar-0-bg);
+  --avatar-fg: var(--avatar-0-fg);
+}
+
+.avatar--c1 {
+  --avatar-bg: var(--avatar-1-bg);
+  --avatar-fg: var(--avatar-1-fg);
+}
+
+.avatar--c2 {
+  --avatar-bg: var(--avatar-2-bg);
+  --avatar-fg: var(--avatar-2-fg);
+}
+
+.avatar--c3 {
+  --avatar-bg: var(--avatar-3-bg);
+  --avatar-fg: var(--avatar-3-fg);
+}
+
+.avatar--c4 {
+  --avatar-bg: var(--avatar-4-bg);
+  --avatar-fg: var(--avatar-4-fg);
+}
+
+.avatar--c5 {
+  --avatar-bg: var(--avatar-5-bg);
+  --avatar-fg: var(--avatar-5-fg);
+}
+
+.avatar--c6 {
+  --avatar-bg: var(--avatar-6-bg);
+  --avatar-fg: var(--avatar-6-fg);
+}
+
+.avatar--c7 {
+  --avatar-bg: var(--avatar-7-bg);
+  --avatar-fg: var(--avatar-7-fg);
+}

@@ -1,0 +1,54 @@
+.contacts-page {
+  display: grid;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.contacts-page__statut {
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.contacts-page__erreur {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.contacts-page__grille {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+#contenu h1:focus {
+  outline: none;
+}
+
+@media (min-width: 768px) {
+  .contacts-page {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .contacts-page__reseau {
+    position: sticky;
+    top: calc(var(--topnav-height) + var(--space-4));
+  }
+
+  .contacts-page__grille {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+}
+
+@media (min-width: 1280px) {
+  .contacts-page {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .contacts-page__grille {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

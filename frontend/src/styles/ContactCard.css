@@ -1,0 +1,98 @@
+.contact-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.contact-card__bandeau {
+  align-self: stretch;
+  height: calc(var(--space-6) + var(--space-5));
+  background: var(--bandeau);
+}
+
+.contact-card__avatar {
+  margin-top: calc(var(--avatar-lg) / -2);
+  box-shadow: 0 0 0 var(--border-width-strong) var(--color-card);
+}
+
+.contact-card__corps {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.contact-card__nom {
+  overflow-wrap: anywhere;
+}
+
+.contact-card__poste,
+.contact-card__entreprise {
+  overflow-wrap: anywhere;
+}
+
+.contact-card__notes {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--font-size-xs);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.contact-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  align-content: center;
+  width: 100%;
+  height: calc(var(--control-height) + var(--space-3) * 2);
+  margin-top: auto;
+  padding: var(--space-3);
+  flex: none;
+}
+
+.contact-card__bandeau--c0 {
+  --bandeau: var(--avatar-0-bg);
+}
+
+.contact-card__bandeau--c1 {
+  --bandeau: var(--avatar-1-bg);
+}
+
+.contact-card__bandeau--c2 {
+  --bandeau: var(--avatar-2-bg);
+}
+
+.contact-card__bandeau--c3 {
+  --bandeau: var(--avatar-3-bg);
+}
+
+.contact-card__bandeau--c4 {
+  --bandeau: var(--avatar-4-bg);
+}
+
+.contact-card__bandeau--c5 {
+  --bandeau: var(--avatar-5-bg);
+}
+
+.contact-card__bandeau--c6 {
+  --bandeau: var(--avatar-6-bg);
+}
+
+.contact-card__bandeau--c7 {
+  --bandeau: var(--avatar-7-bg);
+}

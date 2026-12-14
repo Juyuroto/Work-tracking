@@ -1,0 +1,70 @@
+.reseau-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.reseau-card__chiffres {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.reseau-card__chiffre {
+  display: flex;
+  flex-direction: column;
+}
+
+.reseau-card__chiffre dd {
+  margin: 0;
+}
+
+.reseau-card__valeur {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+.reseau-card__liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.reseau-card__entreprise {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height-small);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.reseau-card__entreprise:hover {
+  background: var(--color-hover);
+}
+
+.reseau-card__entreprise[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.reseau-card__nom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reseau-card__nombre {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}

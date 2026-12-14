@@ -1,0 +1,115 @@
+.offres-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.offres-page__gauche,
+.offres-page__centre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.offres-page__barre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.offres-page__ajout {
+  order: -1;
+  align-self: flex-start;
+  white-space: nowrap;
+}
+
+.offres-page__onglets li {
+  flex: none;
+}
+
+.offres-page__onglets {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding: var(--border-width-strong);
+}
+
+.offres-page__onglet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-small);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-field-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.offres-page__onglet:hover {
+  background: var(--color-hover);
+}
+
+.offres-page__onglet[aria-pressed="true"] {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-card);
+}
+
+.offres-page__nombre {
+  font-weight: var(--font-weight-bold);
+}
+
+.offres-page__erreur {
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.offres-page__chargement {
+  padding: var(--space-4);
+}
+
+.offres-page__corps {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.offres-page__carte-liste {
+  flex: 45 1 0;
+  min-width: 0;
+}
+
+.offres-page__panneau {
+  position: sticky;
+  top: calc(var(--topnav-height) + var(--space-3));
+  flex: 55 1 0;
+  max-height: calc(100vh - var(--topnav-height) - var(--space-5));
+  overflow-y: auto;
+}
+
+@media (min-width: 768px) {
+  .offres-page {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .offres-page__gauche {
+    flex: 0 0 var(--search-width);
+  }
+
+  .offres-page__centre {
+    flex: 1 1 0;
+  }
+
+  .offres-page__onglets {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
