@@ -1,0 +1,101 @@
+import re
+from datetime import date
+from typing import Annotated, Any, Literal, Optional
+from urllib.parse import urlsplit, urlunsplit
+
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
+
+TypeOffre = Literal["stage", "alternance"]
+Teletravail = Literal["", "non", "partiel", "total"]
+Statut = Literal["nouvelle", "enregistree", "postulee", "entretien", "refusee", "acceptee", "ecartee"]
+
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def texte(maximum: int, vide_ok: bool = True):
+    return Annotated[str, StringConstraints(strip_whitespace=True, max_length=maximum, min_length=0 if vide_ok else 1)]
+
+
+def verifier_url(valeur: str) -> str:
+    try:
+        morceaux = urlsplit(valeur)
+        hote = morceaux.hostname
+    except ValueError:
+        raise ValueError("URL invalide")
+    if morceaux.scheme.lower() not in ("http", "https") or not hote:
+        raise ValueError("l'URL doit commencer par http:// ou https:// et contenir un hôte")
+    return valeur
+
+
+def verifier_url_ou_vide(valeur: str) -> str:
+    return valeur if valeur == "" else verifier_url(valeur)
+
+
+def verifier_email(valeur: str) -> str:
+    if valeur and not EMAIL.match(valeur):
+        raise ValueError("adresse email invalide")
+    return valeur
+
+
+def normaliser_url(url: str) -> str:
+    m = urlsplit(url.strip())
+    return urlunsplit((m.scheme.lower(), m.netloc.lower(), m.path.rstrip("/"), m.query, ""))
+
+
+Url = Annotated[texte(2000, False), AfterValidator(verifier_url)]
+
+
+class OffreBase(BaseModel):
+    url: Url
+    titre: texte(300, False)
+    entreprise: texte(200, False)
+    lieu: texte(200) = ""
+    type: TypeOffre
+    teletravail: Teletravail = ""
+    description: texte(5000) = ""
+    source: texte(100) = ""
+    publiee_le: Optional[date] = None
+
+
+class OffreManuelle(OffreBase):
+    statut: Statut = "enregistree"
+
+
+class OffreAgent(OffreBase):
+    @field_validator("publiee_le", mode="before")
+    @classmethod
+    def date_tolerante(cls, valeur):
+        if valeur is None:
+            return None
+        try:
+            return date.fromisoformat(valeur)
+        except (TypeError, ValueError):
+            return None
+
+
+class OffreModif(BaseModel):
+    statut: Optional[Statut] = None
+    notes: Optional[texte(5000)] = None
+
+
+class ContactEntree(BaseModel):
+    nom: texte(200, False)
+    entreprise: texte(200) = ""
+    poste: texte(200) = ""
+    email: Annotated[texte(254), AfterValidator(verifier_email)] = ""
+    telephone: texte(40) = ""
+    linkedin: Annotated[texte(2000), AfterValidator(verifier_url_ou_vide)] = ""
+    notes: texte(5000) = ""
+
+
+class RechercheEntree(BaseModel):
+    domaine: texte(500)
+    type: Literal["stage", "alternance", "les_deux"]
+    lieux: texte(500)
+    mots_cles: texte(500)
+
+
+class PasseEntree(BaseModel):
+    statut: Literal["ok", "partiel", "erreur"]
+    resume: texte(1000) = ""
+    offres: list[Any] = Field(max_length=500)
