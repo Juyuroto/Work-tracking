@@ -29,6 +29,7 @@ DELAI_ETAPE = 15000
 DELAI_CLAUDE = 240
 TEST_HOTES = {h.strip().lower() for h in os.environ.get("WT_TEST_HOTE_LOCAL", "").split(",") if h.strip()}
 CACHE_DNS = {}
+DUREE_DNS = 60
 MSG_SANDBOX = "Chromium ne peut pas démarrer son bac à sable : voir docs/installation.md"
 MSG_HORS_DOMAINE = "Page de connexion hors du domaine du site : identifiants non utilisés"
 
@@ -245,19 +246,21 @@ def hote_local(url):
     h = (p.hostname or "").lower()
     if not h or h == "localhost" or h.endswith(".localhost"):
         return True
-    if h not in CACHE_DNS:
-        interdit = False
-        try:
-            for info in socket.getaddrinfo(h, None):
-                a = ipaddress.ip_address(info[4][0].split("%")[0])
-                if isinstance(a, ipaddress.IPv6Address) and a.ipv4_mapped:
-                    a = a.ipv4_mapped
-                if not a.is_global or a.is_multicast:
-                    interdit = True
-        except (OSError, ValueError):
-            interdit = True
-        CACHE_DNS[h] = interdit
-    return CACHE_DNS[h]
+    vu = CACHE_DNS.get(h)
+    if vu and time.monotonic() - vu[1] < DUREE_DNS:
+        return vu[0]
+    interdit = False
+    try:
+        for info in socket.getaddrinfo(h, None):
+            a = ipaddress.ip_address(info[4][0].split("%")[0])
+            if isinstance(a, ipaddress.IPv6Address) and a.ipv4_mapped:
+                a = a.ipv4_mapped
+            if not a.is_global or a.is_multicast:
+                interdit = True
+    except (OSError, ValueError):
+        return True
+    CACHE_DNS[h] = (interdit, time.monotonic())
+    return interdit
 
 
 def domaine_site(site):
