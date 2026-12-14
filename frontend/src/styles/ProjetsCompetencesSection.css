@@ -1,0 +1,21 @@
+.projets-competences__compteur {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.projets-competences__import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.projets-competences__message {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.projets-competences__message--erreur {
+  color: var(--color-danger);
+}

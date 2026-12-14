@@ -100,6 +100,9 @@ export const api = {
   fetchParametres: (signal) =>
     request('/parametres', 'Erreur lors du chargement des paramètres.', { signal }),
 
+  importerProjetsGithub: (github) =>
+    request('/parametres/github/projets', "Erreur lors de l'import depuis GitHub.", withBody('POST', { github })),
+
   saveParametres: (partiel) =>
     request('/parametres', "Erreur lors de l'enregistrement des paramètres.", withBody('PUT', partiel)),
 
