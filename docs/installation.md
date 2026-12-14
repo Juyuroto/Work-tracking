@@ -57,11 +57,11 @@ systemctl enable --now stage-hunt-poll.timer stage-hunt-lettre.service
 
 Test d'une passe : `sudo -u claude /opt/worktracking/agent/run.sh`. Journal : `journalctl -u stage-hunt-poll` (veille) et `journalctl -u stage-hunt-lettre` (lettres).
 
-Si `API_PORT` change, ajouter `Environment=WT_URL=http://127.0.0.1:<port>` à `stage-hunt-poll.service` et `stage-hunt-lettre.service`.
+Si `API_PORT` change, ajouter `Environment=WT_URL=http://127.0.0.1:<port>` à `stage-hunt-poll.service`, `stage-hunt-lettre.service`, `stage-hunt-formulaire.service` et `stage-hunt-bot.service`.
 
 ## Formulaires des sites carrières
 
-Quand une offre d'un site listé dans Paramètres → Sites carrières est enregistrée, `stage-hunt-formulaire.service` (`agent/formulaire/formulaire.py`) ouvre le formulaire dans un Chromium headless (Playwright), demande les réponses à Claude sans aucun outil, remplit et prend une capture, sans rien envoyer : pendant la préparation, le navigateur ne peut faire aucune requête d'envoi. Le formulaire ne part qu'après « Valider et envoyer » dans la page Candidature. Un CAPTCHA, une connexion SSO ou une double authentification arrêtent l'agent : la candidature est alors à finir à la main.
+Quand une offre d'un site listé dans Paramètres → Sites carrières est enregistrée, `stage-hunt-formulaire.service` (`agent/formulaire/formulaire.py`) ouvre le formulaire dans un Chromium headless (Playwright), demande les réponses à Claude sans aucun outil, remplit et prend une capture, sans rien envoyer : pendant la préparation, le navigateur ne peut faire aucune requête d'envoi, sauf la connexion au site. Le formulaire ne part qu'après « Valider et envoyer » dans la page Candidature. Un CAPTCHA, une connexion SSO ou une double authentification arrêtent l'agent : la candidature est alors à finir à la main.
 
 Installation (utilisateur `claude`, puis root) :
 
