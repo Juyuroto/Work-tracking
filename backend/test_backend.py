@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from fpdf import FPDF
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import ContentStream, DecodedStreamObject, DictionaryObject, NameObject, NumberObject, ArrayObject
+from pypdf.generic import ContentStream, DecodedStreamObject, DictionaryObject, NameObject, NumberObject, ArrayObject, RectangleObject
 
 import documents
 import main
@@ -767,7 +767,7 @@ class TestEspacement(Base):
             self.assertIsNone(documents.pdf_sur_modele(lettre_courte(), pdf_modele_glyphes(), "Zeta", "Lyon"))
 
 
-def pdf_cv_canva(etroit=False, entreprise="Acme"):
+def pdf_cv_canva(entreprise="Acme"):
     pdf = FPDF(unit="mm", format="A4")
     pdf.core_fonts_encoding = "cp1252"
     pdf.set_auto_page_break(False)
@@ -805,8 +805,6 @@ def pdf_cv_canva(etroit=False, entreprise="Acme"):
     bloc(75, 15, 120, "FORMATION", 13, True, (30, 90, 200), 6)
     bloc(75, 25, 120, "2022 - 2025 Bachelor informatique, Ecole du Numerique", 10, True, (0, 0, 0), 5)
     bloc(75, 32, 120, "Specialisation developpement et cybersecurite, projets en equipe.", 10, False, (0, 0, 0), 5)
-    if etroit:
-        bloc(75, 60, 3, "|", 10, False, (0, 0, 0), 5)
     return bytes(pdf.output())
 
 
@@ -902,18 +900,23 @@ class TestCvSurModele(Base):
         sortie, _ = documents.cv_sur_modele(self.modele, self.lignes(B7="PARCOURS"))
         self.assertIn("PARCOURS", texte_pages(sortie)[0])
 
-    def test_bloc_etroit_garde_l_original_et_le_reste_est_reecrit(self):
-        modele = pdf_cv_canva(etroit=True)
-        textes = documents.textes_des_blocs(modele)
-        self.assertEqual(len(textes), 17)
-        lignes = list(textes)
-        lignes[textes.index("|")] = "un texte plus large"
-        lignes[8] = "Nouvelle ligne courte pour Zeta."
-        sortie, effectives = documents.cv_sur_modele(modele, lignes)
-        self.assertEqual(effectives[textes.index("|")], "|")
-        self.assertEqual(effectives[8], "Nouvelle ligne courte pour Zeta.")
-        self.assertIn("Nouvelle ligne courte pour Zeta.", texte_pages(sortie)[0])
-        self.assertNotIn("un texte plus large", "".join(texte_pages(sortie)))
+    def test_echec_isole_a_un_bloc_garde_l_original(self):
+        vraie = documents.taille_du_bloc
+
+        def piege(pdf, bloc, texte, lignes_page):
+            if bloc["texte"] == "Francais, anglais":
+                raise ValueError("bloc impossible")
+            return vraie(pdf, bloc, texte, lignes_page)
+
+        lignes = list(self.textes)
+        lignes[self.textes.index("Francais, anglais")] = "Francais, anglais, espagnol"
+        lignes[self.textes.index("Specialisation developpement et cybersecurite, projets en equipe.")] = "Nouvelle ligne courte pour Zeta."
+        with mock.patch.object(documents, "taille_du_bloc", piege):
+            sortie, effectives = documents.cv_sur_modele(self.modele, lignes)
+        self.assertEqual(effectives[self.textes.index("Francais, anglais")], "Francais, anglais")
+        self.assertIn("Nouvelle ligne courte pour Zeta.", effectives)
+        self.assertIn("Nouvelle ligne courte pour Zeta.", "".join(texte_pages(sortie)))
+        self.assertNotIn("espagnol", "".join(texte_pages(sortie)))
 
     def test_cv_remplace_apres_la_demande_repli(self):
         identifiant = main.ajouter_offre(OffreManuelle(**offre(entreprise="Zeta")))["id"]
@@ -983,6 +986,167 @@ class TestCvSurModele(Base):
         self.assertIn("Accroche modifiee a la main", texte_pages(main.lire_cv_pdf(identifiant).body)[0])
         main.modifier_lettre(identifiant, LettreEntree(lettre="Bonjour", cv="# Markdown\n- puce"))
         self.assertNotIn("CONTACT", texte_pages(main.lire_cv_pdf(identifiant).body)[0])
+
+
+def decaler_mediabox(contenu, bas=7.83):
+    ecrivain = PdfWriter(clone_from=PdfReader(BytesIO(contenu)))
+    for page in ecrivain.pages:
+        haut = float(page.mediabox.top)
+        boite = RectangleObject([0, bas, float(page.mediabox.right), haut + bas])
+        page.mediabox = boite
+        page.cropbox = boite
+    sortie = BytesIO()
+    ecrivain.write(sortie)
+    return sortie.getvalue()
+
+
+def pdf_cv_motifs():
+    pdf = FPDF(unit="pt", format="A4")
+    pdf.core_fonts_encoding = "cp1252"
+    pdf.set_auto_page_break(False)
+    pdf.set_margins(0, 0, 0)
+    pdf.c_margin = 0
+    pdf.add_page()
+
+    def texte(x, y, largeur, contenu, taille=12, gras=False, pas=14, align="L", couleur=(0, 0, 0)):
+        pdf.set_font("Helvetica", "B" if gras else "", taille)
+        pdf.set_text_color(*couleur)
+        pdf.set_xy(x, y)
+        pdf.multi_cell(largeur, pas, contenu, align=align)
+
+    for _ in range(3):
+        texte(224 + _ * 0.1, 30, 300, "CV STAGE", 22, True, 26)
+    texte(40, 100, 170, "PROFIL", 15, True, 18)
+    texte(40, 130, 170, "Etudiant en deuxieme annee de Bachelor a Epitech Bordeaux, je suis actuellement en specialisation cloud et reseaux, a la recherche d'un stage de cinq mois.", 12, False, 14, "J")
+    texte(224, 130, 300, "EXPERIENCES", 12, True, 14)
+    for n, ligne_puce in enumerate(("Preparation de postes informatiques.", "Deploiement de solutions cloud.", "Support aux utilisateurs.")):
+        y = 160 + n * 14
+        pdf.set_fill_color(0, 0, 0)
+        pdf.rect(224, y + 3, 5, 5, "F")
+        texte(236, y, 300, ligne_puce, 10, False, 14)
+    texte(40, 260, 170, "CONTACT", 15, True, 18)
+    texte(40, 290, 170, "alain@exemple.fr", 10, False, 14)
+    texte(40, 304, 170, "Bordeaux 33000", 10, False, 14)
+    for n, cache in enumerate(("Scripts bash reseau", "Git GitHub Linux", "Cloud computing", "Securite reseau")):
+        texte(60 + n * 3, 500 + n * 2, 300, cache, 12, False, 14, "L", (255, 255, 250))
+    pdf.text_mode = "INVISIBLE"
+    texte(224, 600, 300, "Mot cache invisible", 12, False, 14)
+    pdf.text_mode = "FILL"
+    return bytes(pdf.output())
+
+
+class TestMotifsCanva(Base):
+    def setUp(self):
+        super().setUp()
+        self.modele = pdf_cv_motifs()
+        self.blocs = documents.analyser_cv(self.modele)["blocs"]
+        self.textes = [b["texte"] for b in self.blocs]
+
+    def test_deux_colonnes_proches_separees(self):
+        profil = next(t for t in self.textes if t.startswith("Etudiant"))
+        self.assertTrue(profil.endswith("cinq mois."))
+        self.assertNotIn("EXPERIENCES", profil)
+        self.assertIn("EXPERIENCES", self.textes)
+        self.assertIn("PROFIL", self.textes)
+
+    def test_glyphes_dedoubles_jamais_envoyes(self):
+        self.assertFalse(any("STAGE" in t for t in self.textes))
+        lignes = list(self.textes)
+        lignes[self.textes.index("PROFIL")] = "RESUME"
+        sortie, _ = documents.cv_sur_modele(self.modele, lignes)
+        self.assertIn("CV STAGE", texte_pages(sortie)[0].replace("\n", " "))
+        self.assertIn("RESUME", texte_pages(sortie)[0])
+
+    def test_texte_invisible_jamais_envoye(self):
+        for cache in ("Scripts", "Cloud computing", "invisible", "Git"):
+            self.assertFalse(any(cache in t for t in self.textes), cache)
+        lignes = list(self.textes)
+        lignes[self.textes.index("PROFIL")] = "RESUME"
+        sortie, _ = documents.cv_sur_modele(self.modele, lignes)
+        brut = texte_pages(sortie)[0]
+        for cache in ("Scripts bash", "Cloud computing", "invisible"):
+            self.assertIn(cache, brut)
+
+    def test_puces_voisines_un_bloc_chacune(self):
+        for puce in ("Preparation de postes informatiques.", "Deploiement de solutions cloud.", "Support aux utilisateurs."):
+            self.assertIn(puce, self.textes)
+        lignes = list(self.textes)
+        lignes[self.textes.index("Deploiement de solutions cloud.")] = "Deploiement de solutions cloud et reseau."
+        sortie, effectives = documents.cv_sur_modele(self.modele, lignes)
+        brut = texte_pages(sortie)[0]
+        self.assertIn("Deploiement de solutions cloud et reseau.", brut)
+        self.assertIn("Preparation de postes informatiques.", brut)
+        self.assertIn("Support aux utilisateurs.", brut)
+        self.assertEqual(rectangles(sortie), rectangles(self.modele))
+
+    def test_mediabox_decalee_cv(self):
+        decale = decaler_mediabox(self.modele)
+        blocs = documents.analyser_cv(decale)["blocs"]
+        self.assertEqual([b["texte"] for b in blocs], self.textes)
+        lignes = list(self.textes)
+        lignes[self.textes.index("Support aux utilisateurs.")] = "Support aux utilisateurs et reseaux."
+        sortie, _ = documents.cv_sur_modele(decale, lignes)
+        brut = texte_pages(sortie)[0]
+        self.assertIn("Support aux utilisateurs et reseaux.", brut)
+        self.assertNotIn("Support aux utilisateurs.", brut)
+        apres = {b["texte"]: b for b in documents.analyser_cv(sortie)["blocs"]}
+        avant = {b["texte"]: b for b in documents.analyser_cv(decale)["blocs"]}
+        self.assertAlmostEqual(apres["Support aux utilisateurs et reseaux."]["y"], avant["Support aux utilisateurs."]["y"], delta=0.6)
+        self.assertAlmostEqual(apres["Support aux utilisateurs et reseaux."]["x"], avant["Support aux utilisateurs."]["x"], delta=0.6)
+
+    def test_mediabox_decalee_lettre(self):
+        modele = pdf_modele_canva()
+        decale = decaler_mediabox(modele)
+        sortie = documents.pdf_sur_modele(lettre_claude(), decale, "Zeta", "Lyon")
+        self.assertIsNotNone(sortie)
+        texte = texte_pdf(sortie)
+        self.assertIn(NOUVEAU_CORPS[:40], texte)
+        self.assertNotIn("Actuellement", texte)
+        reference = documents.pdf_sur_modele(lettre_claude(), modele, "Zeta", "Lyon")
+
+        def premiere_ligne(contenu):
+            lecteur = PdfReader(BytesIO(contenu))
+            page = lecteur.pages[0]
+            segments = []
+            documents.parcourir(ContentStream(page.get_contents(), lecteur, "bytes"), page["/Resources"].get_object(), documents.IDENTITE, lecteur, segments, {}, documents.nouveau_suivi())
+            return max((s for s in segments if s["texte"].startswith("Je vous ecris")), key=lambda s: s["y"])
+
+        a, b = premiere_ligne(sortie), premiere_ligne(reference)
+        self.assertAlmostEqual(a["x"], b["x"], delta=0.6)
+        self.assertAlmostEqual(a["y"], b["y"], delta=0.6)
+
+    def test_creneau_tj_sans_faux_espaces_ni_manquants(self):
+        pdf = FPDF(unit="pt", format="A4")
+        pdf.core_fonts_encoding = "cp1252"
+        pdf.add_page()
+        pdf.set_font("Helvetica", "", 10)
+        pdf.cell(0, 10, "x")
+        pdf._out("BT /F1 10 Tf 40 700 Td [(prenom.nom@g) 25 (m) -20 (ail) 30 (.com)] TJ ET")
+        pdf._out("BT /F1 10 Tf 40 680 Td [(Bachelor) -300 (professionnel)] TJ ET")
+        pdf._out("BT /F1 10 Tf 40 660 Td [(AB) -500 (CD)] TJ ET")
+        lecteur = PdfReader(BytesIO(bytes(pdf.output())))
+        page = lecteur.pages[0]
+        segments = []
+        documents.parcourir(ContentStream(page.get_contents(), lecteur, "bytes"), page["/Resources"].get_object(), documents.IDENTITE, lecteur, segments, {}, documents.nouveau_suivi())
+        textes = [s["texte"] for s in segments]
+        self.assertIn("prenom.nom@gmail.com", textes)
+        self.assertIn("Bachelor professionnel", textes)
+        ab = next(s for s in segments if s["texte"].startswith("AB"))
+        self.assertAlmostEqual(ab["droite"] - ab["x"], (667 + 722 + 500 + 722 + 722) / 1000 * 10, delta=1.0)
+
+    def test_compatible_nfkc_et_equivalents(self):
+        self.assertEqual(documents.compatible("2ᵉ année"), "2e année")
+        self.assertEqual(documents.compatible("a → b ✓ …"), "a -> b v …")
+        self.assertEqual(documents.compatible("œ « » – € ’"), "œ « » – € ’")
+        self.assertNotIn("?", documents.compatible("Ⅳ ½ ﬁ ǅ"))
+        self.assertIn("2e", texte_pdf(documents.pdf_lettre("Madame, Monsieur,\n\nEn 2ᵉ année")))
+
+    def test_sous_titre_markdown(self):
+        sortie = documents.pdf_cv("# Alain\n## Competences\n### Reseaux et securite\n- VLAN\ntexte")
+        texte = texte_pdf(sortie)
+        self.assertIn("Reseaux et securite", texte)
+        self.assertNotIn("###", texte)
+        self.assertIn("2e", texte_pdf(documents.pdf_cv("# Alain\ntexte 2ᵉ")))
 
 
 class TestLettreSurModele(Base):

@@ -13,7 +13,7 @@ from email.utils import formataddr
 from urllib.parse import quote
 
 from fpdf import FPDF
-from pypdf import PdfReader, PdfWriter
+from pypdf import PdfReader, PdfWriter, Transformation
 from pypdf.generic import ContentStream
 from pypdf.generic._font import Font
 
@@ -71,8 +71,25 @@ def nouveau_pdf(marge: int) -> FPDF:
     return pdf
 
 
+REMPLACEMENTS = {"→": "->", "←": "<-", "↔": "<->", "✓": "v", "✔": "v", "✗": "x", "≥": ">=", "≤": "<=", "≠": "!=", "×": "x", "−": "-"}
+
+
 def compatible(texte: str) -> str:
-    return texte.replace("\t", "    ").encode("cp1252", "replace").decode("cp1252")
+    sortie = []
+    for c in texte.replace("\t", "    "):
+        try:
+            c.encode("cp1252")
+            sortie.append(c)
+            continue
+        except UnicodeEncodeError:
+            pass
+        for d in unicodedata.normalize("NFKC", c):
+            try:
+                d.encode("cp1252")
+                sortie.append(d)
+            except UnicodeEncodeError:
+                sortie.append(REMPLACEMENTS.get(d) or sans_accents(d) or "?")
+    return "".join(sortie)
 
 
 def ligne(pdf: FPDF, hauteur: float, texte: str) -> None:
@@ -123,32 +140,95 @@ def produit(m1, m2) -> tuple:
     )
 
 
-def texte_et_deplacement(operandes: list, operateur: bytes, police) -> tuple[str, float]:
+def lire_largeurs_cid(tableau) -> dict:
+    largeurs, i = {}, 0
+    tableau = [t.get_object() if hasattr(t, "get_object") else t for t in tableau]
+    while i < len(tableau) - 1:
+        debut, suite = int(tableau[i]), tableau[i + 1]
+        if isinstance(suite, list):
+            for k, v in enumerate(suite):
+                largeurs[debut + k] = float(v.get_object() if hasattr(v, "get_object") else v)
+            i += 2
+        else:
+            if i + 2 >= len(tableau):
+                break
+            for cid in range(debut, min(int(suite), debut + 70000) + 1):
+                largeurs[cid] = float(tableau[i + 2])
+            i += 3
+    return largeurs
+
+
+def infos_largeurs(objet) -> dict | None:
+    try:
+        sous = objet.get("/Subtype")
+        if sous == "/Type0":
+            if not str(objet.get("/Encoding", "")).startswith("/Identity"):
+                return None
+            descendant = objet["/DescendantFonts"][0].get_object()
+            return {
+                "octets": 2, "defaut": float(descendant.get("/DW", 1000)),
+                "largeurs": lire_largeurs_cid(descendant.get("/W", [])), "echelle": 1.0, "icone": False,
+            }
+        if "/Widths" in objet:
+            debut = int(objet.get("/FirstChar", 0))
+            valeurs = [float(v.get_object() if hasattr(v, "get_object") else v) for v in objet["/Widths"].get_object()]
+            descripteur = objet.get("/FontDescriptor")
+            manquant = float(descripteur.get_object().get("/MissingWidth", 0)) if descripteur is not None else 0.0
+            echelle = 1.0
+            if sous == "/Type3":
+                echelle = float(objet.get_object().get("/FontMatrix", [0.001])[0]) * 1000
+            return {
+                "octets": 1, "defaut": manquant, "largeurs": {debut + k: v for k, v in enumerate(valeurs)},
+                "echelle": echelle, "icone": sous == "/Type3",
+            }
+    except Exception:
+        return None
+    return None
+
+
+def largeur_des_codes(octets: bytes, info: dict) -> tuple[float, int, int]:
+    pas = info["octets"]
+    codes = [int.from_bytes(octets[k:k + pas], "big") for k in range(0, len(octets) - pas + 1, pas)]
+    largeur = sum(info["largeurs"].get(c, info["defaut"]) for c in codes) * info["echelle"]
+    return largeur, len(codes), (codes.count(32) if pas == 1 else 0)
+
+
+def texte_et_deplacement(operandes: list, operateur: bytes, police, info: dict | None = None) -> tuple[str, float, float, int, int, float]:
     if operateur == b"TJ":
         elements = operandes[0]
     elif operateur == b'"':
         elements = [operandes[2]]
     else:
         elements = [operandes[0]]
-    pieces, deplacement = [], 0.0
+    pieces, deplacement, largeur, codes, espaces = [], 0.0, 0.0, 0, 0
     for element in elements:
         if isinstance(element, (int, float)):
             deplacement -= float(element)
             if pieces:
                 pieces[-1][1] -= float(element)
-        elif isinstance(element, str):
-            pieces.append([element, 0.0])
-        elif isinstance(element, bytes):
+            continue
+        octets = element.encode("latin-1", "replace") if isinstance(element, str) else element
+        if not isinstance(octets, bytes):
+            continue
+        if isinstance(element, str):
+            decode = element
+        else:
             decode = "".join(police.get_unicode_characters(police.decode(element))) if police else element.decode("latin-1")
-            pieces.append([decode, 0.0])
+        pieces.append([decode, 0.0])
+        if info is not None:
+            l, c, e = largeur_des_codes(octets, info)
+        else:
+            l, c, e = (police.get_text_width(decode) if police and decode else 0.0), len(decode), decode.count(" ")
+        largeur, codes, espaces = largeur + l, codes + c, espaces + e
     isoles = len(pieces) >= 3 and sum(len(p[0]) <= 1 for p in pieces) * 2 > len(pieces)
-    seuil = 200 + (mediane([p[1] for p in pieces]) if isoles else 0)
+    suivi = mediane([p[1] for p in pieces]) if isoles else 0.0
+    seuil = 200 + suivi
     texte = ""
     for morceau, ecart in pieces:
         texte += morceau
         if ecart > seuil and not texte.endswith(" "):
             texte += " "
-    return texte, deplacement
+    return texte, deplacement, largeur, codes, espaces, suivi
 
 
 def couleur_rgb(valeurs: list[float]) -> tuple:
@@ -161,7 +241,7 @@ def couleur_rgb(valeurs: list[float]) -> tuple:
 
 
 def nouveau_suivi() -> dict:
-    return {"operations": 0, "chemin": set(), "polices": {}}
+    return {"operations": 0, "chemin": set(), "polices": {}, "dessins": []}
 
 
 def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeur=0) -> None:
@@ -170,6 +250,15 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
         if cle not in suivi["polices"]:
             try:
                 suivi["polices"][cle] = Font.from_font_resource(ressources["/Font"][nom].get_object())
+            except Exception:
+                suivi["polices"][cle] = None
+        return suivi["polices"][cle]
+
+    def infos(nom):
+        cle = (id(ressources), nom, "infos")
+        if cle not in suivi["polices"]:
+            try:
+                suivi["polices"][cle] = infos_largeurs(ressources["/Font"][nom].get_object())
             except Exception:
                 suivi["polices"][cle] = None
         return suivi["polices"][cle]
@@ -184,8 +273,9 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
             suivi["polices"][cle] = any(mot in base for mot in ("bold", "black", "heavy"))
         return suivi["polices"][cle]
 
-    etat = {"nom": None, "fs": 0.0, "tc": 0.0, "tw": 0.0, "tz": 1.0, "tl": 0.0, "gras": False, "couleur": (0.0, 0.0, 0.0)}
+    etat = {"nom": None, "fs": 0.0, "tc": 0.0, "tw": 0.0, "tz": 1.0, "tl": 0.0, "gras": False, "couleur": (0.0, 0.0, 0.0), "rendu": 0}
     pile = []
+    chemin = []
     tm = tlm = IDENTITE
 
     def deplacer(tx, ty):
@@ -213,6 +303,26 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
                 valeurs = [float(v) for v in operandes if isinstance(v, (int, float))]
                 if len(valeurs) == len(operandes) and len(valeurs) in (1, 3, 4):
                     etat["couleur"] = couleur_rgb(valeurs)
+            elif operateur == b"Tr":
+                etat["rendu"] = int(operandes[0])
+            elif operateur in (b"m", b"l", b"c", b"v", b"y", b"re"):
+                nombres = [float(v) for v in operandes]
+                if operateur == b"re":
+                    x, y, w, h = nombres
+                    points = [(x, y), (x + w, y), (x, y + h), (x + w, y + h)]
+                else:
+                    points = list(zip(nombres[0::2], nombres[1::2]))
+                chemin += [(ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5]) for x, y in points]
+            elif operateur in (b"f", b"F", b"f*", b"B", b"B*", b"b", b"b*", b"S", b"s"):
+                if chemin and len(suivi["dessins"]) < 20000:
+                    xs, ys = [p[0] for p in chemin], [p[1] for p in chemin]
+                    suivi["dessins"].append({
+                        "x0": min(xs), "y0": min(ys), "x1": max(xs), "y1": max(ys),
+                        "couleur": etat["couleur"], "rempli": operateur not in (b"S", b"s"),
+                    })
+                chemin = []
+            elif operateur == b"n":
+                chemin = []
             elif operateur == b"Tc":
                 etat["tc"] = float(operandes[0])
             elif operateur == b"Tw":
@@ -236,17 +346,18 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
                         etat["tw"], etat["tc"] = float(operandes[0]), float(operandes[1])
                     deplacer(0.0, -etat["tl"])
                 fonte = police(etat["nom"])
-                texte, noyau = texte_et_deplacement(operandes, operateur, fonte)
-                largeur = fonte.get_text_width(texte) if fonte and texte else 0.0
-                tx = ((largeur - noyau) / 1000 * etat["fs"] + etat["tc"] * len(texte) + etat["tw"] * texte.count(" ")) * etat["tz"]
+                info = infos(etat["nom"])
+                texte, noyau, largeur, codes, espaces, suivi_lettres = texte_et_deplacement(operandes, operateur, fonte, info)
+                tx = ((largeur + noyau) / 1000 * etat["fs"] + etat["tc"] * codes + etat["tw"] * espaces) * etat["tz"]
                 m = produit(tm, ctm)
                 echelle_x, echelle_y = math.hypot(m[0], m[1]), math.hypot(m[2], m[3])
                 if texte.strip() and etat["fs"] > 0 and echelle_x > 0 and abs(m[1]) < 1e-3 * echelle_x and abs(m[2]) < 1e-3 * echelle_y:
                     segments.append({
                         "flux": flux, "i": i, "texte": texte, "x": m[4], "y": m[5],
                         "droite": m[4] + tx * echelle_x, "taille": etat["fs"] * echelle_y,
-                        "tc": etat["tc"] * etat["tz"] * echelle_x,
-                        "couleur": etat["couleur"], "gras": etat["gras"],
+                        "tc": (etat["tc"] + suivi_lettres / 1000 * etat["fs"]) * etat["tz"] * echelle_x,
+                        "couleur": etat["couleur"], "gras": etat["gras"], "invisible": etat["rendu"] in (3, 7),
+                        "icone": bool(info and info["icone"]), "copies": 1,
                     })
                 tm = produit((1.0, 0.0, 0.0, 1.0, tx, 0.0), tm)
             elif operateur == b"Do" and profondeur < PROFONDEUR_MAX:
@@ -275,13 +386,15 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
 def texte_de_ligne(segments: list[dict]) -> str:
     taille = segments[0]["taille"]
     ecarts = [b["x"] - a["droite"] for a, b in zip(segments, segments[1:])]
-    seuil = 0.1 * taille
+    seuil = 0.2 * taille
     if len(segments) >= 3 and sum(len(s["texte"].strip()) <= 1 for s in segments) * 2 > len(segments):
         seuil = mediane(ecarts) + 0.2 * taille
-    texte = segments[0]["texte"].strip()
+    texte = segments[0]["texte"]
     for ecart, s in zip(ecarts, segments[1:]):
-        texte += (" " if ecart > seuil else "") + s["texte"].strip()
-    return texte
+        if ecart > seuil and not texte.endswith(" ") and not s["texte"].startswith(" "):
+            texte += " "
+        texte += s["texte"]
+    return re.sub(r" +", " ", texte).strip()
 
 
 def normaliser_espacement(texte: str) -> str:
@@ -464,8 +577,9 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
     ecrivain.add_page(lecteur.pages[0])
     page = ecrivain.pages[0]
     largeur, hauteur = float(page.mediabox.width), float(page.mediabox.height)
-    if page.get("/Rotate", 0) % 360 or abs(float(page.mediabox.left)) > 0.01 or abs(float(page.mediabox.bottom)) > 0.01:
+    if page.get("/Rotate", 0) % 360:
         return None
+    gauche, bas = float(page.mediabox.left), float(page.mediabox.bottom)
     blocs = blocs_de_lettre(texte)
     brut = page.get_contents()
     if blocs is None or brut is None:
@@ -473,6 +587,7 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
     contenu = ContentStream(brut, ecrivain, "bytes")
     segments, formes = [], {}
     parcourir(contenu, page["/Resources"].get_object(), IDENTITE, ecrivain, segments, formes, nouveau_suivi())
+    decaler(segments, [], gauche, bas)
     lignes = regrouper_lignes(segments)
     gabarit = mesurer_gabarit(lignes, largeur)
     if gabarit is None:
@@ -504,7 +619,7 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
         m = mots(l["texte"])
         if any(" " + " ".join(m[k:k + 6]) + " " in restant for k in range(len(m) - 5)):
             return None
-    page.merge_page(PdfReader(io.BytesIO(resultat)).pages[0])
+    page.merge_transformed_page(PdfReader(io.BytesIO(resultat)).pages[0], Transformation().translate(gauche, bas))
     sortie = io.BytesIO()
     ecrivain.write(sortie)
     return sortie.getvalue()
@@ -518,17 +633,162 @@ def espaces_simples(texte: str) -> str:
     return re.sub(r"\s+", " ", texte).strip()
 
 
-def lignes_de_colonnes(segments: list[dict]) -> list[dict]:
+def luminance(couleur: tuple) -> float:
+    r, g, b = (list(couleur) + [couleur[-1]] * 3)[:3]
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def decaler(segments: list[dict], dessins: list[dict], gauche: float, bas: float) -> None:
+    for s in segments:
+        s["x"] -= gauche
+        s["droite"] -= gauche
+        s["y"] -= bas
+    for d in dessins:
+        d["x0"] -= gauche
+        d["x1"] -= gauche
+        d["y0"] -= bas
+        d["y1"] -= bas
+
+
+def dedoublonner(segments: list[dict]) -> list[dict]:
+    vus, gardes = {}, []
+    for s in segments:
+        representant = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                c = vus.get((s["texte"], round(s["x"]) + dx, round(s["y"]) + dy))
+                if c and abs(c["x"] - s["x"]) <= 1 and abs(c["y"] - s["y"]) <= 1 and abs(c["taille"] - s["taille"]) <= 0.3:
+                    representant = c
+        if representant:
+            representant["copies"] += 1
+        else:
+            vus[(s["texte"], round(s["x"]), round(s["y"]))] = s
+            gardes.append(s)
+    return gardes
+
+
+def sur_fond_sombre(s: dict, dessins: list[dict]) -> bool:
+    px, py = (s["x"] + s["droite"]) / 2, s["y"] + 0.3 * s["taille"]
+    return any(
+        d["rempli"] and luminance(d["couleur"]) < 0.6 and d["x0"] <= px <= d["x1"] and d["y0"] <= py <= d["y1"]
+        and (d["x1"] - d["x0"]) * (d["y1"] - d["y0"]) >= 100
+        for d in dessins
+    )
+
+
+def boite(s: dict) -> tuple:
+    return (s["x"], s["y"] - 0.2 * s["taille"], s["droite"], s["y"] + 0.8 * s["taille"])
+
+
+def segments_qui_se_chevauchent(segments: list[dict]) -> set:
+    cellules, chevauchent = {}, set()
+    for n, s in enumerate(segments):
+        x0, y0, x1, y1 = boite(s)
+        for cx in range(int(x0 // 40), int(x1 // 40) + 1):
+            for cy in range(int(y0 // 40), int(y1 // 40) + 1):
+                cellules.setdefault((cx, cy), []).append(n)
+    vus = set()
+    for membres in cellules.values():
+        for i, a in enumerate(membres):
+            for b in membres[i + 1:]:
+                if (a, b) in vus:
+                    continue
+                vus.add((a, b))
+                ax0, ay0, ax1, ay1 = boite(segments[a])
+                bx0, by0, bx1, by1 = boite(segments[b])
+                largeur, hauteur = min(ax1, bx1) - max(ax0, bx0), min(ay1, by1) - max(ay0, by0)
+                if largeur > 0 and hauteur > 0:
+                    petit = min((ax1 - ax0) * (ay1 - ay0), (bx1 - bx0) * (by1 - by0))
+                    if petit > 0 and largeur * hauteur > 0.3 * petit:
+                        chevauchent.update((a, b))
+    return chevauchent
+
+
+def grouper_y(segments: list[dict]) -> list[list[dict]]:
+    groupes = []
+    for s in sorted(segments, key=lambda s: (-s["y"], s["x"])):
+        if groupes and abs(groupes[-1][0] - s["y"]) <= 0.3 * s["taille"]:
+            groupes[-1][1].append(s)
+        else:
+            groupes.append((s["y"], [s]))
+    return [sorted(g, key=lambda s: s["x"]) for _, g in groupes]
+
+
+def couloirs(groupes: list[list[dict]], largeur: float) -> list[tuple]:
+    couverture = [0] * (int(largeur) + 2)
+    for g in groupes:
+        occupe = set()
+        for s in g:
+            occupe.update(range(max(0, int(s["x"])), min(len(couverture) - 1, int(s["droite"]) + 1)))
+        for x in occupe:
+            couverture[x] += 1
+    limite = max(1, 0.04 * len(groupes))
+    resultat, debut = [], None
+    for x in range(len(couverture)):
+        libre = couverture[x] <= limite
+        if libre and debut is None:
+            debut = x
+        if (not libre or x == len(couverture) - 1) and debut is not None:
+            if x - debut >= 6:
+                a_gauche = sum(any(s["droite"] <= debut + 1 for s in g) for g in groupes)
+                a_droite = sum(any(s["x"] >= x - 1 for s in g) for g in groupes)
+                if a_gauche >= 3 and a_droite >= 3:
+                    resultat.append((debut, x))
+            debut = None
+    return resultat
+
+
+def conteneur_de(l: dict, dessins: list[dict], largeur: float, hauteur: float) -> int | None:
+    py = l["y"] + 0.3 * l["taille"]
+    meilleur = None
+    for n, d in enumerate(dessins):
+        w, h = d["x1"] - d["x0"], d["y1"] - d["y0"]
+        if d["rempli"] and w > 3 and h > 3 and w * h <= 0.03 * largeur * hauteur and d["x0"] <= l["x"] + 1 and l["droite"] <= d["x1"] + 1 and d["y0"] <= py <= d["y1"]:
+            if meilleur is None or w * h < meilleur[0]:
+                meilleur = (w * h, n)
+    return meilleur[1] if meilleur else None
+
+
+def porte_un_marqueur(l: dict, marqueurs: list[dict]) -> bool:
+    return any(
+        m["x1"] <= l["x"] + 1.5 and l["x"] - m["x1"] <= 20
+        and m["y1"] >= l["y"] - 0.25 * l["taille"] and m["y0"] <= l["y"] + 0.85 * l["taille"]
+        for m in marqueurs
+    )
+
+
+def lignes_cv(segments: list[dict], dessins: list[dict], largeur: float, hauteur: float) -> tuple[list[dict], list[tuple]]:
+    segments = dedoublonner(segments)
+    chevauchent = segments_qui_se_chevauchent(segments)
+    visibles, marqueurs = [], []
+    for n, s in enumerate(segments):
+        if s["icone"]:
+            marqueurs.append({"x0": s["x"], "x1": s["droite"], "y0": s["y"] - 0.2 * s["taille"], "y1": s["y"] + 0.8 * s["taille"]})
+        elif s["invisible"] or n in chevauchent or (luminance(s["couleur"]) >= 0.85 and not sur_fond_sombre(s, dessins)):
+            continue
+        else:
+            visibles.append(s)
+    for d in dessins:
+        w, h = d["x1"] - d["x0"], d["y1"] - d["y0"]
+        if 1.5 <= w <= 16 and 1.5 <= h <= 16:
+            marqueurs.append(d)
+    groupes = grouper_y(visibles)
+    zones = couloirs(groupes, largeur)
     lignes = []
-    for ligne_brute in regrouper_lignes(segments):
-        morceaux = [[ligne_brute["segments"][0]]]
-        for a, b in zip(ligne_brute["segments"], ligne_brute["segments"][1:]):
-            if b["x"] - a["droite"] > 2 * max(a["taille"], b["taille"]):
+    for g in groupes:
+        morceaux = [[g[0]]]
+        for a, b in zip(g, g[1:]):
+            ecart = b["x"] - a["droite"]
+            if ecart > 2 * max(a["taille"], b["taille"]) or any(ecart >= 6 and a["droite"] <= c1 + 3 and b["x"] >= c0 - 3 and a["droite"] <= c0 + 3 and b["x"] >= c1 - 3 for c0, c1 in zones):
                 morceaux.append([b])
             else:
                 morceaux[-1].append(b)
-        lignes += [fabriquer_ligne(ligne_brute["y"], m) for m in morceaux]
-    return lignes
+        for m in morceaux:
+            l = fabriquer_ligne(m[0]["y"], m)
+            l["conteneur"] = conteneur_de(l, dessins, largeur, hauteur)
+            l["marqueur"] = porte_un_marqueur(l, marqueurs)
+            lignes.append(l)
+    return lignes, zones
 
 
 def meme_couleur(a: tuple, b: tuple) -> bool:
@@ -538,7 +798,7 @@ def meme_couleur(a: tuple, b: tuple) -> bool:
 def compatible_avec(bloc: dict, l: dict) -> bool:
     derniere = bloc["lignes"][-1]
     ecart = derniere["y"] - l["y"]
-    if ecart < 0.6 * l["taille"] or abs(l["taille"] - bloc["taille"]) > 0.3 or not meme_couleur(l["couleur"], bloc["couleur"]) or l["gras"] != bloc["lignes"][0]["gras"]:
+    if l["marqueur"] or l["conteneur"] != derniere["conteneur"] or ecart < 0.6 * l["taille"] or abs(l["taille"] - bloc["taille"]) > 0.3 or not meme_couleur(l["couleur"], bloc["couleur"]) or l["gras"] != bloc["lignes"][0]["gras"]:
         return False
     if not (
         abs(l["x"] - derniere["x"]) <= 2
@@ -548,7 +808,12 @@ def compatible_avec(bloc: dict, l: dict) -> bool:
         return False
     if len(bloc["lignes"]) >= 2:
         return abs(ecart - bloc["interligne"]) <= 0.15 * bloc["interligne"]
-    return ecart <= 2.2 * l["taille"]
+    premiere = derniere["droite"] - derniere["x"]
+    return ecart <= 2.2 * l["taille"] and premiere >= 0.75 * (l["droite"] - l["x"]) and not ligne_de_date(l["texte"])
+
+
+def ligne_de_date(texte: str) -> bool:
+    return len(texte) <= 45 and re.search(r"\b(19|20)\d{2}\b", texte) is not None
 
 
 def alignement_du_bloc(lignes: list[dict]) -> str:
@@ -566,6 +831,24 @@ def alignement_du_bloc(lignes: list[dict]) -> str:
     return "L"
 
 
+def colonne_de(x: float, zones: list[tuple]) -> int:
+    return sum(1 for _, c1 in zones if x >= c1 - 3)
+
+
+def largeur_disponible(bloc: dict, lignes: list[dict], zones: list[tuple], dessins: list[dict], largeur_page: float, hauteur_page: float) -> float:
+    limite = max([l["droite"] for l in lignes if colonne_de(l["x"], zones) == bloc["colonne"]] + [bloc["x"] + bloc["largeur"]])
+    haut = bloc["lignes"][0]["y"] + 0.85 * bloc["taille"]
+    bas = bloc["lignes"][-1]["y"] - 0.25 * bloc["taille"]
+    droite = bloc["x"] + bloc["largeur"]
+    for l in lignes:
+        if not any(l is autre for autre in bloc["lignes"]) and l["x"] > droite - 1 and l["y"] + 0.85 * l["taille"] >= bas and l["y"] - 0.25 * l["taille"] <= haut:
+            limite = min(limite, l["x"] - 6)
+    for d in dessins:
+        if (d["x1"] - d["x0"]) * (d["y1"] - d["y0"]) <= 0.03 * largeur_page * hauteur_page and d["x0"] > droite - 1 and d["y1"] >= bas and d["y0"] <= haut:
+            limite = min(limite, d["x0"] - 6)
+    return max(bloc["largeur"], limite - bloc["x"])
+
+
 def construire_blocs(lignes: list[dict], page: int) -> list[dict]:
     blocs = []
     for l in sorted(lignes, key=lambda l: (-l["y"], l["x"])):
@@ -577,6 +860,7 @@ def construire_blocs(lignes: list[dict], page: int) -> list[dict]:
                 blocs[n]["interligne"] = ecart
         else:
             blocs.append({"lignes": [l], "taille": l["taille"], "couleur": l["couleur"], "interligne": 1.2 * l["taille"], "page": page})
+    blocs = [b for b in blocs if all(s["copies"] == 1 for l in b["lignes"] for s in l["segments"])]
     for b in blocs:
         lignes_b = b["lignes"]
         segments = [s for l in lignes_b for s in l["segments"]]
@@ -603,9 +887,12 @@ def analyser_cv(modele: bytes) -> dict | None:
     suivi = nouveau_suivi()
     pages, blocs, formes_vues = [], [], set()
     for numero, page in enumerate(ecrivain.pages):
-        if page.get("/Rotate", 0) % 360 or abs(float(page.mediabox.left)) > 0.01 or abs(float(page.mediabox.bottom)) > 0.01:
+        if page.get("/Rotate", 0) % 360:
             return None
+        gauche, bas = float(page.mediabox.left), float(page.mediabox.bottom)
+        largeur, hauteur = float(page.mediabox.width), float(page.mediabox.height)
         segments, formes, contenu = [], {}, None
+        suivi["dessins"] = []
         brut = page.get_contents()
         if brut is not None:
             contenu = ContentStream(brut, ecrivain, "bytes")
@@ -614,24 +901,19 @@ def analyser_cv(modele: bytes) -> dict | None:
         if formes_vues & set(formes):
             return None
         formes_vues |= set(formes)
-        lignes = lignes_de_colonnes(segments)
+        decaler(segments, suivi["dessins"], gauche, bas)
+        lignes, zones = lignes_cv(segments, suivi["dessins"], largeur, hauteur)
         pages.append({
             "page": page, "contenu": contenu, "formes": formes, "lignes": lignes,
-            "largeur": float(page.mediabox.width), "hauteur": float(page.mediabox.height),
+            "largeur": largeur, "hauteur": hauteur, "gauche": gauche, "bas": bas,
         })
-        blocs += construire_blocs(lignes, numero)
+        nouveaux = construire_blocs(lignes, numero)
+        for b in nouveaux:
+            b["colonne"] = colonne_de(b["x"], zones)
+            b["largeur_max"] = largeur_disponible(b, lignes, zones, suivi["dessins"], largeur, hauteur) if b["alignement"] == "L" else b["largeur"]
+        blocs += nouveaux
     if len(blocs) < 2:
         return None
-    for numero in range(len(pages)):
-        xs = sorted({round(b["x"], 1) for b in blocs if b["page"] == numero})
-        colonnes, courante = {}, 0
-        for precedent, x in zip([None] + xs, xs):
-            if precedent is not None and x - precedent > 30:
-                courante += 1
-            colonnes[x] = courante
-        for b in blocs:
-            if b["page"] == numero:
-                b["colonne"] = colonnes[round(b["x"], 1)]
     blocs.sort(key=lambda b: (b["page"], b["colonne"], -round(b["y"], 1), b["x"]))
     for n, b in enumerate(blocs, 1):
         b["id"] = f"B{n}"
@@ -655,7 +937,7 @@ def ligne_possible_sous(bloc: dict, lignes_page: list[dict]) -> bool:
     for l in lignes_page:
         if any(l is b for b in bloc["lignes"]) or l["y"] >= derniere - 0.1:
             continue
-        if l["x"] < bloc["x"] + bloc["largeur"] and l["droite"] > bloc["x"] and l["y"] + 0.8 * l["taille"] > nouvelle - 0.25 * bloc["taille"]:
+        if l["x"] < bloc["x"] + bloc["largeur_max"] and l["droite"] > bloc["x"] and l["y"] + 0.8 * l["taille"] > nouvelle - 0.25 * bloc["taille"]:
             return False
     return True
 
@@ -670,7 +952,7 @@ def lignes_ecrites(pdf: FPDF, bloc: dict, texte: str, taille: float) -> list[str
     if not texte.strip():
         return []
     pas = bloc["interligne"] * taille / bloc["taille"]
-    return pdf.multi_cell(bloc["largeur"], pas, compatible(texte), align=bloc["alignement"], dry_run=True, output="LINES")
+    return pdf.multi_cell(bloc["largeur_max"], pas, compatible(texte), align=bloc["alignement"], dry_run=True, output="LINES")
 
 
 def taille_du_bloc(pdf: FPDF, bloc: dict, texte: str, lignes_page: list[dict]) -> float | None:
@@ -691,7 +973,7 @@ def dessiner_bloc(pdf: FPDF, hauteur: float, bloc: dict, texte: str, taille: flo
     r, g, b = (round(max(0.0, min(1.0, v)) * 255) for v in bloc["couleur"])
     pdf.set_text_color(r, g, b)
     pdf.set_xy(bloc["x"], hauteur - bloc["y"] - 0.5 * pas - 0.3 * taille)
-    pdf.multi_cell(bloc["largeur"], pas, compatible(texte), align=bloc["alignement"], new_x="LEFT", new_y="NEXT")
+    pdf.multi_cell(bloc["largeur_max"], pas, compatible(texte), align=bloc["alignement"], new_x="LEFT", new_y="NEXT")
 
 
 def texte_normalise(lecteur: PdfReader) -> str:
@@ -766,7 +1048,9 @@ def cv_sur_modele(modele: bytes, lignes_cv: list[str]) -> tuple[bytes, list[str]
                 dessiner_bloc(surcouche, p["hauteur"], b, nouveau, taille)
     lecteur_surcouche = PdfReader(io.BytesIO(bytes(surcouche.output())))
     for numero in pages_touchees:
-        ecrivain.pages[numero].merge_page(lecteur_surcouche.pages[numero])
+        ecrivain.pages[numero].merge_transformed_page(
+            lecteur_surcouche.pages[numero], Transformation().translate(pages[numero]["gauche"], pages[numero]["bas"])
+        )
     sortie = io.BytesIO()
     ecrivain.write(sortie)
     return sortie.getvalue(), effectives
@@ -814,7 +1098,12 @@ def pdf_lettre(texte: str, modele: bytes | None = None, entreprise: str = "", li
 def pdf_cv(texte: str) -> bytes:
     pdf = nouveau_pdf(20)
     for l in texte.replace("\r\n", "\n").split("\n"):
-        if l.startswith("## "):
+        if l.startswith("### "):
+            pdf.ln(1)
+            pdf.set_font("Helvetica", "B", 10.5)
+            ligne(pdf, 5.5, l[4:])
+            pdf.ln(0.5)
+        elif l.startswith("## "):
             pdf.ln(2)
             pdf.set_font("Helvetica", "B", 12)
             ligne(pdf, 6, l[3:])
