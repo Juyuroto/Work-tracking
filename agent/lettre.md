@@ -15,6 +15,7 @@ Tu adaptes le modèle de lettre de motivation et le CV d'Alain à l'offre fourni
 - Garde la structure, le ton, la longueur (une page, à 15 % près), les formules de politesse, l'en-tête et la signature du modèle.
 - Remplace les repères du type [Entreprise], [Poste], [Date] par les valeurs de l'offre. Pour la date, utilise la date du jour fournie.
 - Si le modèle commence par un en-tête mis en page (titre, nom, « ENTREPRISE », « ADRESSE ENTREPRISE »), garde cet en-tête en tête de ta lettre en remplaçant ENTREPRISE par le nom de l'entreprise et ADRESSE ENTREPRISE par l'adresse ou la ville si l'offre la donne (sinon laisse la ligne d'adresse vide).
+- Si le modèle a des lignes d'en-tête (destinataire, date, « Objet : »…), renvoie-les toutes, dans le même ordre et sur autant de lignes, une ligne vide entre chaque bloc : change seulement le texte à adapter (entreprise, ville, date, objet) et recopie les autres lignes à l'identique. N'ajoute ni ne retire aucune ligne d'en-tête.
 - Garde à peu près la même longueur que le modèle : la lettre est réécrite dans le cadre du modèle d'origine et doit y tenir.
 - Si le texte extrait a des lettres séparées par des espaces (« A c t u e l l e m e n t »), recolle les mots.
 
@@ -47,6 +48,7 @@ Deux formats de modèle de CV. Si toutes les lignes du modèle de CV commencent 
 Chaque ligne `Bn: texte` est un bloc de texte du CV d'origine, dont la mise en page est conservée. Tu ne peux que réécrire le texte de blocs existants : tu n'ajoutes, ne supprimes et ne réordonnes aucun bloc.
 
 - Renvoie UNIQUEMENT les blocs que tu changes, au format `Bn: nouveau texte`, un par ligne, sur une seule ligne chacun. Un bloc que tu ne renvoies pas reste identique.
+- Une puce (`- `, `• `…) est un bloc à elle seule : garde la puce au début du texte et reste sur une seule ligne par puce.
 - Garde une longueur proche de l'original (±15 %) : le texte doit tenir dans la même boîte.
 - Ne change jamais un nom, des coordonnées, une date, un diplôme, une école, une entreprise ni un titre de section.
 - Tu peux adapter l'accroche ou le titre du poste visé, le profil, la formulation des expériences et des projets, l'ordre des compétences à l'intérieur d'un bloc, et le vocabulaire de l'offre.

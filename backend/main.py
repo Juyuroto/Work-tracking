@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 import io
 import os
 import re
@@ -466,7 +465,7 @@ def lire_modele_cv() -> Optional[bytes]:
 
 
 def modele_cv_perime(modele: bytes, entree: dict) -> bool:
-    return bool(entree.get("cv_hash")) and entree["cv_hash"] != hashlib.sha256(modele).hexdigest()
+    return bool(entree.get("cv_hash")) and entree["cv_hash"] != documents.empreinte_cv(modele)
 
 
 def ajuster_cv(identifiant: str) -> None:
@@ -830,7 +829,7 @@ def prendre_demande_lettre():
             modele = lire_modele_cv()
             textes = documents.textes_des_blocs(modele) if modele else None
             if textes:
-                entree.update(cv_blocs=textes, cv_modele="\n".join(textes), cv_hash=hashlib.sha256(modele).hexdigest())
+                entree.update(cv_blocs=textes, cv_modele="\n".join(textes), cv_hash=documents.empreinte_cv(modele))
             else:
                 entree.pop("cv_blocs", None)
                 entree.pop("cv_hash", None)

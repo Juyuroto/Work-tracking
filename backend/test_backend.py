@@ -1,6 +1,7 @@
 import asyncio
 import email
 import glob
+import hashlib
 import imaplib
 import os
 import tempfile
@@ -1324,6 +1325,228 @@ class TestLettreSurModele(Base):
             main.envoyer_candidature(identifiant, EnvoiEntree(a="rh@zeta.fr", objet="Candidature", corps="Bonjour", cv="adapte"))
         pieces = envoyer.call_args.args[5]
         self.assertIn("LETTRE DE MOTIVATION", texte_pdf(pieces[0][1]))
+
+
+def pdf_lettre_entete(paragraphes=3, par_paragraphe=2, fin=True):
+    pdf = FPDF(unit="mm", format="A4")
+    pdf.core_fonts_encoding = "cp1252"
+    pdf.set_margins(20, 0, 20)
+    pdf.set_auto_page_break(False)
+    pdf.c_margin = 0
+    pdf.add_page()
+    pdf.set_fill_color(30, 90, 200)
+    pdf.rect(0, 0, 210, 38, "F")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 22)
+    pdf.set_xy(20, 10)
+    pdf.cell(0, 9, "Alain Corazzini")
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_xy(20, 24)
+    pdf.cell(0, 5, "alain@exemple.fr | 06 12 34 56 78")
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_font("Helvetica", "", 10)
+    for n, ligne_dest in enumerate(("Hélio Data", "Service recrutement", "Toulouse")):
+        pdf.set_xy(130, 50 + 5.8 * n)
+        pdf.cell(0, 5, ligne_dest)
+    pdf.set_xy(20, 72)
+    pdf.cell(170, 5, "12 mars 2025", align="R")
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_xy(20, 92)
+    pdf.cell(0, 5, "Objet : candidature à l'alternance Analyste SOC")
+    pdf.set_xy(20, 106)
+    pdf.cell(0, 5, "Madame, Monsieur,")
+    pdf.set_font("Helvetica", "", 10)
+    y = 106 + 2 * 5.8
+    for _ in range(paragraphes):
+        for k in range(par_paragraphe):
+            pdf.set_xy(20, y)
+            pdf.cell(0, 5, "Mon parcours en cybersécurité correspond à votre besoin %d." % k)
+            y += 5.8
+        y += 5.8
+    if fin:
+        for texte in ("Je serais heureuse de vous rencontrer.", "Je vous prie d'agréer mes salutations."):
+            pdf.set_xy(20, y)
+            pdf.cell(0, 5, texte)
+            y += 5.8 * 2
+        pdf.set_xy(20, y)
+        pdf.cell(0, 5, "Alain Corazzini")
+    return bytes(pdf.output())
+
+
+ENTETE_CLAUDE = (
+    "Alain Corazzini\nalain@exemple.fr | 06 12 34 56 78\n\nNordlys Sécurité\nService recrutement\nBordeaux\n\n"
+    "14 décembre 2026\n\nObjet : candidature à l'alternance Technicien réseau\n\n"
+)
+CORPS_CLAUDE = "Madame, Monsieur,\n\n" + "\n\n".join(["Je souhaite rejoindre Nordlys pour apprendre le métier de technicien réseau."] * 3) + "\n\nCordialement,\nAlain Corazzini"
+
+
+def lignes_de_pdf(contenu):
+    lecteur = PdfReader(BytesIO(contenu))
+    page = lecteur.pages[0]
+    segments = []
+    documents.parcourir(ContentStream(page.get_contents(), lecteur, "bytes"), page["/Resources"].get_object(), documents.IDENTITE, lecteur, segments, {}, documents.nouveau_suivi())
+    return documents.regrouper_lignes(segments), float(page.mediabox.width)
+
+
+class TestEnteteDeLettre(Base):
+    def test_objet_destinataire_et_date_reecrits_sans_fuite(self):
+        modele = pdf_lettre_entete()
+        sortie = documents.pdf_sur_modele(ENTETE_CLAUDE + CORPS_CLAUDE, modele, "", "")
+        self.assertIsNotNone(sortie)
+        texte = texte_pdf(sortie)
+        for present in ("Alain Corazzini", "alain@exemple.fr", "Nordlys Sécurité", "Service recrutement", "Bordeaux", "14 décembre 2026", "Technicien réseau", "Je souhaite rejoindre Nordlys"):
+            self.assertIn(present, texte)
+        for absent in ("Hélio", "Toulouse", "12 mars", "Analyste", "Mon parcours"):
+            self.assertNotIn(absent, texte)
+        self.assertGreaterEqual(operateurs(sortie).count(b"re"), operateurs(modele).count(b"re"))
+        avant, largeur = lignes_de_pdf(modele)
+        apres, _ = lignes_de_pdf(sortie)
+        date_avant = next(l for l in avant if "12 mars" in l["texte"])
+        date_apres = next(l for l in apres if "14 décembre" in l["texte"])
+        self.assertAlmostEqual(date_apres["droite"], date_avant["droite"], delta=1)
+        self.assertAlmostEqual(date_apres["y"], date_avant["y"], delta=1)
+        objet = next(l for l in apres if l["texte"].startswith("Objet"))
+        self.assertTrue(objet["gras"])
+        self.assertAlmostEqual(objet["x"], next(l for l in avant if l["texte"].startswith("Objet"))["x"], delta=1)
+        nom = next(l for l in apres if l["texte"].startswith("Nordlys"))
+        self.assertAlmostEqual(nom["x"], 130 * 72 / 25.4, delta=1)
+
+    def test_lignes_identiques_non_touchees(self):
+        modele = pdf_lettre_entete()
+        sortie = documents.pdf_sur_modele(ENTETE_CLAUDE + CORPS_CLAUDE, modele, "", "")
+        apres, _ = lignes_de_pdf(sortie)
+        banniere = next(l for l in apres if l["texte"].startswith("Alain Corazzini") and l["y"] > 700)
+        self.assertEqual(banniere["couleur"], (1.0, 1.0, 1.0))
+        self.assertTrue(banniere["gras"])
+
+    def test_structure_differente_repli(self):
+        modele = pdf_lettre_entete()
+        sans_ligne = ENTETE_CLAUDE.replace("Service recrutement\n", "") + CORPS_CLAUDE
+        self.assertIsNone(documents.pdf_sur_modele(sans_ligne, modele, "", ""))
+        self.assertIsNone(documents.pdf_sur_modele(CORPS_CLAUDE, modele, "", ""))
+        sortie = documents.pdf_lettre(sans_ligne, modele, "", "")
+        self.assertNotIn("Hélio", texte_pdf(sortie))
+
+    def test_ligne_ajoutee_repli(self):
+        modele = pdf_lettre_entete()
+        ajoutee = ENTETE_CLAUDE.replace("Bordeaux\n", "Bordeaux\nFrance\n") + CORPS_CLAUDE
+        self.assertIsNone(documents.pdf_sur_modele(ajoutee, modele, "", ""))
+
+    def test_ancre_insuffisante_ou_paire_sans_rapport_repli(self):
+        modele = pdf_lettre_entete()
+        peu_d_ancres = ENTETE_CLAUDE.replace("alain@exemple.fr | 06 12 34 56 78", "Tel").replace("Alain Corazzini\n", "Nom\n", 1) + CORPS_CLAUDE
+        self.assertIsNone(documents.pdf_sur_modele(peu_d_ancres, modele, "", ""))
+        sans_rapport = ENTETE_CLAUDE.replace("Bordeaux", "Une ville tres lointaine et sans aucun rapport ici") + CORPS_CLAUDE
+        self.assertIsNone(documents.pdf_sur_modele(sans_rapport, modele, "", ""))
+        self.assertTrue(documents.sans_rapport("toulouse", "une ville tres lointaine"))
+        self.assertFalse(documents.sans_rapport("toulouse", "bordeaux"))
+
+    def test_ligne_sans_mot_n_est_pas_une_ancre(self):
+        lignes = [{"texte": t} for t in ("—", "|", "Hélio Data", "Madame, Monsieur,")]
+        self.assertIsNone(documents.remplacements_entete("—\n|\nNordlys\n\nMadame, Monsieur,", lignes))
+        self.assertEqual(documents.occurrences(" a b a b ", " a b "), 2)
+
+    def test_entete_inchange_sans_remplacement(self):
+        modele = pdf_lettre_entete()
+        entete = "Alain Corazzini\nalain@exemple.fr | 06 12 34 56 78\n\nHélio Data\nService recrutement\nToulouse\n\n12 mars 2025\n\nObjet : candidature à l'alternance Analyste SOC\n\n"
+        sortie = documents.pdf_sur_modele(entete + CORPS_CLAUDE, modele, "", "")
+        self.assertIsNotNone(sortie)
+        self.assertIn("Hélio Data", texte_pdf(sortie))
+
+    def test_entreprise_et_adresse_toujours_geres(self):
+        modele = pdf_modele_canva()
+        sortie = documents.pdf_lettre(lettre_claude(), modele, "Zeta Industries", "Lyon")
+        self.assertIn("ZETA INDUSTRIES", texte_pdf(sortie))
+
+
+class TestInterligne(Base):
+    def test_ecarts_de_paragraphes_plus_nombreux(self):
+        ecarts = [33.0, 16.4, 33.0, 16.4, 33.0, 16.4, 33.0, 33.0, 33.0]
+        self.assertEqual(documents.mesurer_interligne(ecarts, 12), 16.4)
+        self.assertEqual(documents.mesurer_paragraphe(ecarts, 16.4), 33.0)
+
+    def test_un_seul_paragraphe_de_plusieurs_lignes(self):
+        self.assertEqual(documents.mesurer_interligne([33.0] + [16.4] * 5 + [33.0, 33.0], 12), 16.4)
+
+    def test_paragraphes_d_une_ligne_comportement_conserve(self):
+        self.assertEqual(documents.mesurer_interligne([33.0] * 6, 12), 33.0)
+        self.assertEqual(documents.mesurer_interligne([], 12), 12)
+
+    def test_lettre_a_paragraphes_de_deux_lignes(self):
+        modele = pdf_lettre_entete()
+        lignes, largeur = lignes_de_pdf(modele)
+        gabarit = documents.mesurer_gabarit(lignes, largeur, True)
+        self.assertAlmostEqual(gabarit["interligne"], 5.8 * 72 / 25.4, delta=0.2)
+        self.assertAlmostEqual(gabarit["paragraphe"], 2 * 5.8 * 72 / 25.4, delta=0.3)
+        sortie = documents.pdf_sur_modele(ENTETE_CLAUDE + CORPS_CLAUDE, modele, "", "")
+        self.assertIsNotNone(sortie)
+        self.assertNotIn("Mon parcours", texte_pdf(sortie))
+
+    def test_un_paragraphe_de_trois_lignes(self):
+        modele = pdf_lettre_entete(paragraphes=1, par_paragraphe=3, fin=False)
+        lignes, largeur = lignes_de_pdf(modele)
+        gabarit = documents.mesurer_gabarit(lignes, largeur, True)
+        self.assertAlmostEqual(gabarit["interligne"], 5.8 * 72 / 25.4, delta=0.2)
+
+
+def pdf_cv_puces():
+    pdf = FPDF(unit="mm", format="A4")
+    pdf.core_fonts_encoding = "cp1252"
+    pdf.set_auto_page_break(False)
+    pdf.set_margins(0, 0, 0)
+    pdf.c_margin = 0
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.set_xy(75, 55)
+    pdf.cell(120, 6, "EXPERIENCES")
+    pdf.set_font("Helvetica", "", 10)
+    for y, texte in (
+        (65, "- Installation et configuration de commutateurs"),
+        (70.5, "- Mise en place d'une supervision des postes"),
+        (76, "et des serveurs du site"),
+        (81.5, "- Redaction de procedures pour le support"),
+    ):
+        pdf.set_xy(75, y)
+        pdf.cell(120, 5.5, texte)
+    return bytes(pdf.output())
+
+
+class TestPucesCv(Base):
+    def setUp(self):
+        super().setUp()
+        self.modele = pdf_cv_puces()
+        self.textes = documents.textes_des_blocs(self.modele)
+
+    def test_une_puce_un_bloc_et_continuation_rattachee(self):
+        self.assertEqual(self.textes, [
+            "EXPERIENCES",
+            "- Installation et configuration de commutateurs",
+            "- Mise en place d'une supervision des postes et des serveurs du site",
+            "- Redaction de procedures pour le support",
+        ])
+
+    def test_puce_modifiee_reste_sur_sa_ligne(self):
+        lignes = list(self.textes)
+        lignes[1] = "- Installation de commutateurs Cisco"
+        sortie, effectives = documents.cv_sur_modele(self.modele, lignes)
+        ecrit = texte_pdf(sortie).split("\n")
+        self.assertIn("- Installation de commutateurs Cisco", ecrit)
+        self.assertIn("- Redaction de procedures pour le support", ecrit)
+        self.assertNotIn("Installation et configuration", " ".join(ecrit))
+        self.assertEqual(effectives[1], lignes[1])
+
+    def test_puce_sans_espace_ne_coupe_pas(self):
+        self.assertTrue(documents.PUCE.match("• Réseau"))
+        self.assertFalse(documents.PUCE.match("-Réseau"))
+        self.assertFalse(documents.PUCE.match("Réseau - SOC"))
+
+    def test_ancien_decoupage_jamais_applique(self):
+        ancien = {"cv_hash": hashlib.sha256(self.modele).hexdigest()}
+        self.assertTrue(main.modele_cv_perime(self.modele, ancien))
+        courant = {"cv_hash": documents.empreinte_cv(self.modele)}
+        self.assertFalse(main.modele_cv_perime(self.modele, courant))
+        with mock.patch.object(documents, "DECOUPAGE_CV", documents.DECOUPAGE_CV + 1):
+            self.assertTrue(main.modele_cv_perime(self.modele, courant))
 
 
 class TestActivite(Base):

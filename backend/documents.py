@@ -1,3 +1,4 @@
+import hashlib
 import io
 import logging
 import math
@@ -8,6 +9,7 @@ import ssl
 import unicodedata
 from collections import Counter
 from datetime import date
+from difflib import SequenceMatcher
 from email.message import EmailMessage
 from email.utils import formataddr
 from urllib.parse import quote
@@ -447,12 +449,25 @@ def ecarts_de(corps: list[dict]) -> list[float]:
     return [round(a["y"] - b["y"], 1) for a, b in zip(corps, corps[1:])]
 
 
+def mesurer_interligne(ecarts: list[float], defaut: float) -> float:
+    if not ecarts:
+        return defaut
+    grappes = []
+    for e in sorted(ecarts):
+        if grappes and e <= 1.15 * grappes[-1][-1]:
+            grappes[-1].append(e)
+        else:
+            grappes.append([e])
+    frequentes = [g for g in grappes if len(g) >= max(2, 0.3 * len(ecarts))]
+    return mode(frequentes[0] if frequentes else ecarts, 1)
+
+
 def mesurer_paragraphe(ecarts: list[float], interligne: float) -> float:
     grands = [e for e in ecarts if e > 1.25 * interligne]
     return mediane(grands) if grands else 2 * interligne
 
 
-def mesurer_gabarit(lignes: list[dict], largeur: float) -> dict | None:
+def mesurer_gabarit(lignes: list[dict], largeur: float, entete_geree: bool = False) -> dict | None:
     debut = next((n for n, l in enumerate(lignes) if est_salutation(l["texte"])), None)
     if debut is None:
         return None
@@ -463,7 +478,7 @@ def mesurer_gabarit(lignes: list[dict], largeur: float) -> dict | None:
         ecarts = ecarts_de(corps)
         if not ecarts:
             break
-        interligne = mode(ecarts, 1)
+        interligne = mesurer_interligne(ecarts, 0)
         paragraphe = mesurer_paragraphe(ecarts, interligne)
         coupure = next((n for n, e in enumerate(ecarts) if e > 3 * paragraphe), None)
         if coupure is None:
@@ -473,7 +488,7 @@ def mesurer_gabarit(lignes: list[dict], largeur: float) -> dict | None:
     taille = mode([s["taille"] for s in segments for _ in s["texte"]], 2)
     tc = mode([s["tc"] for s in segments if round(s["taille"], 2) == taille], 2)
     ecarts = ecarts_de(corps)
-    interligne = mode(ecarts, 1) if ecarts else taille * 1.2
+    interligne = mesurer_interligne(ecarts, taille * 1.2)
     droite = max(l["droite"] for l in corps)
     if droite - gauche < 0.4 * largeur:
         droite = largeur - gauche
@@ -482,7 +497,7 @@ def mesurer_gabarit(lignes: list[dict], largeur: float) -> dict | None:
     adresse = next((l for l in avant if compact(l["texte"]).startswith("ADRESSE")), None)
     bloc = [l for l in (entreprise, adresse) if l is not None]
     haut = min(l["y"] for l in bloc) - 0.5 if bloc else salutation["y"] + 8 * taille
-    if any(salutation["y"] < l["y"] < haut and l["x"] >= gauche - 2 and all(l is not b for b in bloc) for l in avant):
+    if not entete_geree and any(salutation["y"] < l["y"] < haut and l["x"] >= gauche - 2 and all(l is not b for b in bloc) for l in avant):
         return None
     return {
         "salutation": salutation, "corps": corps, "gauche": gauche, "droite": droite, "taille": taille, "tc": tc,
@@ -510,8 +525,67 @@ def blocs_de_lettre(texte: str) -> list[tuple[str, list[str] | str]] | None:
     return blocs
 
 
-def dessiner_ligne_unique(pdf: FPDF, hauteur_page: float, ligne_origine: dict, texte: str, style: str, largeur_max: float) -> bool:
+def entete_de_lettre(texte: str) -> list[str]:
+    lignes = [l.strip() for l in texte.replace("\r\n", "\n").replace("\t", " ").split("\n")]
+    debut = next((n for n, l in enumerate(lignes) if est_salutation(l)), len(lignes))
+    return [l for l in lignes[:debut] if l]
+
+
+def cle_de_ligne(texte: str) -> str:
+    return " ".join(mots(texte))
+
+
+def ligne_d_un_seul_tenant(l: dict) -> bool:
+    return all(b["x"] - a["droite"] <= 2 * l["taille"] for a, b in zip(l["segments"], l["segments"][1:]))
+
+
+def sans_rapport(a: str, b: str) -> bool:
+    return not set(a.split()) & set(b.split()) and min(len(a), len(b)) < 0.5 * max(len(a), len(b))
+
+
+def occurrences(texte: str, phrase: str) -> int:
+    return len(re.findall("(?=" + re.escape(phrase) + ")", texte))
+
+
+def remplacements_entete(texte: str, lignes: list[dict]) -> list[tuple[dict, str]] | None:
+    debut = next((n for n, l in enumerate(lignes) if est_salutation(l["texte"])), None)
+    if debut is None:
+        return None
+    avant = lignes[:debut]
+    if any(compact(l["texte"]) == "ENTREPRISE" or compact(l["texte"]).startswith("ADRESSE") for l in avant):
+        return None
+    nouvelles = entete_de_lettre(texte)
+    cles_avant, cles_nouvelles = [cle_de_ligne(l["texte"]) for l in avant], [cle_de_ligne(t) for t in nouvelles]
+    operations = SequenceMatcher(None, cles_avant, cles_nouvelles, autojunk=False).get_opcodes()
+    ancres = sum(i2 - i1 for op, i1, i2, _, _ in operations if op == "equal" for c in cles_avant[i1:i2] if c)
+    if ancres == 0 or 2 * ancres < sum(1 for c in cles_avant if c):
+        return None
+    remplacements = []
+    for op, i1, i2, j1, j2 in operations:
+        if op == "equal":
+            continue
+        if op != "replace" or i2 - i1 != j2 - j1:
+            return None
+        for l, t in zip(avant[i1:i2], nouvelles[j1:j2]):
+            if not ligne_d_un_seul_tenant(l) or sans_rapport(cle_de_ligne(l["texte"]), cle_de_ligne(t)):
+                return None
+            remplacements.append((l, t))
+    return remplacements
+
+
+def alignement_de_ligne(l: dict, largeur: float, gauche: float) -> str:
+    if l["x"] <= gauche + 10:
+        return "L"
+    if abs(largeur - l["droite"] - gauche) <= 3:
+        return "R"
+    if abs((l["x"] + l["droite"]) / 2 - largeur / 2) <= 2:
+        return "C"
+    return "L"
+
+
+def dessiner_ligne_unique(pdf: FPDF, hauteur_page: float, ligne_origine: dict, texte: str, style: str, largeur_max: float, alignement: str = "L", couleur: tuple = (0, 0, 0)) -> bool:
     taille, tc = ligne_origine["segments"][0]["taille"], ligne_origine["segments"][0]["tc"]
+    pdf.set_text_color(*(round(max(0.0, min(1.0, v)) * 255) for v in couleur))
     pdf.set_font("Helvetica", style, taille)
     pdf.set_char_spacing(tc)
     largeur = pdf.get_string_width(texte)
@@ -521,12 +595,17 @@ def dessiner_ligne_unique(pdf: FPDF, hauteur_page: float, ligne_origine: dict, t
             return False
         pdf.set_font("Helvetica", style, taille)
         pdf.set_char_spacing(tc)
-    pdf.set_xy(ligne_origine["x"], hauteur_page - ligne_origine["y"] - 0.9 * taille)
+    x = ligne_origine["x"]
+    if alignement == "R":
+        x = ligne_origine["droite"] - pdf.get_string_width(texte)
+    elif alignement == "C":
+        x = (ligne_origine["x"] + ligne_origine["droite"] - pdf.get_string_width(texte)) / 2
+    pdf.set_xy(x, hauteur_page - ligne_origine["y"] - 0.9 * taille)
     pdf.cell(0, 1.2 * taille, texte)
     return True
 
 
-def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entreprise: str, lieu: str, taille: float) -> bytes | None:
+def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entreprise: str, lieu: str, taille: float, entete: list | None = None) -> bytes | None:
     pdf = FPDF(unit="pt", format=(largeur, hauteur))
     pdf.core_fonts_encoding = "cp1252"
     pdf.set_margins(g["gauche"], 0, largeur - g["droite"])
@@ -541,6 +620,18 @@ def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entrepri
         if g[cle] is not None and texte.strip():
             if not dessiner_ligne_unique(pdf, hauteur, g[cle], compatible(texte), style, largeur - g[cle]["x"] - g["gauche"]):
                 return None
+    for l, texte in entete or []:
+        alignement = alignement_de_ligne(l, largeur, g["gauche"])
+        if alignement == "L":
+            place = largeur - l["x"] - g["gauche"]
+        elif alignement == "R":
+            place = l["droite"] - g["gauche"]
+        else:
+            centre = (l["x"] + l["droite"]) / 2
+            place = 2 * min(centre - g["gauche"], largeur - g["gauche"] - centre)
+        if not dessiner_ligne_unique(pdf, hauteur, l, compatible(texte), "B" if l["gras"] else "", place, alignement, l["couleur"]):
+            return None
+    pdf.set_text_color(0, 0, 0)
     pdf.set_char_spacing(g["tc"] * echelle)
     pdf.set_y(hauteur - g["salutation"]["y"] - 0.5 * pas - 0.3 * taille)
     for genre, contenu in blocs:
@@ -589,19 +680,21 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
     parcourir(contenu, page["/Resources"].get_object(), IDENTITE, ecrivain, segments, formes, nouveau_suivi())
     decaler(segments, [], gauche, bas)
     lignes = regrouper_lignes(segments)
-    gabarit = mesurer_gabarit(lignes, largeur)
+    entete = remplacements_entete(texte, lignes)
+    gabarit = mesurer_gabarit(lignes, largeur, entete is not None)
     if gabarit is None:
         return None
     taille = gabarit["taille"]
     resultat = None
     while resultat is None and taille >= min(TAILLE_MIN, gabarit["taille"]):
-        resultat = superposition(largeur, hauteur, gabarit, blocs, entreprise, lieu, taille)
+        resultat = superposition(largeur, hauteur, gabarit, blocs, entreprise, lieu, taille, entete)
         taille -= 0.25
     if resultat is None:
         return None
     retirer = {}
     cibles = list(gabarit["corps"])
     cibles += [gabarit[c] for c in ("entreprise", "adresse") if gabarit[c] is not None]
+    cibles += [l for l, _ in entete or []]
     retires = [s for l in cibles for s in l["segments"]]
     for s in retires:
         retirer.setdefault(id(s["flux"]), set()).add(s["i"])
@@ -619,6 +712,12 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
         m = mots(l["texte"])
         if any(" " + " ".join(m[k:k + 6]) + " " in restant for k in range(len(m) - 5)):
             return None
+    avant = " " + " ".join(mots(normaliser_espacement(PdfReader(io.BytesIO(modele)).pages[0].extract_text()))) + " "
+    retire = " " + " ".join(" ".join(mots(l["texte"])) for l in cibles if mots(l["texte"])) + " "
+    for l, _ in entete or []:
+        phrase = " " + " ".join(mots(l["texte"])) + " "
+        if 0 < len(mots(l["texte"])) < 6 and occurrences(restant, phrase) > occurrences(avant, phrase) - occurrences(retire, phrase):
+            return None
     page.merge_transformed_page(PdfReader(io.BytesIO(resultat)).pages[0], Transformation().translate(gauche, bas))
     sortie = io.BytesIO()
     ecrivain.write(sortie)
@@ -626,6 +725,8 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
 
 
 PAGES_CV_MAX = 3
+DECOUPAGE_CV = 2
+PUCE = re.compile(r"^[-–—•▪●◦*·►▶✓✔■□○➢➤]\s")
 REDUCTION_CV_MIN = 0.7
 
 
@@ -795,10 +896,14 @@ def meme_couleur(a: tuple, b: tuple) -> bool:
     return all(abs(x - y) <= 0.02 for x, y in zip(a, b))
 
 
+def empreinte_cv(modele: bytes) -> str:
+    return hashlib.sha256(f"decoupage{DECOUPAGE_CV}:".encode() + modele).hexdigest()
+
+
 def compatible_avec(bloc: dict, l: dict) -> bool:
     derniere = bloc["lignes"][-1]
     ecart = derniere["y"] - l["y"]
-    if l["marqueur"] or l["conteneur"] != derniere["conteneur"] or ecart < 0.6 * l["taille"] or abs(l["taille"] - bloc["taille"]) > 0.3 or not meme_couleur(l["couleur"], bloc["couleur"]) or l["gras"] != bloc["lignes"][0]["gras"]:
+    if l["marqueur"] or PUCE.match(l["texte"]) or l["conteneur"] != derniere["conteneur"] or ecart < 0.6 * l["taille"] or abs(l["taille"] - bloc["taille"]) > 0.3 or not meme_couleur(l["couleur"], bloc["couleur"]) or l["gras"] != bloc["lignes"][0]["gras"]:
         return False
     if not (
         abs(l["x"] - derniere["x"]) <= 2
