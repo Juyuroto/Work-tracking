@@ -5,9 +5,9 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-User=claude-runner
+User=claude
 WorkingDirectory=/opt/worktracking/agent
-Environment=PATH=/home/claude-runner/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=/home/claude/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/opt/worktracking/agent/poll.sh
 TimeoutStartSec=45min
 TimeoutStopSec=2min
