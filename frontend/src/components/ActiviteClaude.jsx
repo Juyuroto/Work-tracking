@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { api } from '../services/api'
+import BoutonAnnuler from './BoutonAnnuler'
 import Icon from './Icon'
 import '../styles/ActiviteClaude.css'
 
@@ -49,6 +50,7 @@ function analyser(activite, now) {
       depuis: l.depuis,
       entreprise: l.entreprise || l.titre,
       lettre: true,
+      offreId: l.offre_id,
     })
   }
   const enCours = taches.filter((t) => t.statut === 'en_cours')
@@ -82,6 +84,8 @@ export default function ActiviteClaude() {
   const [activite, setActivite] = useState(null)
   const [now, setNow] = useState(() => Date.now())
   const [ouvert, setOuvert] = useState(false)
+  const [erreurs, setErreurs] = useState({})
+  const rafraichir = useRef(null)
   const racine = useRef(null)
   const bouton = useRef(null)
   const panneau = useRef(null)
@@ -105,6 +109,7 @@ export default function ActiviteClaude() {
         if (!arrete) setNow(Date.now())
       }
     }
+    rafraichir.current = charger
     const boucle = async () => {
       await charger()
       if (!arrete && !document.hidden) minuteur = setTimeout(boucle, INTERVALLE_MS)
@@ -222,13 +227,26 @@ export default function ActiviteClaude() {
         {a.taches.length ? (
           <ul className="activite__liste">
             {a.taches.map((t) => (
-              <li key={t.cle}>
+              <li key={t.cle} className="activite__ligne">
                 <a className="activite__tache" href={t.href} onClick={() => fermer(false)}>
                   <span className="activite__tache-titre">{t.titre}</span>
                   <span className="activite__tache-meta">
                     {t.statut === 'en_cours' ? 'En cours' : 'En attente'} · {depuis(t.depuis, now)}
                   </span>
                 </a>
+                <BoutonAnnuler
+                  label={t.lettre ? `Annuler la lettre pour ${t.entreprise}` : 'Annuler la recherche d’offres'}
+                  action={async () => {
+                    await (t.lettre ? api.annulerLettre(t.offreId) : api.annulerRecherche())
+                    await rafraichir.current?.()
+                  }}
+                  onErreur={(message) => setErreurs((e) => ({ ...e, [t.cle]: message }))}
+                />
+                {erreurs[t.cle] && (
+                  <p className="activite__erreur" role="alert">
+                    {erreurs[t.cle]}
+                  </p>
+                )}
               </li>
             ))}
           </ul>

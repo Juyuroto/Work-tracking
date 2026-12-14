@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import BoutonAnnuler from '../BoutonAnnuler'
 import Button from '../Button'
 import ConfirmDialog from '../ConfirmDialog'
 import Dialog from '../Dialog'
@@ -350,6 +351,13 @@ export default function LettreLive({ offre, lettre: lettreRecue, profil, onLettr
           </h2>
           <Etat statut={statut} lettre={lettre} lent={lent} />
         </div>
+        {enCours && (
+          <BoutonAnnuler
+            label="Annuler la rédaction"
+            action={async () => onLettre(await api.annulerLettre(offre.id))}
+            onErreur={setErreurAction}
+          />
+        )}
         {statut !== 'aucune' && !enCours && action}
       </header>
 

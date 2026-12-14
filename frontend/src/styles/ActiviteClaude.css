@@ -162,9 +162,28 @@
   list-style: none;
 }
 
+.activite__ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.activite__erreur {
+  flex-basis: 100%;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
 .activite__tache {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-width: 0;
   padding: var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--color-text);
@@ -178,6 +197,12 @@
 .activite__tache:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+}
+
+.activite__tache-titre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .activite__tache-meta,

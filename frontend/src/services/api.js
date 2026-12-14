@@ -79,6 +79,9 @@ export const api = {
   demanderLettre: (offreId) =>
     request(`/offres/${offreId}/lettre`, 'Erreur lors de la demande de la lettre.', { method: 'POST' }),
 
+  annulerLettre: (offreId) =>
+    request(`/offres/${offreId}/lettre/annuler`, "Erreur lors de l'annulation de la lettre.", { method: 'POST' }),
+
   saveLettre: (offreId, data) =>
     request(`/offres/${offreId}/lettre`, 'Erreur lors de la sauvegarde de la lettre.', withBody('PUT', data)),
 
