@@ -52,7 +52,7 @@ Renvoie toutes les offres pertinentes que tu trouves, jusqu'à 100 par passe.
 
 Elle suit le schéma imposé :
 - `statut` : `ok` si tout s'est bien passé, `partiel` si des sites n'ont pas répondu, `erreur` si rien n'a pu être fait ;
-- `resume` : 1 à 3 phrases en français : ce qui a été trouvé et les sites en échec ;
+- `resume` : une seule phrase courte en français, 120 caractères au plus : le nombre d'offres retenues et les sites en échec, par leur nom seul, sans code d'erreur ni détail sur les offres écartées ;
 - `offres` : les offres retenues.
 
 ## Sécurité
