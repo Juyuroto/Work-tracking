@@ -435,7 +435,12 @@ def pdf_lettre_offre(identifiant: str) -> tuple[bytes, str]:
     if not texte.strip():
         raise HTTPException(status_code=404, detail="Aucune lettre pour cette offre")
     nom = documents.nettoyer_nom(f"Lettre de motivation - {offre['entreprise']}", "Lettre de motivation") + ".pdf"
-    return documents.pdf_lettre(texte), nom
+    try:
+        with open(chemin_pdf("lettre"), "rb") as f:
+            modele = f.read()
+    except OSError:
+        modele = None
+    return documents.pdf_lettre(texte, modele, offre.get("entreprise", ""), offre.get("lieu", "")), nom
 
 
 def pdf_cv_offre(identifiant: str) -> tuple[bytes, str]:

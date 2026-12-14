@@ -1,7 +1,9 @@
 import asyncio
+import glob
 import os
 import tempfile
 import threading
+from io import BytesIO
 from unittest import mock
 from datetime import datetime, timedelta, timezone
 import unittest
@@ -10,6 +12,8 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from fpdf import FPDF
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ContentStream, DecodedStreamObject, DictionaryObject, NameObject, NumberObject, ArrayObject
 
 import documents
 import main
@@ -544,6 +548,282 @@ class TestLettres(Base):
         for extra in ({"a": "pas un mail"}, {"objet": "a\nBcc: x@y.fr"}, {"corps": ""}):
             with self.assertRaises(ValidationError):
                 EnvoiEntree(**{"a": "rh@acme.fr", "objet": "o", "corps": "c", "cv": "adapte", **extra})
+
+
+ANCIEN_CORPS = "Actuellement en formation, je souhaite mettre mes competences au service de votre equipe. " * 4
+NOUVEAU_CORPS = "Je vous ecris pour candidater chez Zeta. Mon parcours en developpement web correspond a vos besoins. " * 4
+
+
+POLICE_TTF = next(iter(glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True) + glob.glob("/usr/share/fonts/**/LiberationSans-Regular.ttf", recursive=True)), None)
+
+
+def pdf_modele_canva(salutation="Madame, Monsieur,", avant=(), pied="", titre=""):
+    pdf = FPDF(unit="mm", format="A4")
+    pdf.set_margins(15, 0, 15)
+    pdf.add_page()
+    pdf.set_auto_page_break(False)
+    pdf.set_fill_color(30, 90, 200)
+    pdf.rect(150, 0, 60, 40, "F")
+    pdf.ellipse(160, 12, 30, 30, "F")
+    pdf.set_font("Helvetica", "B", 26)
+    pdf.set_xy(15, 15)
+    pdf.cell(0, 10, "LETTRE DE MOTIVATION")
+    if titre:
+        pdf.set_font("Helvetica", "", 12)
+        pdf.set_xy(15, 5)
+        pdf.cell(0, 5, titre)
+        pdf.set_font("Helvetica", "B", 26)
+    pdf.set_font("Helvetica", "B", 30)
+    pdf.set_char_spacing(3)
+    pdf.set_xy(15, 30)
+    pdf.cell(0, 12, "ALAIN")
+    pdf.set_xy(15, 42)
+    pdf.cell(0, 12, "CORAZZINI")
+    pdf.set_char_spacing(2)
+    pdf.set_font("Helvetica", "B", 18)
+    pdf.set_xy(15, 70)
+    pdf.cell(0, 8, "ENTREPRISE")
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_xy(15, 78)
+    pdf.cell(0, 6, "ADRESSE ENTREPRISE")
+    pdf.line(15, 88, 195, 88)
+    pdf.set_char_spacing(0.4)
+    pdf.set_font("Helvetica", "", 10)
+    for x, y, ligne_avant in avant:
+        pdf.set_xy(x, y)
+        pdf.cell(0, 5, ligne_avant)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_xy(15, 95)
+    pdf.cell(0, 5, salutation)
+    pdf.set_font("Helvetica", "", 10)
+    pdf.set_xy(15, 105)
+    for _ in range(3):
+        pdf.multi_cell(0, 5, ANCIEN_CORPS, align="J", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(5)
+    pdf.multi_cell(0, 5, "Cordialement,", new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, 5, "CORAZZINI Alain", new_x="LMARGIN", new_y="NEXT")
+    if pied:
+        pdf.set_font("Helvetica", "", 8)
+        pdf.set_xy(15, 265)
+        pdf.cell(0, 4, pied)
+    pdf.rect(0, 275, 210, 22, "F")
+    return bytes(pdf.output())
+
+
+def pdf_modele_en_forme(modele):
+    lecteur = PdfReader(BytesIO(modele))
+    ecrivain = PdfWriter()
+    ecrivain.add_page(lecteur.pages[0])
+    page = ecrivain.pages[0]
+    forme = DecodedStreamObject()
+    forme.set_data(page.get_contents().get_data())
+    forme.update({
+        NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Form"),
+        NameObject("/BBox"): ArrayObject([NumberObject(0), NumberObject(0), NumberObject(600), NumberObject(850)]),
+        NameObject("/Resources"): page["/Resources"],
+    })
+    appel = DecodedStreamObject()
+    appel.set_data(b"q /Fm0 Do Q")
+    page[NameObject("/Contents")] = ecrivain._add_object(appel)
+    page[NameObject("/Resources")] = DictionaryObject({
+        NameObject("/XObject"): DictionaryObject({NameObject("/Fm0"): ecrivain._add_object(forme)}),
+    })
+    sortie = BytesIO()
+    ecrivain.write(sortie)
+    return sortie.getvalue()
+
+
+def texte_pdf(contenu):
+    return PdfReader(BytesIO(contenu)).pages[0].extract_text()
+
+
+def operateurs(contenu):
+    page = PdfReader(BytesIO(contenu)).pages[0]
+    return [op for _, op in ContentStream(page.get_contents(), None).operations]
+
+
+def taille_et_pas(contenu):
+    lecteur = PdfReader(BytesIO(contenu))
+    page = lecteur.pages[0]
+    segments = []
+    documents.parcourir(ContentStream(page.get_contents(), lecteur, "bytes"), page["/Resources"].get_object(), documents.IDENTITE, lecteur, segments, {}, documents.nouveau_suivi())
+    gabarit = documents.mesurer_gabarit(documents.regrouper_lignes(segments), float(page.mediabox.width))
+    return gabarit["taille"], gabarit["interligne"]
+
+
+def lettre_claude(corps=NOUVEAU_CORPS, paragraphes=3):
+    return "Alain Corazzini\nENTREPRISE Zeta\nObjet : candidature\n\nMadame, Monsieur,\n\n" + "\n\n".join([corps] * paragraphes) + "\n\nCordialement,\nAlain Corazzini"
+
+
+class TestLettreSurModele(Base):
+    def test_texte_remplace_et_design_conserve(self):
+        modele = pdf_modele_canva()
+        sortie = documents.pdf_lettre(lettre_claude(), modele, "Zeta Industries", "Lyon")
+        self.assertTrue(sortie.startswith(b"%PDF"))
+        texte = texte_pdf(sortie)
+        for present in ("Madame, Monsieur,", NOUVEAU_CORPS[:40], "ZETA INDUSTRIES", "LYON", "LETTRE DE MOTIVATION", "ALAIN", "CORAZZINI", "Cordialement,"):
+            self.assertIn(present, texte)
+        for absent in ("Actuellement", "ADRESSE", "ENTREPRISE", "Objet", "CORAZZINI Alain"):
+            self.assertNotIn(absent, texte)
+        self.assertEqual(texte.count("Madame, Monsieur,"), 1)
+        for forme in (b"re", b"c", b"f", b"l"):
+            self.assertGreaterEqual(operateurs(sortie).count(forme), operateurs(modele).count(forme), forme)
+
+    def test_objet_et_date_avant_salutation_repli_simple(self):
+        modele = pdf_modele_canva(avant=[(15, 90, "Objet : candidature stage"), (150, 85, "Lyon, le 12 mars")])
+        self.assertIsNone(documents.pdf_sur_modele(lettre_claude(), modele, "Zeta", "Lyon"))
+        sortie = documents.pdf_lettre(lettre_claude(), modele, "Zeta", "Lyon")
+        self.assertNotIn("LETTRE DE MOTIVATION", texte_pdf(sortie))
+
+    def test_segment_non_retire_repli_simple(self):
+        modele = pdf_modele_canva()
+        with mock.patch.object(documents, "retirer_operations"):
+            self.assertIsNone(documents.pdf_sur_modele(lettre_claude(), modele, "Zeta", "Lyon"))
+        self.assertIsNotNone(documents.pdf_sur_modele(lettre_claude(), modele, "Zeta", "Lyon"))
+
+    def test_pied_de_page_et_titre_conserves(self):
+        modele = pdf_modele_canva(pied="www.exemple.fr contact@exemple.fr", titre="Stage en entreprise")
+        sortie = documents.pdf_sur_modele(lettre_claude(), modele, "Zeta", "Lyon")
+        self.assertIsNotNone(sortie)
+        texte = texte_pdf(sortie)
+        self.assertIn("www.exemple.fr contact@exemple.fr", texte)
+        self.assertIn("Stage en entreprise", texte)
+        self.assertIn("ZETA", texte)
+        self.assertNotIn("Actuellement", texte)
+
+    def test_xobject_cyclique_repli_simple(self):
+        ecrivain = PdfWriter()
+        page = ecrivain.add_blank_page(595, 842)
+        forme = DecodedStreamObject()
+        forme.set_data(b"/Fm0 Do")
+        reference = ecrivain._add_object(forme)
+        ressources = DictionaryObject({NameObject("/XObject"): DictionaryObject({NameObject("/Fm0"): reference})})
+        forme.update({
+            NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Form"),
+            NameObject("/BBox"): ArrayObject([NumberObject(0), NumberObject(0), NumberObject(600), NumberObject(850)]),
+            NameObject("/Resources"): ressources,
+        })
+        appel = DecodedStreamObject()
+        appel.set_data(b"/Fm0 Do")
+        page[NameObject("/Contents")] = ecrivain._add_object(appel)
+        page[NameObject("/Resources")] = ressources
+        sortie = BytesIO()
+        ecrivain.write(sortie)
+        with self.assertRaises(documents.PdfHostile):
+            documents.pdf_sur_modele(lettre_claude(), sortie.getvalue(), "Zeta", "Lyon")
+        simple = documents.pdf_lettre(lettre_claude(), sortie.getvalue(), "Zeta", "Lyon")
+        self.assertIn("Madame, Monsieur,", texte_pdf(simple))
+
+    def test_budget_d_operations(self):
+        ecrivain = PdfWriter()
+        page = ecrivain.add_blank_page(595, 842)
+        contenu = DecodedStreamObject()
+        contenu.set_data(b"q Q " * (documents.BUDGET_OPERATIONS // 2 + 10))
+        page[NameObject("/Contents")] = ecrivain._add_object(contenu)
+        sortie = BytesIO()
+        ecrivain.write(sortie)
+        with self.assertRaises(documents.PdfHostile):
+            documents.pdf_sur_modele(lettre_claude(), sortie.getvalue(), "Zeta", "Lyon")
+        self.assertTrue(documents.pdf_lettre(lettre_claude(), sortie.getvalue(), "Zeta", "Lyon").startswith(b"%PDF"))
+
+    @unittest.skipUnless(POLICE_TTF, "aucune police TTF trouvée")
+    def test_police_truetype_identity_h(self):
+        pdf = FPDF(unit="mm", format="A4")
+        pdf.set_margins(15, 0, 15)
+        pdf.add_page()
+        pdf.set_auto_page_break(False)
+        pdf.add_font("Test", "", POLICE_TTF)
+        pdf.set_font("Test", "", 10)
+        pdf.set_char_spacing(0.3)
+        pdf.set_xy(15, 20)
+        pdf.cell(0, 5, "ENTREPRISE")
+        pdf.set_xy(15, 60)
+        pdf.cell(0, 5, "Madame, Monsieur,")
+        pdf.set_xy(15, 70)
+        pdf.multi_cell(0, 5, "Ancien corps de lettre très long é à ç " * 10, align="J")
+        modele = bytes(pdf.output())
+        self.assertIn("Ancien corps", texte_pdf(modele))
+        sortie = documents.pdf_sur_modele("Madame, Monsieur,\n\nNouveau corps é à", modele, "Zeta", "Lyon")
+        self.assertIsNotNone(sortie)
+        texte = texte_pdf(sortie)
+        self.assertIn("Nouveau corps é à", texte)
+        self.assertIn("ZETA", texte)
+        self.assertNotIn("Ancien", texte)
+
+    def test_en_tete_de_claude_avant_la_salutation_ignore(self):
+        texte = texte_pdf(documents.pdf_lettre(lettre_claude(), pdf_modele_canva(), "Zeta", ""))
+        self.assertNotIn("ENTREPRISE Zeta", texte)
+        self.assertEqual(texte.count("ALAIN"), 1)
+
+    def test_lieu_inconnu_laisse_vide(self):
+        texte = texte_pdf(documents.pdf_lettre(lettre_claude(), pdf_modele_canva(), "Zeta", ""))
+        self.assertIn("ZETA", texte)
+        self.assertNotIn("ADRESSE", texte)
+
+    def test_nom_trop_long_reduit(self):
+        sortie = documents.pdf_sur_modele(lettre_claude(), pdf_modele_canva(), "Une entreprise au nom vraiment tres tres long " * 2, "")
+        self.assertIsNotNone(sortie)
+        self.assertIn("UNE ENTREPRISE", texte_pdf(sortie))
+
+    def test_texte_un_peu_long_reduit_la_taille(self):
+        modele = pdf_modele_canva()
+        self.assertEqual(taille_et_pas(modele)[0], 10.0)
+        moyen = documents.pdf_sur_modele(lettre_claude((NOUVEAU_CORPS * 2)[:600]), modele, "Zeta", "")
+        self.assertIsNotNone(moyen)
+        taille, pas = taille_et_pas(moyen)
+        self.assertTrue(7.5 <= taille < 10.0)
+        self.assertLess(pas, taille_et_pas(modele)[1])
+
+    def test_texte_trop_long_repli_simple(self):
+        modele = pdf_modele_canva()
+        trop_long = lettre_claude(paragraphes=12)
+        self.assertIsNone(documents.pdf_sur_modele(trop_long, modele, "Zeta", "Lyon"))
+        texte = texte_pdf(documents.pdf_lettre(trop_long, modele, "Zeta", "Lyon"))
+        self.assertNotIn("LETTRE DE MOTIVATION", texte)
+        self.assertIn("Madame, Monsieur,", texte)
+
+    def test_modele_sans_salutation_repli_simple(self):
+        modele = pdf_modele_canva(salutation="Texte libre")
+        self.assertIsNone(documents.pdf_sur_modele(lettre_claude(), modele, "Zeta", "Lyon"))
+        sortie = documents.pdf_lettre(lettre_claude(), modele, "Zeta", "Lyon")
+        self.assertTrue(sortie.startswith(b"%PDF"))
+        self.assertNotIn("LETTRE DE MOTIVATION", texte_pdf(sortie))
+
+    def test_lettre_sans_salutation_repli_simple(self):
+        modele = pdf_modele_canva()
+        self.assertIsNone(documents.pdf_sur_modele("Un texte sans formule", modele, "Zeta", "Lyon"))
+        self.assertIn("Un texte sans formule", texte_pdf(documents.pdf_lettre("Un texte sans formule", modele, "Zeta", "Lyon")))
+
+    def test_modele_illisible_repli_simple(self):
+        sortie = documents.pdf_lettre(lettre_claude(), b"%PDF-pas un vrai pdf", "Zeta", "Lyon")
+        self.assertTrue(sortie.startswith(b"%PDF"))
+        self.assertIn("Madame, Monsieur,", texte_pdf(sortie))
+
+    def test_texte_dans_un_xobject(self):
+        modele = pdf_modele_en_forme(pdf_modele_canva())
+        self.assertIn("Actuellement", texte_pdf(modele))
+        sortie = documents.pdf_sur_modele(lettre_claude(), modele, "Zeta", "Lyon")
+        self.assertIsNotNone(sortie)
+        texte = texte_pdf(sortie)
+        self.assertNotIn("Actuellement", texte)
+        self.assertIn(NOUVEAU_CORPS[:40], texte)
+        self.assertIn("LETTRE DE MOTIVATION", texte)
+
+    def test_apercu_et_envoi_utilisent_le_modele(self):
+        main.modifier_profil(ProfilEntree(nom="Alain", lettre_modele="Madame", cv_modele="# Alain"))
+        asyncio.run(main.envoyer_lettre_modele(FausseRequete(pdf_modele_canva()), "ma lettre.pdf"))
+        identifiant = main.ajouter_offre(OffreManuelle(**offre(entreprise="Zeta", lieu="Lyon")))["id"]
+        main.modifier_lettre(identifiant, LettreEntree(lettre=lettre_claude(), cv="# Alain"))
+        apercu = main.lire_lettre_pdf(identifiant).body
+        texte = texte_pdf(apercu)
+        self.assertIn("LETTRE DE MOTIVATION", texte)
+        self.assertIn("ZETA", texte)
+        self.assertIn("LYON", texte)
+        self.assertEqual(main.pdf_lettre_offre(identifiant)[0][:5], b"%PDF-")
+        with mock.patch.dict(os.environ, ENV_SMTP), mock.patch.object(documents, "envoyer_mail") as envoyer:
+            main.envoyer_candidature(identifiant, EnvoiEntree(a="rh@zeta.fr", objet="Candidature", corps="Bonjour", cv="adapte"))
+        pieces = envoyer.call_args.args[5]
+        self.assertIn("LETTRE DE MOTIVATION", texte_pdf(pieces[0][1]))
 
 
 class TestActivite(Base):

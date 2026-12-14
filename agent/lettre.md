@@ -14,6 +14,8 @@ Tu adaptes le modèle de lettre de motivation et le CV d'Alain à l'offre fourni
 - Le modèle de lettre peut être du texte brut extrait d'un PDF : retiens-en le fond, la structure et le ton, et remets les paragraphes proprement.
 - Garde la structure, le ton, la longueur (une page, à 15 % près), les formules de politesse, l'en-tête et la signature du modèle.
 - Remplace les repères du type [Entreprise], [Poste], [Date] par les valeurs de l'offre. Pour la date, utilise la date du jour fournie.
+- Si le modèle commence par un en-tête mis en page (titre, nom, « ENTREPRISE », « ADRESSE ENTREPRISE »), garde cet en-tête en tête de ta lettre en remplaçant ENTREPRISE par le nom de l'entreprise et ADRESSE ENTREPRISE par l'adresse ou la ville si l'offre la donne (sinon laisse la ligne d'adresse vide).
+- Garde à peu près la même longueur que le modèle : la lettre est réécrite dans le cadre du modèle d'origine et doit y tenir.
 
 ## Lettre sans modèle
 
