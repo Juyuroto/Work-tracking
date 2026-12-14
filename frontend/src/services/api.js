@@ -103,6 +103,9 @@ export const api = {
   saveParametres: (partiel) =>
     request('/parametres', "Erreur lors de l'enregistrement des paramètres.", withBody('PUT', partiel)),
 
+  reinitialiser: () =>
+    request('/reinitialiser', 'Erreur lors de la remise à zéro.', { method: 'POST' }),
+
   marquerReponsesVues: (offreId) =>
     request(`/offres/${offreId}/candidature/reponses/vues`, 'Erreur lors du marquage des réponses.', { method: 'POST' }),
 }

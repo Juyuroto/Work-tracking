@@ -1,0 +1,21 @@
+.section-parametres--danger {
+  border: var(--border-width) solid var(--color-danger);
+}
+
+.section-parametres--danger h2,
+.section-parametres--danger .section-parametres__icone {
+  color: var(--color-danger);
+}
+
+.section-parametres--danger .section-parametres__icone {
+  background: var(--color-danger-soft);
+}
+
+.remise__fait {
+  min-height: 1.25rem;
+  color: var(--color-success);
+}
+
+.remise__erreur {
+  color: var(--color-danger);
+}

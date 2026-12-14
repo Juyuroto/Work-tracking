@@ -4,6 +4,7 @@ import EmptyState from '../components/EmptyState'
 import BoiteSection from '../components/parametres/BoiteSection'
 import CandidatureSection from '../components/parametres/CandidatureSection'
 import ClaudeSection from '../components/parametres/ClaudeSection'
+import RemiseAZeroSection from '../components/parametres/RemiseAZeroSection'
 import SourcesSection from '../components/parametres/SourcesSection'
 import useParametres from '../components/parametres/useParametres'
 import '../styles/ParametresPage.css'
@@ -13,6 +14,7 @@ const SECTIONS = [
   { id: 'candidature', libelle: 'Candidature', Composant: CandidatureSection },
   { id: 'claude', libelle: 'Claude', Composant: ClaudeSection },
   { id: 'boite', libelle: 'Boîte mail', Composant: BoiteSection },
+  { id: 'remise', libelle: 'Remise à zéro', Composant: RemiseAZeroSection },
 ]
 
 const reduireMouvement = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches

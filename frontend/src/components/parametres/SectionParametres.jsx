@@ -3,10 +3,10 @@ import Card from '../Card'
 import Icon from '../Icon'
 import '../../styles/SectionParametres.css'
 
-export default function SectionParametres({ id, titre, icone, description, etat, children }) {
+export default function SectionParametres({ id, titre, icone, description, etat, className = '', children }) {
   const titreId = useId()
   return (
-    <Card id={id} tabIndex={-1} aria-labelledby={titreId} className="section-parametres">
+    <Card id={id} tabIndex={-1} aria-labelledby={titreId} className={`section-parametres ${className}`}>
       <div className="section-parametres__entete">
         <span className="section-parametres__icone">
           <Icon name={icone} />
