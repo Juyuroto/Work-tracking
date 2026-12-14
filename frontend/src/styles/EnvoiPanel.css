@@ -534,3 +534,10 @@
     animation: none;
   }
 }
+
+.envoi-panel__modeles {
+  align-self: flex-end;
+  font-size: var(--font-size-xs);
+  color: var(--color-accent);
+  text-decoration: underline;
+}

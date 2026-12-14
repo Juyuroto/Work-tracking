@@ -14,7 +14,7 @@ import '../../styles/EnvoiPanel.css'
 const OBJET_MAX = 200
 const CORPS_MAX = 5000
 const DELAI_BROUILLON = 800
-const RELANCES_MAX = 2
+const RELANCES_PAR_DEFAUT = 2
 const JOUR_MS = 86_400_000
 const EMAIL_VALIDE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const EMAIL_DANS_TEXTE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/
@@ -30,30 +30,34 @@ function dateHeure(iso) {
   return `le ${jour} à ${heure}`
 }
 
-function objetParDefaut(offre) {
-  const type = offre.type === 'alternance' ? 'Alternance' : 'Stage'
-  return `Candidature – ${type} – ${offre.titre}`.slice(0, OBJET_MAX)
+const MODELE_OBJET = 'Candidature – {Type} – {poste}'
+const MODELE_CORPS = [
+  'Bonjour,',
+  'Dans le cadre de ma recherche {de_type}, je vous adresse ma candidature pour le poste « {poste} » au sein de {entreprise}.',
+  'Vous trouverez ci-joint mon CV ainsi que ma lettre de motivation.',
+  'Je reste à votre disposition pour échanger à ce sujet.',
+  'Cordialement,\n{nom}',
+].join('\n\n')
+const MODELE_RELANCE = [
+  'Bonjour,',
+  'Je me permets de revenir vers vous au sujet de ma candidature pour le poste « {poste} » au sein de {entreprise}.',
+  "Auriez-vous eu l'occasion de l'examiner ? Ma motivation reste entière et je serais ravi d'échanger avec vous.",
+  'Cordialement,\n{nom}',
+].join('\n\n')
+
+function remplir(modele, offre, profil) {
+  const alternance = offre.type === 'alternance'
+  const valeurs = {
+    poste: offre.titre,
+    entreprise: offre.entreprise,
+    nom: profil?.nom ?? '',
+    Type: alternance ? 'Alternance' : 'Stage',
+    de_type: alternance ? "d'alternance" : 'de stage',
+  }
+  return modele.replace(/\{(poste|entreprise|nom|Type|de_type)\}/g, (_, cle) => valeurs[cle]).trim()
 }
 
-function corpsParDefaut(offre, profil) {
-  const cadre = offre.type === 'alternance' ? "d'alternance" : 'de stage'
-  return [
-    'Bonjour,',
-    `Dans le cadre de ma recherche ${cadre}, je vous adresse ma candidature pour le poste « ${offre.titre} » au sein de ${offre.entreprise}.`,
-    'Vous trouverez ci-joint mon CV ainsi que ma lettre de motivation.',
-    'Je reste à votre disposition pour échanger à ce sujet.',
-    `Cordialement,\n${profil?.nom ?? ''}`.trim(),
-  ].join('\n\n')
-}
-
-function corpsRelance(offre, profil) {
-  return [
-    'Bonjour,',
-    `Je me permets de revenir vers vous au sujet de ma candidature pour le poste « ${offre.titre} » au sein de ${offre.entreprise}.`,
-    "Auriez-vous eu l'occasion de l'examiner ? Ma motivation reste entière et je serais ravi d'échanger avec vous.",
-    `Cordialement,\n${profil?.nom ?? ''}`.trim(),
-  ].join('\n\n')
-}
+const modeleOu = (valeur, repli) => (typeof valeur === 'string' && valeur.trim() ? valeur : repli)
 
 function heure(iso) {
   const date = iso ? new Date(iso) : new Date()
@@ -107,6 +111,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const [modeRelance, setModeRelance] = useState(false)
   const [brouillon, setBrouillon] = useState({ etat: 'repos' })
   const [vuesEnCours, setVuesEnCours] = useState(false)
+  const [parametres, setParametres] = useState(null)
   const timer = useRef(null)
   const enAttente = useRef(false)
   const courant = useRef(null)
@@ -129,8 +134,12 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const a = saisie.a ?? aDefaut
   const origineAdresse = a === aDefaut && aDefaut ? (adresseOffre ? "Adresse trouvée dans l'offre" : 'Adresse prise dans tes contacts') : undefined
   const adresseManquante = !aDefaut && !EMAIL_VALIDE.test(a.trim())
-  const objet = saisie.objet ?? objetParDefaut(offre)
-  const corps = saisie.corps ?? corpsParDefaut(offre, profil)
+  const modeleObjet = modeleOu(parametres?.mail_objet, MODELE_OBJET)
+  const modeleCorps = modeleOu(parametres?.mail_corps, MODELE_CORPS)
+  const modeleRelance = modeleOu(parametres?.mail_relance, MODELE_RELANCE)
+  const relancesMax = Number.isInteger(parametres?.relances_max) ? parametres.relances_max : RELANCES_PAR_DEFAUT
+  const objet = saisie.objet ?? remplir(modeleObjet, offre, profil).slice(0, OBJET_MAX)
+  const corps = saisie.corps ?? remplir(modeleCorps, offre, profil)
 
   const expediteur = profil?.expediteur
   const lettrePrete = lettre?.statut === 'prete' && Boolean(lettre.lettre?.trim())
@@ -151,7 +160,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const relance = modeRelance && envois.length > 0
   const reponseHumaine = reponses.some((r) => !r.automatique)
   const joursSansReponse = envois.length ? Math.max(0, Math.floor((Date.now() - new Date(envois[envois.length - 1].le)) / JOUR_MS)) : 0
-  const afficherRappel = Boolean(candidature?.a_relancer) && !reponseHumaine && relancesFaites < RELANCES_MAX && !relance
+  const afficherRappel = Boolean(candidature?.a_relancer) && !reponseHumaine && relancesFaites < relancesMax && !relance
 
   useEffect(() => {
     courant.current = { offreId: offre.id, a, objet, corps, cv }
@@ -185,6 +194,17 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
     [sauver],
   )
   const modifier = (champ) => (e) => maj({ [champ]: e.target.value })
+
+  useEffect(() => {
+    let annule = false
+    api
+      .fetchParametres()
+      .then((p) => !annule && setParametres(p))
+      .catch(() => {})
+    return () => {
+      annule = true
+    }
+  }, [])
 
   useEffect(() => {
     let annule = false
@@ -230,7 +250,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
     maj({
       a: premier.a,
       objet: `Re: ${premier.objet}`.slice(0, OBJET_MAX),
-      corps: corpsRelance(offre, profil),
+      corps: remplir(modeleRelance, offre, profil),
     })
     setModeRelance(true)
     setSucces(null)
@@ -351,7 +371,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
         {envois.length > 0 && (
           <Historique
             envois={envois}
-            peutRelancer={!relance && !reponseHumaine && relancesFaites < RELANCES_MAX}
+            peutRelancer={!relance && !reponseHumaine && relancesFaites < relancesMax}
             onRelance={preparerRelance}
           />
         )}
@@ -402,6 +422,9 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
               ))}
             </datalist>
 
+            <a className="envoi-panel__modeles" href="#/parametres">
+              Modifier les modèles
+            </a>
             <Field label="Objet" required maxLength={OBJET_MAX} value={objet} onChange={modifier('objet')} />
             <Field
               label="Message"
