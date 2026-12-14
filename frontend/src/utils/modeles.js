@@ -3,7 +3,7 @@ export const REPERES = ['poste', 'entreprise', 'nom', 'Type', 'de_type']
 export const EXEMPLE = {
   poste: 'Technicien réseau',
   entreprise: 'Cdiscount',
-  nom: 'Alain Corazzini',
+  nom: 'Camille Martin',
   Type: 'Stage',
   de_type: 'de stage',
 }
