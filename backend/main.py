@@ -397,6 +397,20 @@ def demander_lettre(identifiant: str):
     return stockage.modifier("lettres.json", action)
 
 
+@app.post("/api/offres/{identifiant}/lettre/annuler")
+def annuler_lettre(identifiant: str):
+    trouver_offre(identifiant)
+
+    def action(lettres):
+        entree = lettres.get(identifiant)
+        if entree is None or entree.get("statut") not in ("demandee", "en_cours"):
+            raise HTTPException(status_code=409, detail="Aucune rédaction en cours pour cette offre")
+        entree.update(statut="erreur", erreur="Annulée depuis l'app", jeton="", maj_le=maintenant())
+        return vue_lettre(entree)
+
+    return stockage.modifier("lettres.json", action)
+
+
 @app.put("/api/offres/{identifiant}/lettre")
 def modifier_lettre(identifiant: str, entree: LettreEntree):
     trouver_offre(identifiant)

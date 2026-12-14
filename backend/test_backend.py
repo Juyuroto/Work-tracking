@@ -504,6 +504,36 @@ class TestLettres(Base):
         self.assertEqual(e.exception.status_code, 409)
         self.assertEqual(main.lire_lettre(self.id)["lettre"], "Editee")
 
+    def test_annuler_en_cours(self):
+        d = self.demander()
+        self.agent(d["jeton"], "=== LETTRE ===\nDebut")
+        vue = main.annuler_lettre(self.id)
+        self.assertEqual((vue["statut"], vue["lettre"], vue["erreur"]), ("erreur", "Debut", "Annulée depuis l'app"))
+        self.assertEqual(main.lire_lettre(self.id), vue)
+        with self.assertRaises(HTTPException) as e:
+            self.agent(d["jeton"], "=== LETTRE ===\nDebut suite")
+        self.assertEqual(e.exception.status_code, 409)
+        self.assertEqual(main.lire_lettre(self.id)["lettre"], "Debut")
+        self.assertEqual(main.lire_activite()["lettres"], [])
+
+    def test_annuler_demandee(self):
+        main.demander_lettre(self.id)
+        self.assertEqual(main.annuler_lettre(self.id)["statut"], "erreur")
+        self.assertEqual(main.prendre_demande_lettre(), {"demandee": False})
+        self.assertEqual(main.lire_activite()["lettres"], [])
+
+    def test_annuler_sans_redaction(self):
+        for preparer in (lambda: None, self.lettre_prete):
+            preparer()
+            with self.assertRaises(HTTPException) as e:
+                main.annuler_lettre(self.id)
+            self.assertEqual(e.exception.status_code, 409)
+
+    def test_annuler_offre_inconnue(self):
+        with self.assertRaises(HTTPException) as e:
+            main.annuler_lettre("inconnue")
+        self.assertEqual(e.exception.status_code, 404)
+
     def test_envoi_lettre_en_cours(self):
         main.demander_lettre(self.id)
         with self.assertRaises(HTTPException) as e:
