@@ -1,9 +1,0 @@
-package: oapi
-output: oapi.gen.go
-generate:
-  chi-server: true
-  strict-server: true
-  models: true
-  embedded-spec: true
-compatibility:
-  enable-auth-scopes-on-context: true
