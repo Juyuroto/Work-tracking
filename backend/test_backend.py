@@ -1767,6 +1767,25 @@ class TestParametres(BaseCandidatures):
         with self.assertRaises(ValidationError):
             self.maj(sources=deux)
 
+    def test_source_et_exclusion_incompatibles(self):
+        def refuse(**champs):
+            with self.assertRaises(HTTPException) as e:
+                self.maj(**champs)
+            self.assertEqual(e.exception.status_code, 422)
+            return e.exception.detail
+
+        self.assertEqual(
+            refuse(sources_exclues=["apec.fr"]),
+            "APEC (apec.fr) est aussi dans les sites exclus : retire-le de l'une des deux listes.",
+        )
+        indeed = {"nom": "Indeed", "url": "indeed.com", "active": True}
+        refuse(sources=[indeed])
+        refuse(sources=[{**indeed, "url": "fr.indeed.com/emploi"}])
+        self.assertEqual(main.lire_parametres()["sources_exclues"], ["linkedin.com", "indeed.com", "indeed.fr"])
+        self.maj(sources=[{**indeed, "url": "indeedjobs.fr"}])
+        self.maj(sources=[], sources_exclues=["apec.fr"])
+        refuse(sources=[{"nom": "APEC", "url": "apec.fr", "active": False}])
+
     def test_validations(self):
         source = {"nom": "A", "url": "a.fr", "active": True}
         invalides = [

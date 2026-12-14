@@ -164,9 +164,25 @@ def lire_parametres():
     return vue_parametres()
 
 
+def verifier_sources_exclues(parametres: dict) -> None:
+    exclus = [e.split("/")[0] for e in parametres["sources_exclues"]]
+    for source in parametres["sources"]:
+        hote = source["url"].split("/")[0]
+        if any(hote == e or hote.endswith("." + e) for e in exclus):
+            raise HTTPException(
+                status_code=422,
+                detail=f"{source['nom']} ({source['url']}) est aussi dans les sites exclus : retire-le de l'une des deux listes.",
+            )
+
+
 @app.put("/api/parametres")
 def modifier_parametres(entree: ParametresEntree):
-    stockage.modifier("parametres.json", lambda parametres: parametres.update(entree.model_dump(exclude_none=True)))
+    def action(parametres):
+        fusion = {**parametres, **entree.model_dump(exclude_none=True)}
+        verifier_sources_exclues(fusion)
+        parametres.update(fusion)
+
+    stockage.modifier("parametres.json", action)
     return vue_parametres()
 
 
