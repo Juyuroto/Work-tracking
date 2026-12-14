@@ -31,6 +31,7 @@ ATTENTE_ENVOI_MAX = 1800
 ECHECS_MAX = 5
 PIECES_MAX = 8 * 1024 * 1024
 RECHERCHES_MAX = 20
+OFFRES_CONTEXTE_MAX = 200
 VERT, ROUGE, BLEU = 0x2ECC71, 0xE74C3C, 0x3498DB
 
 MODELE_OBJET = "Candidature – {Type} – {poste}"
@@ -180,6 +181,28 @@ def embed_carte(offre: dict, note: int = 0, pourquoi: str = "") -> discord.Embed
     if url_sure(offre["url"]):
         e.add_field(name="Annonce", value=couper(offre["url"], 1000), inline=False)
     return e
+
+
+def embed_offre(offre: dict) -> discord.Embed:
+    e = embed_carte(offre)
+    e.description = couper(offre.get("description"), 3500) or None
+    e.add_field(name="Télétravail", value=offre.get("teletravail") or "—")
+    e.add_field(name="Statut", value=offre.get("statut") or "—")
+    return e
+
+
+def ligne_demarche(c: dict) -> str:
+    o = c["offre"]
+    parts = [c["etape"] or "—"]
+    if c.get("dernier_envoi_le"):
+        parts.append(f"envoyée le {c['dernier_envoi_le'][:10]}")
+    if c.get("nb_envois"):
+        parts.append(f"{c['nb_envois']} envoi(s)")
+    if c.get("derniere_reponse"):
+        parts.append(f"réponse le {c['derniere_reponse']['le'][:10]}" + (f" ({c['reponses_non_lues']} non lue(s))" if c.get("reponses_non_lues") else ""))
+    if c.get("relance_le"):
+        parts.append(f"relance prévue le {c['relance_le'][:10]}")
+    return f"- **{couper(o['entreprise'], 60)}** – {couper(o['titre'], 80)} : " + " · ".join(parts)
 
 
 class Etat:
@@ -702,13 +725,19 @@ class Bot(discord.Client):
                 log.warning("conversation : %s", raison(e))
 
     async def contexte(self) -> dict:
-        profil, recherche, offres = await asyncio.gather(
-            self.appel("GET", "/api/profil"), self.appel("GET", "/api/recherche"), self.offres()
+        profil, recherche, offres, candidatures = await asyncio.gather(
+            self.appel("GET", "/api/profil"), self.appel("GET", "/api/recherche"), self.offres(), self.appel("GET", "/api/candidatures")
         )
+        etapes = {c["offre"]["id"]: c["etape"] for c in candidatures if c.get("etape")}
         contexte = {
             "profil": {"nom": profil.get("nom", "")},
             "recherche": {k: recherche.get(k, "") for k in ("domaine", "type", "lieux", "mots_cles")},
-            "offres": [{k: o.get(k, "") for k in ("id", "titre", "entreprise", "lieu", "type", "statut", "url")} for o in offres[:50]],
+            "offres": [
+                {"id": o["id"], "titre": couper(o.get("titre"), 70), "entreprise": couper(o.get("entreprise"), 40),
+                 "lieu": couper(o.get("lieu"), 30), "type": o.get("type", ""), "statut": o.get("statut", ""),
+                 **({"etape": etapes[o["id"]]} if o["id"] in etapes else {})}
+                for o in offres[:OFFRES_CONTEXTE_MAX]
+            ],
             "offre_active": None,
         }
         active = self.etat.d.get("active")
@@ -766,6 +795,12 @@ class Bot(discord.Client):
         if genre == "lancer_recherche":
             await self.proposer_recherche(action)
             return
+        if genre == "recapituler_demarches":
+            await self.recapituler()
+            return
+        if genre == "afficher_document" and "offre_id" not in action:
+            await self.afficher_document(action["document"], None)
+            return
         offre_id = action["offre_id"]
         offre = next((o for o in offres if o["id"] == offre_id), None)
         if offre is None:
@@ -778,12 +813,43 @@ class Bot(discord.Client):
             await self.dire(await self.ecarter(offre_id))
         elif genre == "montrer":
             await self.montrer(offre)
+        elif genre == "afficher_offre":
+            canal = await self.obtenir_canal()
+            await canal.send(embed=embed_offre(offre))
+        elif genre == "afficher_document":
+            await self.afficher_document(action["document"], offre)
         elif genre == "modifier_mail":
             await self.modifier_mail(action, offre)
         elif genre == "modifier_lettre":
             await self.modifier_lettre(action, offre)
         else:
             await self.remplir_champs(action, offre)
+
+    async def recapituler(self):
+        candidatures = await self.appel("GET", "/api/candidatures")
+        if not candidatures:
+            await self.dire("Tu n'as aucune démarche en cours.")
+            return
+        await self.dire(f"**Tes démarches ({len(candidatures)})**\n" + "\n".join(ligne_demarche(c) for c in candidatures))
+
+    async def afficher_document(self, document: str, offre):
+        if document == "cv":
+            nom, adapte, absent, lourd = "CV.pdf", "de CV adapté", "Aucun CV n'est enregistré.", "Le CV est trop lourd pour Discord."
+        else:
+            nom, adapte, absent, lourd = "Lettre.pdf", "de lettre adaptée", "Aucune lettre n'est enregistrée.", "La lettre est trop lourde pour Discord."
+        chemin = f"/api/profil/{document}" if offre is None else f"/api/offres/{offre['id']}/{document}.pdf"
+        try:
+            brut = await self.octets(chemin)
+        except ErreurApi as e:
+            if e.code != 404:
+                raise
+            await self.dire(f"Il n'y a pas encore {adapte} pour {offre['entreprise']}." if offre else absent)
+            return
+        if len(brut) > PIECES_MAX:
+            await self.dire(lourd)
+            return
+        canal = await self.obtenir_canal()
+        await canal.send(file=discord.File(io.BytesIO(brut), filename=nom))
 
     async def montrer(self, offre: dict):
         lettre, formulaire = await asyncio.gather(

@@ -13,7 +13,8 @@ DELAI_REPONDRE = 120
 DELAI_TRIER = 180
 LOT = 25
 REPLI = "Je n'ai pas réussi à te répondre, réessaie dans un instant."
-TYPES = ("lancer_recherche", "interesse", "ecarter", "montrer", "modifier_mail", "modifier_lettre", "remplir_champs")
+TYPES = ("lancer_recherche", "interesse", "ecarter", "montrer", "modifier_mail", "modifier_lettre", "remplir_champs", "afficher_offre", "afficher_document", "recapituler_demarches")
+DOCUMENTS = ("cv", "lettre")
 TYPES_OFFRE = ("stage", "alternance", "les_deux")
 RE_EMAIL = re.compile(r"^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]{2,}$")
 
@@ -30,6 +31,7 @@ SCHEMA_REPONSE = json.dumps({
             "properties": {
                 "type": {"enum": list(TYPES)},
                 "offre_id": {"type": "string"},
+                "document": {"enum": list(DOCUMENTS)},
                 "domaine": {"type": "string"},
                 "type_offre": {"enum": list(TYPES_OFFRE)},
                 "lieux": {"type": "string"},
@@ -106,11 +108,22 @@ def _action(a, ids, active, champs, autorises):
                 return None
             sortie["type_offre"] = a["type_offre"]
         return sortie
+    if t == "recapituler_demarches":
+        return {"type": t}
+    if t == "afficher_document":
+        if a.get("document") not in DOCUMENTS:
+            return None
+        sortie = {"type": t, "document": a["document"]}
+        if a.get("offre_id") is None:
+            return sortie
+        if not isinstance(a["offre_id"], str) or a["offre_id"] not in ids:
+            return None
+        return {**sortie, "offre_id": ids[a["offre_id"]]}
     oid = a.get("offre_id")
     if not isinstance(oid, str) or oid not in ids:
         return None
     sortie = {"type": t, "offre_id": ids[oid]}
-    if t in ("interesse", "ecarter", "montrer"):
+    if t in ("interesse", "ecarter", "montrer", "afficher_offre"):
         return sortie
     if t == "modifier_lettre":
         v = _texte(a.get("lettre"), 10000)
@@ -245,6 +258,24 @@ def autotest():
     assert r["actions"][4] == {"type": "modifier_mail", "offre_id": 2, "a": "moi@alain.fr", "objet": "Sujet"}
     assert sum(a["type"] == "lancer_recherche" for a in valider_reponse({"reponse": "x", "actions": brut["actions"][-11:]}, ctx)["actions"]) == 1
     assert valider_reponse({"reponse": "x", "actions": [{"type": "modifier_mail", "offre_id": "2", "a": "rh@offre.fr"}]}, ctx)["actions"][0]["a"] == "rh@offre.fr"
+    lecture = valider_reponse({"reponse": "x", "actions": [
+        {"type": "afficher_offre", "offre_id": "1"},
+        {"type": "afficher_offre", "offre_id": "99"},
+        {"type": "afficher_offre"},
+        {"type": "afficher_document", "document": "cv", "offre_id": "2"},
+        {"type": "afficher_document", "document": "lettre"},
+        {"type": "afficher_document", "document": "autre", "offre_id": "1"},
+        {"type": "afficher_document", "offre_id": "1"},
+        {"type": "afficher_document", "document": "cv", "offre_id": "99"},
+        {"type": "afficher_document", "document": "cv", "offre_id": 1},
+        {"type": "recapituler_demarches", "offre_id": "99"},
+    ]}, ctx)["actions"]
+    assert lecture == [
+        {"type": "afficher_offre", "offre_id": 1},
+        {"type": "afficher_document", "document": "cv", "offre_id": 2},
+        {"type": "afficher_document", "document": "lettre"},
+        {"type": "recapituler_demarches"},
+    ]
     assert valider_reponse(None, ctx) == {"reponse": REPLI, "actions": []}
     n = valider_notes({"notes": [
         {"offre_id": "1", "note": 9, "pourquoi": "p" * 300}, {"offre_id": "7", "note": 3, "pourquoi": ""},
