@@ -27,8 +27,8 @@ RestrictRealtime=yes
 LockPersonality=yes
 SystemCallArchitectures=native
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
-MemoryMax=2G
-TasksMax=512
+MemoryMax=3G
+TasksMax=2048
 
 [Install]
 WantedBy=multi-user.target
