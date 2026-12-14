@@ -16,8 +16,10 @@ DEFAUTS = {
         "type": "les_deux",
         "lieux": "",
         "mots_cles": "",
+        "intervalle_heures": 8,
         "demande_en_attente": False,
         "derniere_passe": None,
+        "passe_prise_le": None,
     },
 }
 

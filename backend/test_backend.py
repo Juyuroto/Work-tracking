@@ -1,5 +1,6 @@
 import os
 import tempfile
+from datetime import datetime, timedelta, timezone
 import unittest
 
 from fastapi import HTTPException
@@ -112,6 +113,70 @@ class TestAgent(Base):
         self.assertEqual(main.prendre_demande(), {"demandee": True})
         self.assertEqual(main.prendre_demande(), {"demandee": False})
         self.assertFalse(main.lire_recherche()["demande_en_attente"])
+
+    def regler(self, intervalle=8, domaine="info", il_y_a=None):
+        main.modifier_recherche(main.RechercheEntree(domaine=domaine, type="stage", lieux="", mots_cles="", intervalle_heures=intervalle))
+        if il_y_a is not None:
+            le = (datetime.now(timezone.utc) - timedelta(hours=il_y_a)).isoformat()
+            stockage.modifier("recherche.json", lambda r: r.update(passe_prise_le=None, derniere_passe={"le": le, "statut": "ok", "ajoutees": 0, "resume": ""}))
+
+    def test_passe_automatique(self):
+        self.regler()
+        self.assertTrue(main.prendre_demande()["demandee"])
+        self.regler(il_y_a=9)
+        self.assertTrue(main.prendre_demande()["demandee"])
+        self.regler(il_y_a=1)
+        self.assertFalse(main.prendre_demande()["demandee"])
+        stockage.modifier("recherche.json", lambda r: (r["derniere_passe"].update(le="n'importe quoi"), r.update(passe_prise_le=None)))
+        self.assertTrue(main.prendre_demande()["demandee"])
+
+    def test_passe_prise_jamais_postee(self):
+        self.regler()
+        self.assertTrue(main.prendre_demande()["demandee"])
+        self.assertFalse(main.prendre_demande()["demandee"])
+        main.lancer_recherche()
+        self.assertTrue(main.prendre_demande()["demandee"])
+        self.assertIsNotNone(main.lire_recherche()["passe_prise_le"])
+
+    def test_date_naive(self):
+        self.regler(il_y_a=1)
+        le = (datetime.now(timezone.utc) - timedelta(hours=1)).replace(tzinfo=None).isoformat()
+        stockage.modifier("recherche.json", lambda r: r["derniere_passe"].update(le=le))
+        self.assertFalse(main.prendre_demande()["demandee"])
+        le = (datetime.now(timezone.utc) - timedelta(hours=9)).replace(tzinfo=None).isoformat()
+        stockage.modifier("recherche.json", lambda r: r["derniere_passe"].update(le=le))
+        self.assertTrue(main.prendre_demande()["demandee"])
+
+    def test_put_ne_touche_pas_passe_prise_le(self):
+        self.regler()
+        main.prendre_demande()
+        avant = main.lire_recherche()["passe_prise_le"]
+        main.modifier_recherche(main.RechercheEntree(domaine="z", type="stage", lieux="", mots_cles="", intervalle_heures=4, passe_prise_le="2000-01-01"))
+        self.assertEqual(main.lire_recherche()["passe_prise_le"], avant)
+
+    def test_pas_de_passe_auto_intervalle_zero_ou_domaine_vide(self):
+        self.regler(intervalle=0)
+        self.assertFalse(main.prendre_demande()["demandee"])
+        self.regler(intervalle=8, domaine="   ")
+        self.assertFalse(main.prendre_demande()["demandee"])
+
+    def test_demande_manuelle_prioritaire(self):
+        self.regler(intervalle=0, domaine="")
+        main.lancer_recherche()
+        self.assertTrue(main.prendre_demande()["demandee"])
+        self.assertFalse(main.prendre_demande()["demandee"])
+
+    def test_intervalle(self):
+        self.assertEqual(main.lire_recherche()["intervalle_heures"], 8)
+        stockage.ecrire_json_atomique({"domaine": "x"}, os.path.join(self.tmp.name, "recherche.json"))
+        r = main.lire_recherche()
+        self.assertEqual((r["domaine"], r["intervalle_heures"], r["type"]), ("x", 8, "les_deux"))
+        for v in (-1, 169):
+            with self.assertRaises(ValidationError):
+                main.RechercheEntree(domaine="", type="stage", lieux="", mots_cles="", intervalle_heures=v)
+        main.modifier_recherche(main.RechercheEntree(domaine="", type="stage", lieux="", mots_cles="", intervalle_heures=24))
+        res = main.modifier_recherche(main.RechercheEntree(domaine="y", type="stage", lieux="", mots_cles=""))
+        self.assertEqual(res["intervalle_heures"], 24)
 
     def test_mise_a_jour_recherche_garde_etat(self):
         main.lancer_recherche()

@@ -93,6 +93,7 @@ class RechercheEntree(BaseModel):
     type: Literal["stage", "alternance", "les_deux"]
     lieux: texte(500)
     mots_cles: texte(500)
+    intervalle_heures: Optional[int] = Field(default=None, ge=0, le=168)
 
 
 class PasseEntree(BaseModel):

@@ -1,5 +1,6 @@
 import uuid
-from datetime import datetime, timezone
+from typing import Optional
+from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -123,7 +124,7 @@ def lire_recherche():
 @app.put("/api/recherche")
 def modifier_recherche(entree: RechercheEntree):
     def action(recherche):
-        recherche.update(entree.model_dump())
+        recherche.update(entree.model_dump(exclude_none=True))
         return recherche
 
     return stockage.modifier("recherche.json", action)
@@ -138,11 +139,33 @@ def lancer_recherche():
     return stockage.modifier("recherche.json", action)
 
 
+def lire_date(valeur) -> Optional[datetime]:
+    try:
+        date = datetime.fromisoformat(valeur)
+    except (TypeError, ValueError):
+        return None
+    return date if date.tzinfo else date.replace(tzinfo=timezone.utc)
+
+
+def passe_due(recherche: dict) -> bool:
+    intervalle = recherche["intervalle_heures"]
+    if intervalle <= 0 or not recherche["domaine"].strip():
+        return False
+    derniere = recherche["derniere_passe"]
+    dates = [lire_date(derniere.get("le") if isinstance(derniere, dict) else None), lire_date(recherche["passe_prise_le"])]
+    dates = [d for d in dates if d]
+    if not dates:
+        return True
+    return datetime.now(timezone.utc) - max(dates) >= timedelta(hours=intervalle)
+
+
 @app.post("/api/agent/demande")
 def prendre_demande():
     def action(recherche):
-        demandee = bool(recherche["demande_en_attente"])
+        demandee = bool(recherche["demande_en_attente"]) or passe_due(recherche)
         recherche["demande_en_attente"] = False
+        if demandee:
+            recherche["passe_prise_le"] = maintenant()
         return {"demandee": demandee}
 
     return stockage.modifier("recherche.json", action)
