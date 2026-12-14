@@ -334,6 +334,35 @@ class TestLettres(Base):
             main.demander_lettre(self.id)
         self.assertEqual(e.exception.status_code, 400)
 
+    def test_demande_sans_modele_de_lettre(self):
+        main.modifier_profil(ProfilEntree(nom="", lettre_modele="", cv_modele="# Alain"))
+        self.assertEqual(main.demander_lettre(self.id)["statut"], "demandee")
+
+    def test_lettre_pdf(self):
+        self.assertEqual((main.lire_profil()["lettre_pdf"], main.lire_profil()["lettre_nom"]), (False, ""))
+        with self.assertRaises(HTTPException) as e:
+            main.lire_lettre_modele()
+        self.assertEqual(e.exception.status_code, 404)
+        res = asyncio.run(main.envoyer_lettre_modele(FausseRequete(pdf_exemple("Madame Monsieur")), "ma lettre.pdf"))
+        self.assertEqual((res["lettre_pdf"], res["lettre_nom"]), (True, "ma lettre.pdf"))
+        self.assertTrue(res["lettre_le"])
+        self.assertIn("Madame Monsieur", res["lettre_modele"])
+        self.assertEqual(res["cv_modele"], "# Alain")
+        self.assertTrue(main.lire_lettre_modele().body.startswith(b"%PDF"))
+        for corps, code in ((b"pas un pdf", 400), (b"%PDF-" + b"0" * main.TAILLE_CV_MAX, 413)):
+            with self.assertRaises(HTTPException) as e:
+                asyncio.run(main.envoyer_lettre_modele(FausseRequete(corps), "x.pdf"))
+            self.assertEqual(e.exception.status_code, code)
+
+    def test_nom_depuis_le_cv(self):
+        main.modifier_profil(ProfilEntree(nom="", lettre_modele="", cv_modele="# Alain"))
+        d = self.demander()
+        self.agent(d["jeton"], "=== LETTRE ===\nBonjour\n=== CV ===\n# Jeanne Martin\n- a", "prete")
+        self.assertEqual(main.lire_profil()["nom"], "Jeanne Martin")
+        d = self.demander()
+        self.agent(d["jeton"], "=== LETTRE ===\nBonjour\n=== CV ===\n# Autre Nom\n- a", "prete")
+        self.assertEqual(main.lire_profil()["nom"], "Jeanne Martin")
+
     def test_flux_agent(self):
         self.assertEqual(main.lire_lettre(self.id)["statut"], "aucune")
         self.assertEqual(main.prendre_demande_lettre(), {"demandee": False})

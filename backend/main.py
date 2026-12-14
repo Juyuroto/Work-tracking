@@ -260,8 +260,12 @@ LETTRE_VIDE = {
 }
 
 
+def chemin_pdf(prefixe: str) -> str:
+    return os.path.join(stockage.dossier_donnees(), f"{prefixe}.pdf")
+
+
 def chemin_cv() -> str:
-    return os.path.join(stockage.dossier_donnees(), "cv.pdf")
+    return chemin_pdf("cv")
 
 
 def vue_profil() -> dict:
@@ -273,6 +277,9 @@ def vue_profil() -> dict:
         "cv_nom": profil["cv_nom"],
         "cv_le": profil["cv_le"],
         "cv_pdf": os.path.exists(chemin_cv()),
+        "lettre_nom": profil.get("lettre_nom", ""),
+        "lettre_le": profil.get("lettre_le"),
+        "lettre_pdf": os.path.exists(chemin_pdf("lettre")),
         "expediteur": documents.expediteur(),
     }
 
@@ -296,7 +303,7 @@ def modifier_profil(entree: ProfilEntree):
     return vue_profil()
 
 
-def enregistrer_cv(nom: str, contenu: bytes) -> dict:
+def enregistrer_pdf(prefixe: str, defaut: str, nom: str, contenu: bytes) -> dict:
     try:
         pages = PdfReader(io.BytesIO(contenu)).pages
         extrait = "\n".join(page.extract_text() or "" for page in pages).strip()
@@ -305,20 +312,19 @@ def enregistrer_cv(nom: str, contenu: bytes) -> dict:
     os.makedirs(stockage.dossier_donnees(), exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=stockage.dossier_donnees(), delete=False, suffix=".tmp") as f:
         f.write(contenu)
-    os.replace(f.name, chemin_cv())
+    os.replace(f.name, chemin_pdf(prefixe))
 
     def action(profil):
-        profil["cv_nom"] = documents.nettoyer_nom(nom, "CV.pdf")
-        profil["cv_le"] = maintenant()
+        profil[f"{prefixe}_nom"] = documents.nettoyer_nom(nom, defaut)
+        profil[f"{prefixe}_le"] = maintenant()
         if extrait:
-            profil["cv_modele"] = extrait[:15000]
+            profil[f"{prefixe}_modele"] = extrait[:15000]
 
     stockage.modifier("profil.json", action)
     return vue_profil()
 
 
-@app.put("/api/profil/cv")
-async def envoyer_cv(request: Request, nom: str = ""):
+async def recevoir_pdf(request: Request, prefixe: str, defaut: str, nom: str):
     if int(request.headers.get("content-length") or 0) > TAILLE_CV_MAX:
         raise HTTPException(status_code=413, detail="PDF trop gros (5 Mo maximum)")
     contenu = await request.body()
@@ -326,18 +332,37 @@ async def envoyer_cv(request: Request, nom: str = ""):
         raise HTTPException(status_code=413, detail="PDF trop gros (5 Mo maximum)")
     if not contenu.startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="Le fichier doit être un PDF")
-    return await run_in_threadpool(enregistrer_cv, nom, contenu)
+    return await run_in_threadpool(enregistrer_pdf, prefixe, defaut, nom, contenu)
+
+
+def servir_pdf(prefixe: str, defaut: str, absent: str) -> Response:
+    try:
+        with open(chemin_pdf(prefixe), "rb") as f:
+            contenu = f.read()
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=absent)
+    nom = stockage.lire("profil.json").get(f"{prefixe}_nom") or defaut
+    return Response(contenu, media_type="application/pdf", headers={"Content-Disposition": documents.entete_fichier(nom)})
+
+
+@app.put("/api/profil/cv")
+async def envoyer_cv(request: Request, nom: str = ""):
+    return await recevoir_pdf(request, "cv", "CV.pdf", nom)
 
 
 @app.get("/api/profil/cv")
 def lire_cv():
-    try:
-        with open(chemin_cv(), "rb") as f:
-            contenu = f.read()
-    except FileNotFoundError:
-        raise HTTPException(status_code=404, detail="Aucun CV enregistré")
-    nom = stockage.lire("profil.json")["cv_nom"] or "CV.pdf"
-    return Response(contenu, media_type="application/pdf", headers={"Content-Disposition": documents.entete_fichier(nom)})
+    return servir_pdf("cv", "CV.pdf", "Aucun CV enregistré")
+
+
+@app.put("/api/profil/lettre")
+async def envoyer_lettre_modele(request: Request, nom: str = ""):
+    return await recevoir_pdf(request, "lettre", "Lettre.pdf", nom)
+
+
+@app.get("/api/profil/lettre")
+def lire_lettre_modele():
+    return servir_pdf("lettre", "Lettre.pdf", "Aucune lettre enregistrée")
 
 
 @app.get("/api/offres/{identifiant}/lettre")
@@ -350,8 +375,8 @@ def lire_lettre(identifiant: str):
 def demander_lettre(identifiant: str):
     trouver_offre(identifiant)
     profil = stockage.lire("profil.json")
-    if not profil["lettre_modele"].strip():
-        raise HTTPException(status_code=400, detail="Ajoute d'abord ton modèle de lettre")
+    if not profil["lettre_modele"].strip() and not profil["cv_modele"].strip():
+        raise HTTPException(status_code=400, detail="Dépose au moins ton CV ou ta lettre de motivation")
 
     def action(lettres):
         maintenant_iso = maintenant()
@@ -536,8 +561,18 @@ def enregistrer_lettre_agent(offre_id: str, entree: AgentLettreEntree):
             lettre["statut"] = "erreur"
             lettre["erreur"] = "Réponse vide de Claude"
         lettre["maj_le"] = maintenant()
+        return lettre["statut"] == "prete" and lettre["cv"]
 
-    stockage.modifier("lettres.json", action)
+    cv = stockage.modifier("lettres.json", action)
+    premiere = cv.split("\n", 1)[0] if cv else ""
+    if premiere.startswith("# ") and premiere[2:].strip():
+        nom = premiere[2:].strip()[:200]
+
+        def action_nom(profil):
+            if not profil["nom"].strip():
+                profil["nom"] = nom
+
+        stockage.modifier("profil.json", action_nom)
     return {"ok": True}
 
 
