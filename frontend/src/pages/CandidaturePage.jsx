@@ -290,7 +290,7 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
         {enCours ? 'Claude adapte la lettre et le CV…' : lettre?.statut === 'prete' ? 'La lettre et le CV sont prêts.' : ''}
       </p>
       <Etapes etapes={etapes} />
-      <DocumentsPanel profil={profil} onProfil={setProfil} />
+      <DocumentsPanel profil={profil} onProfil={setProfil} offre={offre} lettre={lettre} />
       {centre}
     </div>
   )

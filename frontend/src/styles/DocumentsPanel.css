@@ -56,9 +56,57 @@
   font-weight: var(--font-weight-bold);
 }
 
-.documents__colonnes {
+.documents__comparaison {
   display: grid;
   gap: var(--space-5);
+}
+
+.documents__apercu-titre {
+  font-size: var(--font-size-base);
+}
+
+.documents__page {
+  aspect-ratio: 210 / 297;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-field);
+}
+
+.documents__vide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-5);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.documents__vide--actif {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.documents__pulse {
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  animation: documents-respire 1.2s ease-in-out infinite;
+}
+
+.documents__texte summary {
+  min-height: var(--control-height-small);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+.documents__texte summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .documents__colonne {
@@ -158,18 +206,11 @@
   font-weight: var(--font-weight-bold);
 }
 
-.documents__cv {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
 .documents__apercu {
+  display: block;
   width: 100%;
-  height: 360px;
-  border: var(--border-width) solid var(--color-divider);
-  border-radius: var(--radius-card);
-  background: var(--color-field);
+  height: 100%;
+  border: 0;
 }
 
 .documents__fichier {
@@ -222,6 +263,13 @@
   }
 }
 
+@keyframes documents-respire {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+
 @keyframes documents-pulse {
   50% {
     box-shadow: 0 0 0 var(--space-1) var(--color-accent-soft);
@@ -229,19 +277,14 @@
 }
 
 @media (min-width: 900px) {
-  .documents__colonnes {
+  .documents__comparaison {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 480px) {
-  .documents__apercu {
-    height: 260px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .documents__barre,
+  .documents__pulse,
   .documents__depot--survol {
     animation: none;
   }

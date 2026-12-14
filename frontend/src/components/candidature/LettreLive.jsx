@@ -499,7 +499,7 @@ export default function LettreLive({ offre, lettre: lettreRecue, profil, onLettr
             </Button>
           }
         >
-          <iframe className="lettre-live__pdf" src={pdfUrl} title={`Aperçu PDF du ${cv ? 'CV' : 'de la lettre'}`} />
+          <iframe className="lettre-live__pdf" src={`${pdfUrl}#navpanes=0&view=FitH`} title={`Aperçu PDF du ${cv ? 'CV' : 'de la lettre'}`} />
         </Dialog>
       )}
     </section>

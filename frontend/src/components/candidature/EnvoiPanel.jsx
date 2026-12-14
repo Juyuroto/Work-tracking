@@ -360,7 +360,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
             </Button>
           }
         >
-          <iframe className="envoi-panel__apercu" src={apercu.url} title={`Aperçu : ${apercu.titre}`} />
+          <iframe className="envoi-panel__apercu" src={`${apercu.url}#navpanes=0&view=FitH`} title={`Aperçu : ${apercu.titre}`} />
         </Dialog>
       )}
     </Card>
