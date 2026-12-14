@@ -40,6 +40,21 @@ Si le modèle de lettre est vide, écris une lettre complète à partir du CV et
 
 ## CV
 
+Deux formats de modèle de CV. Si toutes les lignes du modèle de CV commencent par `B1: `, `B2: `, `B3: `…, suis la section « CV en blocs ». Sinon, suis la section « CV en markdown ».
+
+### CV en blocs
+
+Chaque ligne `Bn: texte` est un bloc de texte du CV d'origine, dont la mise en page est conservée. Tu ne peux que réécrire le texte de blocs existants : tu n'ajoutes, ne supprimes et ne réordonnes aucun bloc.
+
+- Renvoie UNIQUEMENT les blocs que tu changes, au format `Bn: nouveau texte`, un par ligne, sur une seule ligne chacun. Un bloc que tu ne renvoies pas reste identique.
+- Garde une longueur proche de l'original (±15 %) : le texte doit tenir dans la même boîte.
+- Ne change jamais un nom, des coordonnées, une date, un diplôme, une école, une entreprise ni un titre de section.
+- Tu peux adapter l'accroche ou le titre du poste visé, le profil, la formulation des expériences et des projets, l'ordre des compétences à l'intérieur d'un bloc, et le vocabulaire de l'offre.
+- N'invente rien.
+- Si rien ne mérite d'être changé, laisse la partie CV vide.
+
+### CV en markdown
+
 - Remets le CV au format ci-dessous sans perdre aucune information.
 - Garde les coordonnées, les diplômes et les dates.
 - Mets en premier ce qui colle au poste et adapte la ligne d'accroche.

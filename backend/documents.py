@@ -151,6 +151,15 @@ def texte_et_deplacement(operandes: list, operateur: bytes, police) -> tuple[str
     return texte, deplacement
 
 
+def couleur_rgb(valeurs: list[float]) -> tuple:
+    if len(valeurs) == 1:
+        return (valeurs[0],) * 3
+    if len(valeurs) == 4:
+        c, m, j, k = valeurs
+        return ((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - j) * (1 - k))
+    return tuple(valeurs)
+
+
 def nouveau_suivi() -> dict:
     return {"operations": 0, "chemin": set(), "polices": {}}
 
@@ -165,7 +174,17 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
                 suivi["polices"][cle] = None
         return suivi["polices"][cle]
 
-    etat = {"nom": None, "fs": 0.0, "tc": 0.0, "tw": 0.0, "tz": 1.0, "tl": 0.0}
+    def est_gras(nom):
+        cle = (id(ressources), nom, "gras")
+        if cle not in suivi["polices"]:
+            try:
+                base = str(ressources["/Font"][nom].get_object().get("/BaseFont", "")).lower()
+            except Exception:
+                base = ""
+            suivi["polices"][cle] = any(mot in base for mot in ("bold", "black", "heavy"))
+        return suivi["polices"][cle]
+
+    etat = {"nom": None, "fs": 0.0, "tc": 0.0, "tw": 0.0, "tz": 1.0, "tl": 0.0, "gras": False, "couleur": (0.0, 0.0, 0.0)}
     pile = []
     tm = tlm = IDENTITE
 
@@ -189,6 +208,11 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
                 tm = tlm = IDENTITE
             elif operateur == b"Tf":
                 etat["nom"], etat["fs"] = operandes[0], float(operandes[1])
+                etat["gras"] = est_gras(operandes[0])
+            elif operateur in (b"rg", b"g", b"k", b"sc", b"scn"):
+                valeurs = [float(v) for v in operandes if isinstance(v, (int, float))]
+                if len(valeurs) == len(operandes) and len(valeurs) in (1, 3, 4):
+                    etat["couleur"] = couleur_rgb(valeurs)
             elif operateur == b"Tc":
                 etat["tc"] = float(operandes[0])
             elif operateur == b"Tw":
@@ -222,6 +246,7 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
                         "flux": flux, "i": i, "texte": texte, "x": m[4], "y": m[5],
                         "droite": m[4] + tx * echelle_x, "taille": etat["fs"] * echelle_y,
                         "tc": etat["tc"] * etat["tz"] * echelle_x,
+                        "couleur": etat["couleur"], "gras": etat["gras"],
                     })
                 tm = produit((1.0, 0.0, 0.0, 1.0, tx, 0.0), tm)
             elif operateur == b"Do" and profondeur < PROFONDEUR_MAX:
@@ -269,19 +294,30 @@ def normaliser_espacement(texte: str) -> str:
     return "\n".join(lignes)
 
 
+def dominant(segments: list[dict], cle: str):
+    compte = Counter()
+    for s in segments:
+        compte[s[cle]] += len(s["texte"].strip())
+    return max(compte, key=compte.get)
+
+
+def fabriquer_ligne(y: float, segments: list[dict]) -> dict:
+    segments = sorted(segments, key=lambda s: s["x"])
+    return {
+        "y": y, "segments": segments, "x": segments[0]["x"], "droite": max(s["droite"] for s in segments),
+        "texte": texte_de_ligne(segments), "taille": dominant(segments, "taille"),
+        "couleur": dominant(segments, "couleur"), "gras": dominant(segments, "gras"),
+    }
+
+
 def regrouper_lignes(segments: list[dict]) -> list[dict]:
-    lignes = []
+    groupes = []
     for s in sorted(segments, key=lambda s: (-s["y"], s["x"])):
-        if lignes and abs(lignes[-1]["y"] - s["y"]) <= 0.3 * s["taille"]:
-            lignes[-1]["segments"].append(s)
+        if groupes and abs(groupes[-1][0] - s["y"]) <= 0.3 * s["taille"]:
+            groupes[-1][1].append(s)
         else:
-            lignes.append({"y": s["y"], "segments": [s]})
-    for l in lignes:
-        l["segments"].sort(key=lambda s: s["x"])
-        l["x"] = l["segments"][0]["x"]
-        l["droite"] = max(s["droite"] for s in l["segments"])
-        l["texte"] = texte_de_ligne(l["segments"])
-    return lignes
+            groupes.append((s["y"], [s]))
+    return [fabriquer_ligne(y, segs) for y, segs in groupes]
 
 
 def mode(valeurs: list[float], decimales: int) -> float:
@@ -472,6 +508,294 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
     sortie = io.BytesIO()
     ecrivain.write(sortie)
     return sortie.getvalue()
+
+
+PAGES_CV_MAX = 3
+REDUCTION_CV_MIN = 0.7
+
+
+def espaces_simples(texte: str) -> str:
+    return re.sub(r"\s+", " ", texte).strip()
+
+
+def lignes_de_colonnes(segments: list[dict]) -> list[dict]:
+    lignes = []
+    for ligne_brute in regrouper_lignes(segments):
+        morceaux = [[ligne_brute["segments"][0]]]
+        for a, b in zip(ligne_brute["segments"], ligne_brute["segments"][1:]):
+            if b["x"] - a["droite"] > 2 * max(a["taille"], b["taille"]):
+                morceaux.append([b])
+            else:
+                morceaux[-1].append(b)
+        lignes += [fabriquer_ligne(ligne_brute["y"], m) for m in morceaux]
+    return lignes
+
+
+def meme_couleur(a: tuple, b: tuple) -> bool:
+    return all(abs(x - y) <= 0.02 for x, y in zip(a, b))
+
+
+def compatible_avec(bloc: dict, l: dict) -> bool:
+    derniere = bloc["lignes"][-1]
+    ecart = derniere["y"] - l["y"]
+    if ecart < 0.6 * l["taille"] or abs(l["taille"] - bloc["taille"]) > 0.3 or not meme_couleur(l["couleur"], bloc["couleur"]) or l["gras"] != bloc["lignes"][0]["gras"]:
+        return False
+    if not (
+        abs(l["x"] - derniere["x"]) <= 2
+        or abs((l["x"] + l["droite"]) - (derniere["x"] + derniere["droite"])) <= 4
+        or abs(l["droite"] - derniere["droite"]) <= 2
+    ):
+        return False
+    if len(bloc["lignes"]) >= 2:
+        return abs(ecart - bloc["interligne"]) <= 0.15 * bloc["interligne"]
+    return ecart <= 2.2 * l["taille"]
+
+
+def alignement_du_bloc(lignes: list[dict]) -> str:
+    if len(lignes) < 2:
+        return "L"
+    if all(abs(l["x"] - lignes[0]["x"]) <= 2 for l in lignes):
+        droite = max(l["droite"] for l in lignes)
+        if len(lignes) >= 3 and all(abs(l["droite"] - droite) <= 1.5 for l in lignes[:-1]):
+            return "J"
+        return "L"
+    if all(abs((l["x"] + l["droite"]) - (lignes[0]["x"] + lignes[0]["droite"])) <= 4 for l in lignes):
+        return "C"
+    if all(abs(l["droite"] - lignes[0]["droite"]) <= 2 for l in lignes):
+        return "R"
+    return "L"
+
+
+def construire_blocs(lignes: list[dict], page: int) -> list[dict]:
+    blocs = []
+    for l in sorted(lignes, key=lambda l: (-l["y"], l["x"])):
+        candidats = [(b["lignes"][-1]["y"] - l["y"], n) for n, b in enumerate(blocs) if compatible_avec(b, l)]
+        if candidats:
+            ecart, n = min(candidats)
+            blocs[n]["lignes"].append(l)
+            if len(blocs[n]["lignes"]) == 2:
+                blocs[n]["interligne"] = ecart
+        else:
+            blocs.append({"lignes": [l], "taille": l["taille"], "couleur": l["couleur"], "interligne": 1.2 * l["taille"], "page": page})
+    for b in blocs:
+        lignes_b = b["lignes"]
+        segments = [s for l in lignes_b for s in l["segments"]]
+        b.update(
+            texte=texte_du_bloc(lignes_b), x=min(l["x"] for l in lignes_b), y=lignes_b[0]["y"],
+            largeur=max(l["droite"] for l in lignes_b) - min(l["x"] for l in lignes_b),
+            gras=dominant(segments, "gras"), alignement=alignement_du_bloc(lignes_b),
+            tc=mode([s["tc"] for s in segments], 2),
+        )
+    return blocs
+
+
+def texte_du_bloc(lignes: list[dict]) -> str:
+    return espaces_simples(normaliser_espacement(" ".join(l["texte"] for l in lignes)))
+
+
+def analyser_cv(modele: bytes) -> dict | None:
+    lecteur = PdfReader(io.BytesIO(modele))
+    if lecteur.is_encrypted or not 1 <= len(lecteur.pages) <= PAGES_CV_MAX:
+        return None
+    ecrivain = PdfWriter()
+    for page in lecteur.pages:
+        ecrivain.add_page(page)
+    suivi = nouveau_suivi()
+    pages, blocs, formes_vues = [], [], set()
+    for numero, page in enumerate(ecrivain.pages):
+        if page.get("/Rotate", 0) % 360 or abs(float(page.mediabox.left)) > 0.01 or abs(float(page.mediabox.bottom)) > 0.01:
+            return None
+        segments, formes, contenu = [], {}, None
+        brut = page.get_contents()
+        if brut is not None:
+            contenu = ContentStream(brut, ecrivain, "bytes")
+            ressources = page.get("/Resources")
+            parcourir(contenu, ressources.get_object() if ressources is not None else {}, IDENTITE, ecrivain, segments, formes, suivi)
+        if formes_vues & set(formes):
+            return None
+        formes_vues |= set(formes)
+        lignes = lignes_de_colonnes(segments)
+        pages.append({
+            "page": page, "contenu": contenu, "formes": formes, "lignes": lignes,
+            "largeur": float(page.mediabox.width), "hauteur": float(page.mediabox.height),
+        })
+        blocs += construire_blocs(lignes, numero)
+    if len(blocs) < 2:
+        return None
+    for numero in range(len(pages)):
+        xs = sorted({round(b["x"], 1) for b in blocs if b["page"] == numero})
+        colonnes, courante = {}, 0
+        for precedent, x in zip([None] + xs, xs):
+            if precedent is not None and x - precedent > 30:
+                courante += 1
+            colonnes[x] = courante
+        for b in blocs:
+            if b["page"] == numero:
+                b["colonne"] = colonnes[round(b["x"], 1)]
+    blocs.sort(key=lambda b: (b["page"], b["colonne"], -round(b["y"], 1), b["x"]))
+    for n, b in enumerate(blocs, 1):
+        b["id"] = f"B{n}"
+    return {"ecrivain": ecrivain, "pages": pages, "blocs": blocs}
+
+
+def textes_des_blocs(modele: bytes) -> list[str] | None:
+    try:
+        analyse = analyser_cv(modele)
+    except Exception as e:
+        journal.warning("Détection des blocs du CV impossible (%s)", type(e).__name__)
+        return None
+    return [b["texte"] for b in analyse["blocs"]] if analyse else None
+
+
+def ligne_possible_sous(bloc: dict, lignes_page: list[dict]) -> bool:
+    derniere = bloc["lignes"][-1]["y"]
+    nouvelle = derniere - bloc["interligne"]
+    if nouvelle < 10 + 0.3 * bloc["taille"]:
+        return False
+    for l in lignes_page:
+        if any(l is b for b in bloc["lignes"]) or l["y"] >= derniere - 0.1:
+            continue
+        if l["x"] < bloc["x"] + bloc["largeur"] and l["droite"] > bloc["x"] and l["y"] + 0.8 * l["taille"] > nouvelle - 0.25 * bloc["taille"]:
+            return False
+    return True
+
+
+def regler_police(pdf: FPDF, bloc: dict, taille: float) -> None:
+    pdf.set_font("Helvetica", "B" if bloc["gras"] else "", taille)
+    pdf.set_char_spacing(bloc["tc"] * taille / bloc["taille"])
+
+
+def lignes_ecrites(pdf: FPDF, bloc: dict, texte: str, taille: float) -> list[str]:
+    regler_police(pdf, bloc, taille)
+    if not texte.strip():
+        return []
+    pas = bloc["interligne"] * taille / bloc["taille"]
+    return pdf.multi_cell(bloc["largeur"], pas, compatible(texte), align=bloc["alignement"], dry_run=True, output="LINES")
+
+
+def taille_du_bloc(pdf: FPDF, bloc: dict, texte: str, lignes_page: list[dict]) -> float | None:
+    autorisees = len(bloc["lignes"]) + (1 if ligne_possible_sous(bloc, lignes_page) else 0)
+    taille = bloc["taille"]
+    while taille >= REDUCTION_CV_MIN * bloc["taille"] - 0.01:
+        if len(lignes_ecrites(pdf, bloc, texte, taille)) <= autorisees:
+            return taille
+        taille -= 0.25
+    return None
+
+
+def dessiner_bloc(pdf: FPDF, hauteur: float, bloc: dict, texte: str, taille: float) -> None:
+    if not texte.strip():
+        return
+    regler_police(pdf, bloc, taille)
+    pas = bloc["interligne"] * taille / bloc["taille"]
+    r, g, b = (round(max(0.0, min(1.0, v)) * 255) for v in bloc["couleur"])
+    pdf.set_text_color(r, g, b)
+    pdf.set_xy(bloc["x"], hauteur - bloc["y"] - 0.5 * pas - 0.3 * taille)
+    pdf.multi_cell(bloc["largeur"], pas, compatible(texte), align=bloc["alignement"], new_x="LEFT", new_y="NEXT")
+
+
+def texte_normalise(lecteur: PdfReader) -> str:
+    return " " + " ".join(mots(normaliser_espacement("\n".join(p.extract_text() or "" for p in lecteur.pages)))) + " "
+
+
+def cv_sur_modele(modele: bytes, lignes_cv: list[str]) -> tuple[bytes, list[str]] | None:
+    analyse = analyser_cv(modele)
+    if analyse is None or len(lignes_cv) != len(analyse["blocs"]):
+        return None
+    blocs, pages, ecrivain = analyse["blocs"], analyse["pages"], analyse["ecrivain"]
+    effectives = [b["texte"] for b in blocs]
+    mesure = FPDF(unit="pt", format="A4")
+    mesure.core_fonts_encoding = "cp1252"
+    mesure.add_page()
+    mesure.c_margin = 0
+    mesure.set_auto_page_break(False)
+    retenus = []
+    for n, (b, nouveau) in enumerate(zip(blocs, lignes_cv)):
+        nouveau = espaces_simples(nouveau)
+        if nouveau == b["texte"]:
+            continue
+        try:
+            taille = taille_du_bloc(mesure, b, nouveau, pages[b["page"]]["lignes"])
+            if taille is not None:
+                dessiner_bloc(mesure, pages[b["page"]]["hauteur"], b, nouveau, taille)
+        except Exception:
+            taille = None
+        if taille is not None:
+            retenus.append((b, nouveau, taille))
+            effectives[n] = nouveau
+    if not retenus:
+        return modele, effectives
+    retirer = {}
+    for b, _, _ in retenus:
+        for l in b["lignes"]:
+            for s in l["segments"]:
+                retirer.setdefault(id(s["flux"]), set()).add(s["i"])
+    pages_touchees = {b["page"] for b, _, _ in retenus}
+    for numero in pages_touchees:
+        p = pages[numero]
+        for flux in [p["contenu"]] + [f for _, f in p["formes"].values()]:
+            if id(flux) in retirer:
+                retirer_operations(flux, retirer[id(flux)])
+        for objet, flux in p["formes"].values():
+            if id(flux) in retirer:
+                objet.set_data(flux.get_data())
+        p["page"].replace_contents(p["contenu"])
+    tampon = io.BytesIO()
+    ecrivain.write(tampon)
+    restant = texte_normalise(PdfReader(tampon))
+    avant = texte_normalise(PdfReader(io.BytesIO(modele)))
+    lignes_retirees = [mots(l["texte"]) for b, _, _ in retenus for l in b["lignes"]]
+    retire = " " + " ".join(" ".join(m) + " " for m in lignes_retirees)
+    for m in lignes_retirees:
+        if len(m) >= 6:
+            if any(" " + " ".join(m[k:k + 6]) + " " in restant for k in range(len(m) - 5)):
+                return None
+        elif m:
+            phrase = " " + " ".join(m) + " "
+            if restant.count(phrase) > avant.count(phrase) - retire.count(phrase):
+                return None
+    surcouche = FPDF(unit="pt", format="A4")
+    surcouche.core_fonts_encoding = "cp1252"
+    surcouche.set_auto_page_break(False)
+    surcouche.set_margins(0, 0, 0)
+    surcouche.c_margin = 0
+    for numero, p in enumerate(pages):
+        surcouche.add_page(format=(p["largeur"], p["hauteur"]))
+        for b, nouveau, taille in retenus:
+            if b["page"] == numero:
+                dessiner_bloc(surcouche, p["hauteur"], b, nouveau, taille)
+    lecteur_surcouche = PdfReader(io.BytesIO(bytes(surcouche.output())))
+    for numero in pages_touchees:
+        ecrivain.pages[numero].merge_page(lecteur_surcouche.pages[numero])
+    sortie = io.BytesIO()
+    ecrivain.write(sortie)
+    return sortie.getvalue(), effectives
+
+
+def cv_depuis_blocs(originaux: list[str], brut_cv: str, final: bool) -> str:
+    remplacements = {}
+    for l in brut_cv.split("\n"):
+        trouve = re.match(r"^B(\d+):\s*(.*)$", l.strip())
+        if trouve and 1 <= int(trouve[1]) <= len(originaux) and trouve[2].strip():
+            remplacements[int(trouve[1])] = espaces_simples(trouve[2])
+    if not remplacements and brut_cv.strip() and not any(re.match(r"^B\d+:", l.strip()) for l in brut_cv.split("\n")):
+        return brut_cv
+    if not remplacements and not final:
+        return ""
+    return "\n".join(remplacements.get(n, t) for n, t in enumerate(originaux, 1))
+
+
+def pdf_cv_adapte(texte: str, modele: bytes | None = None) -> bytes:
+    if modele:
+        try:
+            resultat = cv_sur_modele(modele, texte.replace("\r\n", "\n").split("\n"))
+        except Exception as e:
+            journal.warning("CV sur le modèle PDF impossible (%s), repli sur le PDF simple", type(e).__name__)
+        else:
+            if resultat is not None:
+                return resultat[0]
+            journal.warning("Modèle de CV non exploitable, repli sur le PDF simple")
+    return pdf_cv(texte)
 
 
 def pdf_lettre(texte: str, modele: bytes | None = None, entreprise: str = "", lieu: str = "") -> bytes:

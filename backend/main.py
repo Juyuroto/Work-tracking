@@ -1,5 +1,7 @@
+import hashlib
 import io
 import os
+import re
 import smtplib
 import tempfile
 import uuid
@@ -269,6 +271,40 @@ def chemin_cv() -> str:
     return chemin_pdf("cv")
 
 
+def lire_modele_cv() -> Optional[bytes]:
+    try:
+        with open(chemin_cv(), "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def modele_cv_perime(modele: bytes, entree: dict) -> bool:
+    return bool(entree.get("cv_hash")) and entree["cv_hash"] != hashlib.sha256(modele).hexdigest()
+
+
+def ajuster_cv(identifiant: str) -> None:
+    modele = lire_modele_cv()
+    lettre = stockage.lire("lettres.json").get(identifiant, {})
+    cv = lettre.get("cv", "")
+    if not modele or lettre.get("statut") != "prete" or not cv.strip() or modele_cv_perime(modele, lettre):
+        return
+    try:
+        resultat = documents.cv_sur_modele(modele, cv.split("\n"))
+    except Exception:
+        return
+    if resultat is None or "\n".join(resultat[1]) == cv:
+        return
+    corrige = "\n".join(resultat[1])
+
+    def action(lettres):
+        entree = lettres.get(identifiant)
+        if entree and entree.get("statut") == "prete" and entree.get("cv") == cv:
+            entree["cv"] = corrige
+
+    stockage.modifier("lettres.json", action)
+
+
 def vue_profil() -> dict:
     profil = stockage.lire("profil.json")
     return {
@@ -327,6 +363,10 @@ def enregistrer_pdf(prefixe: str, defaut: str, nom: str, contenu: bytes) -> dict
         extrait = documents.normaliser_espacement("\n".join(page.extract_text() or "" for page in pages)).strip()
     except Exception:
         raise HTTPException(status_code=400, detail="PDF illisible")
+    if prefixe == "cv":
+        textes = documents.textes_des_blocs(contenu)
+        if textes:
+            extrait = "\n".join(textes)
     os.makedirs(stockage.dossier_donnees(), exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=stockage.dossier_donnees(), delete=False, suffix=".tmp") as f:
         f.write(contenu)
@@ -441,7 +481,9 @@ def modifier_lettre(identifiant: str, entree: LettreEntree):
         lettre.update(statut="prete", lettre=entree.lettre, cv=entree.cv, erreur="", maj_le=maintenant())
         return vue_lettre(lettre)
 
-    return stockage.modifier("lettres.json", action)
+    stockage.modifier("lettres.json", action)
+    ajuster_cv(identifiant)
+    return vue_lettre(stockage.lire("lettres.json").get(identifiant))
 
 
 def pdf_reponse(contenu: bytes, nom: str) -> Response:
@@ -464,12 +506,18 @@ def pdf_lettre_offre(identifiant: str) -> tuple[bytes, str]:
 
 def pdf_cv_offre(identifiant: str) -> tuple[bytes, str]:
     offre = trouver_offre(identifiant)
-    texte = stockage.lire("lettres.json").get(identifiant, {}).get("cv", "")
+    entree = stockage.lire("lettres.json").get(identifiant, {})
+    texte = entree.get("cv", "")
     if not texte.strip():
         raise HTTPException(status_code=404, detail="Aucun CV adapté pour cette offre")
     nom_profil = stockage.lire("profil.json")["nom"] or "CV"
     nom = documents.nettoyer_nom(f"CV - {nom_profil} - {offre['entreprise']}", "CV") + ".pdf"
-    return documents.pdf_cv(texte), nom
+    modele = lire_modele_cv()
+    if modele and modele_cv_perime(modele, entree):
+        if entree.get("cv_blocs") and texte == "\n".join(entree["cv_blocs"]):
+            return modele, nom
+        modele = None
+    return documents.pdf_cv_adapte(texte, modele), nom
 
 
 @app.get("/api/offres/{identifiant}/lettre.pdf")
@@ -570,6 +618,13 @@ def prendre_demande_lettre():
                 continue
             entree = lettres[identifiant]
             entree.update(statut="en_cours", jeton=uuid.uuid4().hex, maj_le=maintenant(), commencee_le=maintenant())
+            modele = lire_modele_cv()
+            textes = documents.textes_des_blocs(modele) if modele else None
+            if textes:
+                entree.update(cv_blocs=textes, cv_modele="\n".join(textes), cv_hash=hashlib.sha256(modele).hexdigest())
+            else:
+                entree.pop("cv_blocs", None)
+                entree.pop("cv_hash", None)
             offre = offres[identifiant]
             return {
                 "demandee": True,
@@ -579,7 +634,7 @@ def prendre_demande_lettre():
                 "nom": profil["nom"],
                 "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "teletravail", "description", "url")},
                 "lettre_modele": entree["lettre_modele"],
-                "cv_modele": entree["cv_modele"],
+                "cv_modele": "\n".join(f"B{n}: {t}" for n, t in enumerate(textes, 1)) if textes else entree["cv_modele"],
             }
         return {"demandee": False}
 
@@ -594,6 +649,8 @@ def enregistrer_lettre_agent(offre_id: str, entree: AgentLettreEntree):
             raise HTTPException(status_code=409, detail="Demande remplacée ou supprimée")
         if entree.brut or entree.statut == "prete":
             lettre["lettre"], lettre["cv"] = documents.decouper(entree.brut)
+            if lettre.get("cv_blocs"):
+                lettre["cv"] = documents.cv_depuis_blocs(lettre["cv_blocs"], lettre["cv"], entree.statut == "prete")
         lettre["statut"] = entree.statut
         lettre["erreur"] = entree.erreur
         if entree.statut == "prete" and not lettre["lettre"]:
@@ -603,6 +660,8 @@ def enregistrer_lettre_agent(offre_id: str, entree: AgentLettreEntree):
         return lettre["statut"] == "prete" and lettre["cv"]
 
     cv = stockage.modifier("lettres.json", action)
+    if entree.statut == "prete":
+        ajuster_cv(offre_id)
     premiere = cv.split("\n", 1)[0] if cv else ""
     if premiere.startswith("# ") and premiere[2:].strip():
         nom = premiere[2:].strip()[:200]

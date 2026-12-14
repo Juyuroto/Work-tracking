@@ -767,6 +767,224 @@ class TestEspacement(Base):
             self.assertIsNone(documents.pdf_sur_modele(lettre_courte(), pdf_modele_glyphes(), "Zeta", "Lyon"))
 
 
+def pdf_cv_canva(etroit=False, entreprise="Acme"):
+    pdf = FPDF(unit="mm", format="A4")
+    pdf.core_fonts_encoding = "cp1252"
+    pdf.set_auto_page_break(False)
+    pdf.set_margins(0, 0, 0)
+    pdf.c_margin = 0
+    def bande():
+        pdf.set_fill_color(30, 90, 200)
+        pdf.rect(0, 0, 65, 297, "F")
+    def bloc(x, y, w, texte, taille=10, gras=False, couleur=(0, 0, 0), pas=5, align="L"):
+        pdf.set_font("Helvetica", "B" if gras else "", taille)
+        pdf.set_text_color(*couleur)
+        pdf.set_xy(x, y)
+        pdf.multi_cell(w, pas, texte, align=align)
+    pdf.add_page()
+    bande()
+    blanc = (255, 255, 255)
+    bloc(8, 20, 50, "CONTACT", 11, True, blanc, 6)
+    bloc(8, 28, 50, "alain@exemple.fr", 9, False, blanc, 4.5)
+    bloc(8, 34, 50, "06 12 34 56 78", 9, False, blanc, 4.5)
+    bloc(8, 50, 50, "COMPETENCES", 11, True, blanc, 6)
+    bloc(8, 58, 50, "Python, FastAPI, SQL, Docker, Linux et reseaux", 9, False, blanc, 4.5)
+    bloc(75, 15, 120, "ALAIN CORAZZINI", 24, True, (20, 20, 20), 10)
+    bloc(75, 30, 120, "Etudiant en troisieme annee de Bachelor informatique, je recherche un stage de six mois en developpement web pour mettre en pratique mes competences.", 11, False, (60, 60, 60), 5.5)
+    bloc(75, 55, 120, "EXPERIENCES", 13, True, (30, 90, 200), 6)
+    bloc(75, 65, 120, "Stagiaire developpeur - " + entreprise + " - 2024", 10, True, (0, 0, 0), 5)
+    bloc(75, 72, 120, "Developpement d'une application interne avec Python et FastAPI, mise en place des tests et de l'integration continue pour toute l'equipe.", 10, False, (0, 0, 0), 5)
+    bloc(75, 90, 120, "Projet - Work tracking - 2025", 10, True, (0, 0, 0), 5)
+    bloc(75, 97, 120, "Application de suivi de stage avec un agent Claude qui adapte les lettres de motivation.", 10, False, (0, 0, 0), 5)
+    pdf.set_fill_color(30, 90, 200)
+    pdf.rect(0, 285, 210, 12, "F")
+    pdf.add_page()
+    bande()
+    bloc(8, 20, 50, "LANGUES", 11, True, blanc, 6)
+    bloc(8, 28, 50, "Francais, anglais", 9, False, blanc, 4.5)
+    bloc(75, 15, 120, "FORMATION", 13, True, (30, 90, 200), 6)
+    bloc(75, 25, 120, "2022 - 2025 Bachelor informatique, Ecole du Numerique", 10, True, (0, 0, 0), 5)
+    bloc(75, 32, 120, "Specialisation developpement et cybersecurite, projets en equipe.", 10, False, (0, 0, 0), 5)
+    if etroit:
+        bloc(75, 60, 3, "|", 10, False, (0, 0, 0), 5)
+    return bytes(pdf.output())
+
+
+def rectangles(contenu):
+    total = 0
+    for page in PdfReader(BytesIO(contenu)).pages:
+        ops = [op for _, op in ContentStream(page.get_contents(), None).operations]
+        total += sum(1 for i, op in enumerate(ops) if op == b"re" and (i + 1 >= len(ops) or ops[i + 1] != b"W"))
+    return total
+
+
+def texte_pages(contenu):
+    return [p.extract_text() for p in PdfReader(BytesIO(contenu)).pages]
+
+
+class TestCvSurModele(Base):
+    def setUp(self):
+        super().setUp()
+        self.modele = pdf_cv_canva()
+        self.blocs = documents.analyser_cv(self.modele)["blocs"]
+        self.textes = [b["texte"] for b in self.blocs]
+
+    def lignes(self, **remplacements):
+        lignes = list(self.textes)
+        for numero, texte in remplacements.items():
+            lignes[int(numero[1:]) - 1] = texte
+        return lignes
+
+    def test_blocs_detectes_et_ids_stables(self):
+        self.assertEqual([b["id"] for b in self.blocs], [f"B{n}" for n in range(1, len(self.blocs) + 1)])
+        self.assertEqual(len(self.blocs), 16)
+        self.assertEqual(self.textes[0], "CONTACT")
+        self.assertEqual(self.textes[1], "alain@exemple.fr 06 12 34 56 78")
+        self.assertEqual(self.textes[4], "ALAIN CORAZZINI")
+        self.assertEqual(self.textes[7], "Stagiaire developpeur - Acme - 2024")
+        self.assertEqual(self.textes, documents.textes_des_blocs(self.modele))
+        self.assertEqual([b["page"] for b in self.blocs].count(1), 5)
+        contact = self.blocs[0]
+        self.assertEqual((contact["couleur"], contact["gras"], contact["taille"]), ((1.0, 1.0, 1.0), True, 11.0))
+        self.assertFalse(self.blocs[8]["gras"])
+
+    def test_bloc_modifie_design_conserve(self):
+        nouveau = "Conception d'une API FastAPI pour Zeta, tests automatises et deploiement continu."
+        sortie, effectives = documents.cv_sur_modele(self.modele, self.lignes(B9=nouveau, B2="alain@zeta.fr"))
+        texte = texte_pages(sortie)[0]
+        self.assertIn(nouveau.split(",")[0], texte)
+        self.assertIn("alain@zeta.fr", texte)
+        for ancien in ("Developpement d'une application", "alain@exemple.fr"):
+            self.assertNotIn(ancien, texte)
+        for intact in ("ALAIN CORAZZINI", "EXPERIENCES", "Stagiaire developpeur", "Projet - Work tracking", "CONTACT"):
+            self.assertIn(intact, texte)
+        self.assertEqual(len(texte_pages(sortie)), 2)
+        apres = documents.analyser_cv(sortie)["blocs"]
+        courriel = next(b for b in apres if "alain@zeta.fr" in b["texte"])
+        self.assertEqual((courriel["couleur"], courriel["taille"], courriel["gras"]), ((1.0, 1.0, 1.0), 9.0, False))
+        self.assertEqual(effectives[8], nouveau)
+        self.assertEqual(effectives[0], "CONTACT")
+        self.assertEqual(rectangles(sortie), rectangles(self.modele))
+        self.assertGreater(rectangles(sortie), 0)
+
+    def test_bloc_inchange_pdf_identique(self):
+        sortie, effectives = documents.cv_sur_modele(self.modele, self.lignes())
+        self.assertEqual(sortie, self.modele)
+        self.assertEqual(effectives, self.textes)
+
+    def test_bloc_trop_long_garde_l_original(self):
+        trop_long = "Un texte volontairement beaucoup trop long pour la boite d'origine. " * 8
+        sortie, effectives = documents.cv_sur_modele(self.modele, self.lignes(B11=trop_long, B9="Nouvelle ligne courte pour Zeta."))
+        self.assertEqual(effectives[10], self.textes[10])
+        self.assertEqual(effectives[8], "Nouvelle ligne courte pour Zeta.")
+        texte = texte_pages(sortie)[0]
+        self.assertIn(self.textes[10].split(" qui ")[0], texte)
+        self.assertNotIn("volontairement", texte)
+
+    def test_nombre_de_lignes_different_repli(self):
+        self.assertIsNone(documents.cv_sur_modele(self.modele, self.lignes()[:-1]))
+        markdown = "# Alain\n## Études\n- Master"
+        sortie = documents.pdf_cv_adapte(markdown, self.modele)
+        self.assertEqual(sortie[:5], b"%PDF-")
+        self.assertIn("Alain", texte_pages(sortie)[0])
+        self.assertNotIn("CONTACT", texte_pages(sortie)[0])
+
+    def test_ids_inconnus_ou_doubles(self):
+        originaux = ["a", "b", "c"]
+        self.assertEqual(documents.cv_depuis_blocs(originaux, "B99: x", True), "a\nb\nc")
+        self.assertEqual(documents.cv_depuis_blocs(originaux, "B99: x\nde la prose", True), "a\nb\nc")
+        self.assertEqual(documents.cv_depuis_blocs(originaux, "B2: premier\nB2: dernier", True), "a\ndernier\nc")
+        self.assertEqual(documents.cv_depuis_blocs(originaux, "# Markdown\n- puce", True), "# Markdown\n- puce")
+
+    def test_titre_court_fuite_detectee(self):
+        with mock.patch.object(documents, "retirer_operations"):
+            self.assertIsNone(documents.cv_sur_modele(self.modele, self.lignes(B7="PARCOURS")))
+        sortie, _ = documents.cv_sur_modele(self.modele, self.lignes(B7="PARCOURS"))
+        self.assertIn("PARCOURS", texte_pages(sortie)[0])
+
+    def test_bloc_etroit_garde_l_original_et_le_reste_est_reecrit(self):
+        modele = pdf_cv_canva(etroit=True)
+        textes = documents.textes_des_blocs(modele)
+        self.assertEqual(len(textes), 17)
+        lignes = list(textes)
+        lignes[textes.index("|")] = "un texte plus large"
+        lignes[8] = "Nouvelle ligne courte pour Zeta."
+        sortie, effectives = documents.cv_sur_modele(modele, lignes)
+        self.assertEqual(effectives[textes.index("|")], "|")
+        self.assertEqual(effectives[8], "Nouvelle ligne courte pour Zeta.")
+        self.assertIn("Nouvelle ligne courte pour Zeta.", texte_pages(sortie)[0])
+        self.assertNotIn("un texte plus large", "".join(texte_pages(sortie)))
+
+    def test_cv_remplace_apres_la_demande_repli(self):
+        identifiant = main.ajouter_offre(OffreManuelle(**offre(entreprise="Zeta")))["id"]
+        asyncio.run(main.envoyer_cv(FausseRequete(self.modele), "cv.pdf"))
+        main.demander_lettre(identifiant)
+        demande = main.prendre_demande_lettre()
+        autre = pdf_cv_canva(entreprise="Beta")
+        self.assertNotEqual(autre, self.modele)
+        brut = "=== LETTRE ===\nBonjour\n=== CV ===\nB6: Etudiant en Bachelor, je cherche un stage chez Zeta."
+        asyncio.run(main.envoyer_cv(FausseRequete(autre), "cv.pdf"))
+        main.enregistrer_lettre_agent(identifiant, AgentLettreEntree(jeton=demande["jeton"], brut=brut, statut="prete", erreur=""))
+        cv = stockage.lire("lettres.json")[identifiant]["cv"].split("\n")
+        self.assertEqual(len(cv), 16)
+        pdf = main.lire_cv_pdf(identifiant).body
+        self.assertEqual(texte_pages(pdf), texte_pages(documents.pdf_cv("\n".join(cv))))
+        self.assertNotIn("Beta", texte_pages(pdf)[0])
+        stockage.modifier("lettres.json", lambda l: l[identifiant].update(cv="\n".join(self.textes)))
+        self.assertEqual(main.lire_cv_pdf(identifiant).body, autre)
+
+    def test_fuite_detectee_repli(self):
+        with mock.patch.object(documents, "retirer_operations"):
+            self.assertIsNone(documents.cv_sur_modele(self.modele, self.lignes(B9="Nouvelle ligne courte pour Zeta.")))
+
+    def test_sans_pdf_le_markdown_fonctionne(self):
+        self.assertTrue(documents.pdf_cv_adapte("# Nom\n## Section\n- puce\ntexte").startswith(b"%PDF"))
+        self.assertIsNone(documents.textes_des_blocs(pdf_exemple("un seul bloc")))
+
+    def test_flux_complet_upload_demande_reception_apercu_envoi(self):
+        identifiant = main.ajouter_offre(OffreManuelle(**offre(entreprise="Zeta")))["id"]
+        res = asyncio.run(main.envoyer_cv(FausseRequete(self.modele), "cv.pdf"))
+        self.assertEqual(res["cv_modele"].split("\n"), self.textes)
+        main.demander_lettre(identifiant)
+        demande = main.prendre_demande_lettre()
+        lignes_demande = demande["cv_modele"].split("\n")
+        self.assertEqual(lignes_demande[0], "B1: CONTACT")
+        self.assertEqual(len(lignes_demande), 16)
+        trop_long = "Un texte volontairement beaucoup trop long pour la boite d'origine. " * 8
+        brut = "=== LETTRE ===\nBonjour\n=== CV ===\nB6: Etudiant en Bachelor, je cherche un stage chez Zeta.\nB11: " + trop_long
+        main.enregistrer_lettre_agent(identifiant, AgentLettreEntree(jeton=demande["jeton"], brut=brut, statut="prete", erreur=""))
+        cv = stockage.lire("lettres.json")[identifiant]["cv"].split("\n")
+        self.assertEqual(len(cv), 16)
+        self.assertEqual(cv[5], "Etudiant en Bachelor, je cherche un stage chez Zeta.")
+        self.assertEqual(cv[10], self.textes[10])
+        self.assertEqual(cv[0], "CONTACT")
+        apercu = main.lire_cv_pdf(identifiant).body
+        page = texte_pages(apercu)[0]
+        self.assertIn("je cherche un stage chez Zeta.", page)
+        self.assertNotIn("Etudiant en troisieme", page)
+        self.assertIn("EXPERIENCES", page)
+        with mock.patch.dict(os.environ, ENV_SMTP), mock.patch.object(documents, "envoyer_mail") as envoyer:
+            main.envoyer_candidature(identifiant, EnvoiEntree(a="rh@zeta.fr", objet="Candidature", corps="Bonjour", cv="adapte"))
+        self.assertEqual(texte_pages(envoyer.call_args.args[5][1][1]), texte_pages(apercu))
+
+    def test_reception_en_flux_et_edition_manuelle(self):
+        identifiant = main.ajouter_offre(OffreManuelle(**offre(entreprise="Zeta")))["id"]
+        asyncio.run(main.envoyer_cv(FausseRequete(self.modele), "cv.pdf"))
+        main.demander_lettre(identifiant)
+        demande = main.prendre_demande_lettre()
+        main.enregistrer_lettre_agent(identifiant, AgentLettreEntree(jeton=demande["jeton"], brut="=== LETTRE ===\nBon", statut="en_cours", erreur=""))
+        self.assertEqual(main.lire_lettre(identifiant)["cv"], "")
+        main.enregistrer_lettre_agent(identifiant, AgentLettreEntree(jeton=demande["jeton"], brut="=== LETTRE ===\nBonjour\n=== CV ===\nB3: COMPETENCES CLES", statut="en_cours", erreur=""))
+        self.assertEqual(main.lire_lettre(identifiant)["cv"].split("\n")[2], "COMPETENCES CLES")
+        main.enregistrer_lettre_agent(identifiant, AgentLettreEntree(jeton=demande["jeton"], brut="=== LETTRE ===\nBonjour\n=== CV ===\n", statut="prete", erreur=""))
+        self.assertEqual(main.lire_lettre(identifiant)["cv"].split("\n"), self.textes)
+        manuel = self.lignes(B6="Accroche modifiee a la main chez Zeta.")
+        main.modifier_lettre(identifiant, LettreEntree(lettre="Bonjour", cv="\n".join(manuel)))
+        self.assertIn("Accroche modifiee a la main", texte_pages(main.lire_cv_pdf(identifiant).body)[0])
+        main.modifier_lettre(identifiant, LettreEntree(lettre="Bonjour", cv="# Markdown\n- puce"))
+        self.assertNotIn("CONTACT", texte_pages(main.lire_cv_pdf(identifiant).body)[0])
+
+
 class TestLettreSurModele(Base):
     def test_texte_remplace_et_design_conserve(self):
         modele = pdf_modele_canva()
