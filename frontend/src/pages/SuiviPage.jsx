@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../services/api'
 import Button from '../components/Button'
+import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import CarteSuivi from '../components/suivi/CarteSuivi'
 import SuiviDialog from '../components/suivi/SuiviDialog'
 import { COLONNES, colonneDe } from '../components/suivi/colonnes'
+import { texteSuppression } from '../utils/format'
 import '../styles/SuiviPage.css'
 
 const RAFRAICHISSEMENT_MS = 30_000
@@ -17,6 +19,9 @@ export default function SuiviPage({ filtre = '' }) {
   const [erreur, setErreur] = useState('')
   const [colonne, setColonne] = useState('')
   const [selectionId, setSelectionId] = useState(null)
+  const [aSupprimer, setASupprimer] = useState(null)
+  const [erreurSuppression, setErreurSuppression] = useState('')
+  const titreRef = useRef(null)
   const [maintenant, setMaintenant] = useState(() => Date.now())
 
   const charger = useCallback(async (signal) => {
@@ -64,6 +69,22 @@ export default function SuiviPage({ filtre = '' }) {
     window.dispatchEvent(new Event('suivi-maj'))
   }, [charger])
 
+  const supprimer = async () => {
+    const { offre } = aSupprimer
+    setASupprimer(null)
+    try {
+      await api.deleteOffre(offre.id)
+    } catch (e) {
+      setErreurSuppression(e.message)
+      return
+    }
+    setErreurSuppression('')
+    setCandidatures((liste) => liste.filter((c) => c.offre.id !== offre.id))
+    setSelectionId(null)
+    window.dispatchEvent(new Event('suivi-maj'))
+    requestAnimationFrame(() => titreRef.current?.focus())
+  }
+
   let corps
   if (erreur && !candidatures) {
     corps = (
@@ -103,6 +124,7 @@ export default function SuiviPage({ filtre = '' }) {
                     candidature={c}
                     maintenant={maintenant}
                     onOuvrir={() => setSelectionId(c.offre.id)}
+                    onSupprimer={() => setASupprimer(c)}
                   />
                 ))}
               </ul>
@@ -117,10 +139,15 @@ export default function SuiviPage({ filtre = '' }) {
 
   return (
     <div className="suivi-page">
-      <h1 className="visually-hidden">Suivi des candidatures</h1>
+      <h1 className="visually-hidden" ref={titreRef} tabIndex={-1}>Suivi des candidatures</h1>
       {erreur && candidatures && (
         <p className="suivi-page__erreur" role="alert">
           {erreur} <Button variant="tertiary" small onClick={() => charger()}>Réessayer</Button>
+        </p>
+      )}
+      {erreurSuppression && (
+        <p className="suivi-page__erreur" role="alert">
+          {erreurSuppression}
         </p>
       )}
       <ul className="suivi-page__compteurs liste-reset" aria-live="polite" aria-label="Filtrer par étape">
@@ -151,6 +178,15 @@ export default function SuiviPage({ filtre = '' }) {
           candidature={selection}
           onClose={() => setSelectionId(null)}
           onVues={apresVues}
+          onSupprimer={() => setASupprimer(selection)}
+        />
+      )}
+      {aSupprimer && (
+        <ConfirmDialog
+          title="Supprimer définitivement ?"
+          text={texteSuppression(aSupprimer.offre)}
+          onConfirm={supprimer}
+          onCancel={() => setASupprimer(null)}
         />
       )}
     </div>

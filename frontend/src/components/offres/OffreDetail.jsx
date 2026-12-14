@@ -3,7 +3,7 @@ import Avatar from '../Avatar'
 import Button from '../Button'
 import ConfirmDialog from '../ConfirmDialog'
 import Field from '../Field'
-import { LIBELLES_STATUT, dateRelative, libelleTeletravail, libelleType } from '../../utils/format'
+import { LIBELLES_STATUT, dateRelative, libelleTeletravail, libelleType, texteSuppression } from '../../utils/format'
 import '../../styles/OffreDetail.css'
 
 export default function OffreDetail({ offre, enDialog, onStatut, onNotes, onSupprimer }) {
@@ -126,8 +126,8 @@ export default function OffreDetail({ offre, enDialog, onStatut, onNotes, onSupp
       </Button>
       {confirmer && (
         <ConfirmDialog
-          title="Supprimer l'offre ?"
-          text={`« ${offre.titre} » sera définitivement supprimée.`}
+          title="Supprimer définitivement ?"
+          text={texteSuppression(offre)}
           onConfirm={confirmerSuppression}
           onCancel={() => setConfirmer(false)}
         />

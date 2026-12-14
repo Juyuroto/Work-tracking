@@ -94,7 +94,7 @@ function Element({ item }) {
   )
 }
 
-export default function SuiviDialog({ candidature, onClose, onVues }) {
+export default function SuiviDialog({ candidature, onClose, onVues, onSupprimer }) {
   const { offre } = candidature
   const [detail, setDetail] = useState(null)
   const [erreur, setErreur] = useState('')
@@ -125,6 +125,9 @@ export default function SuiviDialog({ candidature, onClose, onVues }) {
       onClose={onClose}
       footer={
         <>
+          <Button variant="tertiary" danger icon="poubelle" onClick={onSupprimer}>
+            Supprimer
+          </Button>
           {offre.url && (
             <Button variant="tertiary" icon="externe" href={offre.url} externe>
               Voir l’annonce

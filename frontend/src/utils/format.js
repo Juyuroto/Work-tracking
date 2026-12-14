@@ -105,3 +105,6 @@ export function libelleDate(c, maintenant = Date.now()) {
       return `terminée ${ilYA(c.maj_le)}`.trim()
   }
 }
+
+export const texteSuppression = (offre) =>
+  `« ${offre.titre} » chez ${offre.entreprise} sera effacée avec sa lettre et son CV adaptés, son brouillon, l'historique des envois et les réponses reçues. Si la veille retrouve l'offre plus tard, elle reviendra comme une nouvelle offre.`

@@ -4,7 +4,7 @@ import { libelleDate } from '../../utils/format'
 import '../../styles/SuiviCarte.css'
 import { libelleAction } from './colonnes'
 
-export default function CarteSuivi({ candidature: c, maintenant, onOuvrir }) {
+export default function CarteSuivi({ candidature: c, maintenant, onOuvrir, onSupprimer }) {
   const { offre } = c
   const pluriel = c.reponses_non_lues > 1 ? 's' : ''
   return (
@@ -54,6 +54,15 @@ export default function CarteSuivi({ candidature: c, maintenant, onOuvrir }) {
             Voir l’annonce
           </Button>
         )}
+        <Button
+          small
+          variant="tertiary"
+          danger
+          icon="poubelle"
+          className="carte-suivi__supprimer"
+          onClick={onSupprimer}
+          aria-label={`Supprimer : ${offre.titre} chez ${offre.entreprise}`}
+        />
       </div>
     </li>
   )
