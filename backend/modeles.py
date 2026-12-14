@@ -3,7 +3,9 @@ from datetime import date
 from typing import Annotated, Any, Literal, Optional, Union
 from urllib.parse import urlsplit, urlunsplit
 
+from github import MESSAGE_INVALIDE, extraire_pseudo
 from pydantic import AfterValidator, BaseModel, Field, StrictBool, StrictInt, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
 TypeOffre = Literal["stage", "alternance"]
 Teletravail = Literal["", "non", "partiel", "total"]
@@ -152,6 +154,18 @@ Ligne200 = Annotated[texte(200), UneLigne]
 Lien200 = Annotated[texte(200), UneLigne, AfterValidator(verifier_url_ou_vide)]
 
 
+def verifier_github(valeur: str) -> str:
+    if valeur == "":
+        return valeur
+    try:
+        return "https://github.com/" + extraire_pseudo(valeur)
+    except ValueError:
+        raise PydanticCustomError("github_invalide", MESSAGE_INVALIDE)
+
+
+Github200 = Annotated[texte(200), UneLigne, AfterValidator(verifier_github)]
+
+
 class InfosCandidatEntree(BaseModel):
     email: Optional[Annotated[texte(200), UneLigne, AfterValidator(verifier_email)]] = None
     telephone: Optional[Ligne200] = None
@@ -161,6 +175,9 @@ class InfosCandidatEntree(BaseModel):
     pays: Optional[Ligne200] = None
     linkedin: Optional[Lien200] = None
     site: Optional[Lien200] = None
+    github: Optional[Github200] = None
+    competences: Optional[texte(3000)] = None
+    projets: Optional[texte(8000)] = None
     disponibilite: Optional[Ligne200] = None
     duree: Optional[Ligne200] = None
     permis: Optional[Ligne200] = None
@@ -168,6 +185,10 @@ class InfosCandidatEntree(BaseModel):
     pretentions: Optional[Ligne200] = None
     autorisation_travail: Optional[Ligne200] = None
     autres: Optional[texte(2000)] = None
+
+
+class GithubEntree(BaseModel):
+    github: texte(200, False)
 
 
 class ParametresEntree(BaseModel):

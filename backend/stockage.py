@@ -21,7 +21,7 @@ MAIL_RELANCE = (
 )
 
 INFOS_CANDIDAT = (
-    "email", "telephone", "adresse", "code_postal", "ville", "pays", "linkedin", "site",
+    "email", "telephone", "adresse", "code_postal", "ville", "pays", "linkedin", "site", "github", "competences", "projets",
     "disponibilite", "duree", "permis", "mobilite", "pretentions", "autorisation_travail", "autres",
 )
 

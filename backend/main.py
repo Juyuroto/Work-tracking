@@ -20,6 +20,7 @@ from pypdf import PdfReader
 
 import boite
 import documents
+import github
 import stockage
 from modeles import (
     AgentFormulaireEntree,
@@ -28,6 +29,7 @@ from modeles import (
     ChampsFormulaireEntree,
     ContactEntree,
     EnvoiEntree,
+    GithubEntree,
     LettreEntree,
     ProfilEntree,
     ValiderEntree,
@@ -214,6 +216,15 @@ def modifier_parametres(entree: ParametresEntree):
 
     stockage.modifier("parametres.json", action)
     return vue_parametres()
+
+
+@app.post("/api/parametres/github/projets")
+def projets_github(entree: GithubEntree):
+    try:
+        pseudo = github.extraire_pseudo(entree.github)
+    except ValueError:
+        raise HTTPException(status_code=422, detail=github.MESSAGE_INVALIDE)
+    return github.projets_depuis(pseudo)
 
 
 @app.get("/api/recherche")
@@ -866,7 +877,9 @@ def prendre_demande_lettre():
     expirer_lettres_orphelines()
     offres = {o["id"]: o for o in stockage.lire("offres.json")}
     profil = stockage.lire("profil.json")
-    modele_ia = stockage.lire("parametres.json")["modele_lettres"]
+    parametres_lettre = stockage.lire("parametres.json")
+    modele_ia = parametres_lettre["modele_lettres"]
+    infos = parametres_lettre.get("infos_candidat", {})
 
     def action(lettres):
         limite = datetime.now(timezone.utc) - DELAI_AGENT_MORT
@@ -898,6 +911,8 @@ def prendre_demande_lettre():
                 "nom": profil["nom"],
                 "modele_ia": modele_ia,
                 "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "teletravail", "description", "url", "notes")},
+                "competences": infos.get("competences", ""),
+                "projets": infos.get("projets", ""),
                 "lettre_modele": entree["lettre_modele"],
                 "cv_modele": "\n".join(f"B{n}: {t}" for n, t in enumerate(textes, 1)) if textes else entree["cv_modele"],
             }
