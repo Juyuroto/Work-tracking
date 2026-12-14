@@ -130,16 +130,24 @@ def texte_et_deplacement(operandes: list, operateur: bytes, police) -> tuple[str
         elements = [operandes[2]]
     else:
         elements = [operandes[0]]
-    texte, deplacement = "", 0.0
+    pieces, deplacement = [], 0.0
     for element in elements:
         if isinstance(element, (int, float)):
             deplacement -= float(element)
-            if element < -200 and not texte.endswith(" "):
-                texte += " "
+            if pieces:
+                pieces[-1][1] -= float(element)
         elif isinstance(element, str):
-            texte += element
+            pieces.append([element, 0.0])
         elif isinstance(element, bytes):
-            texte += "".join(police.get_unicode_characters(police.decode(element))) if police else element.decode("latin-1")
+            decode = "".join(police.get_unicode_characters(police.decode(element))) if police else element.decode("latin-1")
+            pieces.append([decode, 0.0])
+    isoles = len(pieces) >= 3 and sum(len(p[0]) <= 1 for p in pieces) * 2 > len(pieces)
+    seuil = 200 + (mediane([p[1] for p in pieces]) if isoles else 0)
+    texte = ""
+    for morceau, ecart in pieces:
+        texte += morceau
+        if ecart > seuil and not texte.endswith(" "):
+            texte += " "
     return texte, deplacement
 
 
@@ -239,6 +247,28 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
             continue
 
 
+def texte_de_ligne(segments: list[dict]) -> str:
+    taille = segments[0]["taille"]
+    ecarts = [b["x"] - a["droite"] for a, b in zip(segments, segments[1:])]
+    seuil = 0.1 * taille
+    if len(segments) >= 3 and sum(len(s["texte"].strip()) <= 1 for s in segments) * 2 > len(segments):
+        seuil = mediane(ecarts) + 0.2 * taille
+    texte = segments[0]["texte"].strip()
+    for ecart, s in zip(ecarts, segments[1:]):
+        texte += (" " if ecart > seuil else "") + s["texte"].strip()
+    return texte
+
+
+def normaliser_espacement(texte: str) -> str:
+    lignes = []
+    for l in texte.split("\n"):
+        jetons = l.split()
+        if len(jetons) >= 6 and sum(len(j) == 1 for j in jetons) * 5 >= len(jetons) * 4:
+            l = " ".join(re.sub(r"\s+", "", mot) for mot in re.split(r" {2,}", l.strip()))
+        lignes.append(l)
+    return "\n".join(lignes)
+
+
 def regrouper_lignes(segments: list[dict]) -> list[dict]:
     lignes = []
     for s in sorted(segments, key=lambda s: (-s["y"], s["x"])):
@@ -250,7 +280,7 @@ def regrouper_lignes(segments: list[dict]) -> list[dict]:
         l["segments"].sort(key=lambda s: s["x"])
         l["x"] = l["segments"][0]["x"]
         l["droite"] = max(s["droite"] for s in l["segments"])
-        l["texte"] = " ".join(s["texte"].strip() for s in l["segments"])
+        l["texte"] = texte_de_ligne(l["segments"])
     return lignes
 
 
@@ -433,9 +463,9 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
     page.replace_contents(contenu)
     tampon = io.BytesIO()
     ecrivain.write(tampon)
-    restant = " " + " ".join(mots(PdfReader(tampon).pages[0].extract_text())) + " "
-    for s in retires:
-        m = mots(s["texte"])
+    restant = " " + " ".join(mots(normaliser_espacement(PdfReader(tampon).pages[0].extract_text()))) + " "
+    for l in cibles:
+        m = mots(l["texte"])
         if any(" " + " ".join(m[k:k + 6]) + " " in restant for k in range(len(m) - 5)):
             return None
     page.merge_page(PdfReader(io.BytesIO(resultat)).pages[0])

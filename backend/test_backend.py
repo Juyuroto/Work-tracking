@@ -404,10 +404,35 @@ class TestLettres(Base):
 
     def test_agent_mort_repris(self):
         d = self.demander()
-        main.stockage.modifier("lettres.json", lambda l: l[self.id].update(maj_le=(datetime.now(timezone.utc) - timedelta(minutes=11)).isoformat()))
+        main.stockage.modifier("lettres.json", lambda l: l[self.id].update(maj_le=(datetime.now(timezone.utc) - timedelta(minutes=10.5)).isoformat()))
         repris = main.prendre_demande_lettre()
         self.assertTrue(repris["demandee"])
         self.assertNotEqual(repris["jeton"], d["jeton"])
+
+    def test_lettre_orpheline_passe_en_erreur(self):
+        d = self.demander()
+        self.agent(d["jeton"], "=== LETTRE ===\nDébut de lettre")
+        ancienne = (datetime.now(timezone.utc) - timedelta(minutes=12)).isoformat()
+        stockage.modifier("lettres.json", lambda l: l[self.id].update(maj_le=ancienne))
+        self.assertEqual(main.lire_activite()["lettres"], [])
+        vue = main.lire_lettre(self.id)
+        self.assertEqual((vue["statut"], vue["erreur"], vue["lettre"]), ("erreur", "Rédaction interrompue : relance-la.", "Début de lettre"))
+        self.assertEqual(stockage.lire("lettres.json")[self.id]["jeton"], "")
+        self.assertEqual(main.demander_lettre(self.id)["statut"], "demandee")
+
+    def test_lettre_orpheline_vue_par_l_agent_et_la_lecture(self):
+        d = self.demander()
+        stockage.modifier("lettres.json", lambda l: l[self.id].update(maj_le=(datetime.now(timezone.utc) - timedelta(minutes=12)).isoformat()))
+        self.assertEqual(main.prendre_demande_lettre(), {"demandee": False})
+        self.assertEqual(main.lire_lettre(self.id)["statut"], "erreur")
+        self.assertNotEqual(d["jeton"], "")
+
+    def test_lettre_recente_reste_en_cours(self):
+        d = self.demander()
+        self.agent(d["jeton"], "=== LETTRE ===\nDébut")
+        stockage.modifier("lettres.json", lambda l: l[self.id].update(maj_le=(datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()))
+        self.assertEqual(main.lire_lettre(self.id)["statut"], "en_cours")
+        self.assertEqual([l["statut"] for l in main.lire_activite()["lettres"]], ["en_cours"])
 
     def test_edition_manuelle(self):
         main.demander_lettre(self.id)
@@ -655,6 +680,93 @@ def lettre_claude(corps=NOUVEAU_CORPS, paragraphes=3):
     return "Alain Corazzini\nENTREPRISE Zeta\nObjet : candidature\n\nMadame, Monsieur,\n\n" + "\n\n".join([corps] * paragraphes) + "\n\nCordialement,\nAlain Corazzini"
 
 
+PHRASE = "Actuellement en troisième année de Bachelor"
+
+
+def pdf_glyphes_un_par_un(phrase=PHRASE):
+    pdf = FPDF(unit="mm", format="A4")
+    pdf.core_fonts_encoding = "cp1252"
+    pdf.add_page()
+    pdf.set_font("Helvetica", "", 10)
+    x = 15
+    for c in phrase:
+        pdf.set_xy(x, 20)
+        pdf.cell(0, 5, c)
+        x += pdf.get_string_width(c) + 1.2 + (2 if c == " " else 0)
+    return bytes(pdf.output())
+
+
+def pdf_tj_avec_decalages(phrase=PHRASE):
+    pdf = FPDF(unit="mm", format="A4")
+    pdf.core_fonts_encoding = "cp1252"
+    pdf.add_page()
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 5, "x")
+    elements = " ".join("(%s) %d" % (c, -900 if c == " " else -300) for c in phrase)
+    pdf._out("BT /F1 10 Tf 40 780 Td [%s] TJ ET" % elements)
+    return bytes(pdf.output())
+
+
+def pdf_modele_glyphes():
+    pdf = FPDF(unit="mm", format="A4")
+    pdf.core_fonts_encoding = "cp1252"
+    pdf.add_page()
+    pdf.set_auto_page_break(False)
+
+    def ecrire(y, texte, style, taille):
+        pdf.set_font("Helvetica", style, taille)
+        x = 15
+        for c in texte:
+            pdf.set_xy(x, y)
+            pdf.cell(0, 5, c)
+            x += pdf.get_string_width(c) + 1.0
+    ecrire(70, "ENTREPRISE", "B", 18)
+    ecrire(78, "ADRESSE ENTREPRISE", "", 9)
+    ecrire(95, "Madame, Monsieur,", "B", 10)
+    for y, ligne_texte in ((105, PHRASE), (110, "informatique je souhaite rejoindre votre equipe"), (115, "pour mettre mes competences a votre service")):
+        ecrire(y, ligne_texte, "", 10)
+    ecrire(130, "CORAZZINI Alain", "", 10)
+    return bytes(pdf.output())
+
+
+def lettre_courte():
+    return "Madame, Monsieur,\n\nBonjour nouveau corps court.\n\nCordialement,\nAlain Corazzini"
+
+
+class TestEspacement(Base):
+    def test_reproductions_recollees(self):
+        for modele in (pdf_glyphes_un_par_un(), pdf_tj_avec_decalages()):
+            brut = texte_pdf(modele)
+            self.assertNotIn(PHRASE, brut)
+            self.assertIn(PHRASE, documents.normaliser_espacement(brut))
+
+    def test_texte_normal_inchange(self):
+        for texte in ("Je suis à Paris, a y 2024 A B", "Actuellement en troisième année de Bachelor", "A. Dupont\nNé le 1 2 2000", "Madame, Monsieur,"):
+            self.assertEqual(documents.normaliser_espacement(texte), texte)
+        self.assertEqual(texte_pdf(pdf_exemple("Mon parcours")), "Mon parcours")
+
+    def test_televersement_normalise_lettre_et_cv(self):
+        res = asyncio.run(main.envoyer_lettre_modele(FausseRequete(pdf_glyphes_un_par_un()), "l.pdf"))
+        self.assertIn(PHRASE, res["lettre_modele"])
+        res = asyncio.run(main.envoyer_cv(FausseRequete(pdf_tj_avec_decalages()), "cv.pdf"))
+        self.assertIn(PHRASE, res["cv_modele"])
+
+    def test_lettre_sur_modele_glyphes_un_par_un(self):
+        modele = pdf_modele_glyphes()
+        sortie = documents.pdf_sur_modele(lettre_courte(), modele, "Zeta", "Lyon")
+        self.assertIsNotNone(sortie)
+        texte = documents.normaliser_espacement(texte_pdf(sortie))
+        self.assertIn("ZETA", texte.replace(" ", ""))
+        self.assertIn("Bonjour nouveau corps court.", texte)
+        self.assertNotIn("Actuellement", texte)
+        self.assertNotIn("A c t u", texte_pdf(sortie))
+        self.assertNotIn("ADRESSE", texte.replace(" ", ""))
+
+    def test_fuite_detectee_avec_glyphes_un_par_un(self):
+        with mock.patch.object(documents, "retirer_operations"):
+            self.assertIsNone(documents.pdf_sur_modele(lettre_courte(), pdf_modele_glyphes(), "Zeta", "Lyon"))
+
+
 class TestLettreSurModele(Base):
     def test_texte_remplace_et_design_conserve(self):
         modele = pdf_modele_canva()
@@ -877,7 +989,11 @@ class TestActivite(Base):
         main.prendre_demande_lettre()
         lettres = main.lire_activite()["lettres"]
         self.assertEqual(sorted(l["statut"] for l in lettres), ["demandee", "en_cours"])
+        self.assertEqual([l["texte_recu"] for l in lettres], [False, False])
         en_cours = next(l for l in lettres if l["statut"] == "en_cours")
+        stockage.modifier("lettres.json", lambda l: l[en_cours["offre_id"]].update(lettre="partielle"))
+        self.assertTrue(next(l for l in main.lire_activite()["lettres"] if l["statut"] == "en_cours")["texte_recu"])
+        stockage.modifier("lettres.json", lambda l: l[en_cours["offre_id"]].update(lettre="", cv=""))
         stockage.modifier("lettres.json", lambda l: l[en_cours["offre_id"]].update(maj_le=self.il_y_a(0)))
         apres = next(l for l in main.lire_activite()["lettres"] if l["statut"] == "en_cours")
         self.assertEqual(apres["depuis"], en_cours["depuis"])

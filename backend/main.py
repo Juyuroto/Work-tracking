@@ -246,6 +246,7 @@ def enregistrer_passe(entree: PasseEntree):
 TAILLE_CV_MAX = 5 * 1024 * 1024
 LIMITE_ENVOIS = 20
 DELAI_AGENT_MORT = timedelta(minutes=10)
+DELAI_LETTRE_ORPHELINE = timedelta(seconds=660)
 LETTRE_VIDE = {
     "statut": "aucune",
     "lettre": "",
@@ -288,6 +289,23 @@ def vue_lettre(entree: Optional[dict]) -> dict:
     return {cle: (entree or {}).get(cle, defaut) for cle, defaut in LETTRE_VIDE.items()}
 
 
+def expirer_lettres_orphelines() -> None:
+    limite = datetime.now(timezone.utc) - DELAI_LETTRE_ORPHELINE
+
+    def orpheline(e):
+        return e.get("statut") == "en_cours" and (lire_date(e.get("maj_le")) or limite) < limite
+
+    if not any(orpheline(e) for e in stockage.lire("lettres.json").values()):
+        return
+
+    def action(lettres):
+        for e in lettres.values():
+            if orpheline(e):
+                e.update(statut="erreur", erreur="Rédaction interrompue : relance-la.", jeton="", maj_le=maintenant())
+
+    stockage.modifier("lettres.json", action)
+
+
 def trouver_offre(identifiant: str) -> dict:
     return trouver(stockage.lire("offres.json"), identifiant, "Offre introuvable")
 
@@ -306,7 +324,7 @@ def modifier_profil(entree: ProfilEntree):
 def enregistrer_pdf(prefixe: str, defaut: str, nom: str, contenu: bytes) -> dict:
     try:
         pages = PdfReader(io.BytesIO(contenu)).pages
-        extrait = "\n".join(page.extract_text() or "" for page in pages).strip()
+        extrait = documents.normaliser_espacement("\n".join(page.extract_text() or "" for page in pages)).strip()
     except Exception:
         raise HTTPException(status_code=400, detail="PDF illisible")
     os.makedirs(stockage.dossier_donnees(), exist_ok=True)
@@ -368,6 +386,7 @@ def lire_lettre_modele():
 @app.get("/api/offres/{identifiant}/lettre")
 def lire_lettre(identifiant: str):
     trouver_offre(identifiant)
+    expirer_lettres_orphelines()
     return vue_lettre(stockage.lire("lettres.json").get(identifiant))
 
 
@@ -533,6 +552,7 @@ def pdf_cv_offre_ou_400(identifiant: str) -> tuple[bytes, str]:
 @app.post("/api/agent/lettre/demande")
 def prendre_demande_lettre():
     signaler("lettre")
+    expirer_lettres_orphelines()
     offres = {o["id"]: o for o in stockage.lire("offres.json")}
     profil = stockage.lire("profil.json")
 
@@ -597,6 +617,7 @@ def enregistrer_lettre_agent(offre_id: str, entree: AgentLettreEntree):
 
 @app.get("/api/activite")
 def lire_activite():
+    expirer_lettres_orphelines()
     recherche = stockage.lire("recherche.json")
     prise = lire_date(recherche["passe_prise_le"])
     derniere = recherche["derniere_passe"]
@@ -620,6 +641,7 @@ def lire_activite():
             "entreprise": offres[identifiant].get("entreprise", ""),
             "statut": statut,
             "depuis": depuis_lettre,
+            "texte_recu": bool(e.get("lettre") or e.get("cv")),
         })
     lettres.sort(key=lambda l: l["depuis"] or "")
     return {"recherche": {"etat": etat, "depuis": depuis}, "lettres": lettres, "agents": dict(DERNIER_APPEL)}
