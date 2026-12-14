@@ -28,7 +28,7 @@ Mise à jour : `git pull && docker compose up -d --build`.
 
 ## Données
 
-Elles sont dans le volume Docker `worktracking_data` (`offres.json`, `contacts.json`, `recherche.json`, `profil.json` pour le modèle de lettre et le texte du CV, `lettres.json` pour les lettres adaptées, `candidatures.json` pour les brouillons, les envois et les réponses reçues, `cv.pdf` et `lettre.pdf` pour les documents d'origine).
+Elles sont dans le volume Docker `worktracking_data` (`offres.json`, `contacts.json`, `recherche.json`, `profil.json` pour le modèle de lettre et le texte du CV, `lettres.json` pour les lettres adaptées, `candidatures.json` pour les brouillons, les envois et les réponses reçues, `formulaires.json` et `formulaire-*.png` pour les formulaires des sites carrières et leurs captures, `cv.pdf` et `lettre.pdf` pour les documents d'origine).
 
 Sauvegarde :
 
@@ -58,6 +58,72 @@ systemctl enable --now stage-hunt-poll.timer stage-hunt-lettre.service
 Test d'une passe : `sudo -u claude /opt/worktracking/agent/run.sh`. Journal : `journalctl -u stage-hunt-poll` (veille) et `journalctl -u stage-hunt-lettre` (lettres).
 
 Si `API_PORT` change, ajouter `Environment=WT_URL=http://127.0.0.1:<port>` à `stage-hunt-poll.service` et `stage-hunt-lettre.service`.
+
+## Formulaires des sites carrières
+
+Quand une offre d'un site listé dans Paramètres → Sites carrières est enregistrée, `stage-hunt-formulaire.service` (`agent/formulaire/formulaire.py`) ouvre le formulaire dans un Chromium headless (Playwright), demande les réponses à Claude sans aucun outil, remplit et prend une capture, sans rien envoyer : pendant la préparation, le navigateur ne peut faire aucune requête d'envoi. Le formulaire ne part qu'après « Valider et envoyer » dans la page Candidature. Un CAPTCHA, une connexion SSO ou une double authentification arrêtent l'agent : la candidature est alors à finir à la main.
+
+Installation (utilisateur `claude`, puis root) :
+
+```sh
+cd /opt/worktracking/agent/formulaire
+sudo -u claude python3 -m venv .venv
+sudo -u claude .venv/bin/pip install -r requirements.txt
+sudo -u claude .venv/bin/playwright install chromium
+.venv/bin/playwright install-deps chromium
+cp /opt/worktracking/agent/systemd/stage-hunt-formulaire.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now stage-hunt-formulaire
+```
+
+Chromium tourne dans son bac à sable, qui demande les user namespaces non privilégiés (actifs par défaut sur Debian ; sur Ubuntu 23.10 et plus, il faut un profil AppArmor pour Chromium). Si le statut indique « Chromium ne peut pas démarrer son bac à sable », c'est ce point qui manque.
+
+Sites avec compte : les identifiants restent sur le serveur, jamais dans l'app. Un mot de passe différent par site, et pour les plateformes partagées (Workday, Teamtailor…), déclarer le sous-domaine de l'entreprise (`acme.wd3.myworkdayjobs.com`) plutôt que la plateforme :
+
+```sh
+sudo -u claude install -D -m 600 /dev/null /home/claude/.config/worktracking/comptes.json
+sudo -u claude nano /home/claude/.config/worktracking/comptes.json
+```
+
+```json
+{ "acme.wd3.myworkdayjobs.com": { "identifiant": "moi@exemple.fr", "mot_de_passe": "…" } }
+```
+
+Journal : `journalctl -u stage-hunt-formulaire`.
+
+## Bot Discord
+
+`stage-hunt-bot.service` (`agent/bot/`) t'écrit en message privé quand la veille trouve une offre qui colle à ton CV (note de 4 ou 5 sur 5), avec « Intéressé » et « Pas pour moi ». Après « Intéressé », il fait écrire la lettre (et préparer le formulaire si l'offre est sur un site carrière), puis t'envoie l'aperçu du mail ou du formulaire avec un bouton « Envoyer » : rien ne part sans ce clic. Tu peux aussi lui écrire librement (« trouve-moi des stages SOC à Lyon », « raccourcis le 2e paragraphe ») ; Claude répond sans aucun outil, et une nouvelle recherche demande ta confirmation.
+
+Côté Discord (portail développeur) :
+
+1. Crée une application, puis dans Bot : « Reset Token » pour obtenir le token, laisse les trois « Privileged Gateway Intents » désactivés et désactive « Public Bot ».
+2. Crée un serveur privé où tu es seul, puis invite le bot (OAuth2 → URL Generator, scope `bot`, aucune permission).
+3. Dans Discord, Paramètres → Avancés → Mode développeur, puis clic droit sur ton pseudo → « Copier l'identifiant de l'utilisateur ».
+
+Sur le serveur :
+
+```sh
+cd /opt/worktracking/agent/bot
+sudo -u claude python3 -m venv .venv
+sudo -u claude .venv/bin/pip install -r requirements.txt
+sudo -u claude install -D -m 600 /dev/null /home/claude/.config/worktracking/bot.conf
+sudo -u claude nano /home/claude/.config/worktracking/bot.conf
+```
+
+```
+DISCORD_TOKEN=le_token_du_bot
+DISCORD_USER_ID=ton_identifiant
+APP_URL=https://adresse-de-ton-app
+```
+
+`APP_URL` est facultatif (bouton « Voir dans l'app »). Puis en root :
+
+```sh
+cp /opt/worktracking/agent/systemd/stage-hunt-bot.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now stage-hunt-bot
+```
+
+Le bot ne répond qu'à ton compte, en message privé. Au premier démarrage, il considère toutes les offres existantes comme déjà vues. Journal : `journalctl -u stage-hunt-bot`.
 
 ## Développement
 
