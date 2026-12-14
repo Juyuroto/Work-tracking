@@ -122,6 +122,20 @@ def supprimer_offre(identifiant: str):
     return Response(status_code=204)
 
 
+@app.post("/api/reinitialiser", status_code=204)
+def reinitialiser():
+    for nom in ("offres.json", "lettres.json", "candidatures.json"):
+        stockage.modifier(nom, lambda donnees: donnees.clear())
+
+    def action(recherche):
+        defauts = stockage.DEFAUTS["recherche.json"]()
+        for cle in ("derniere_passe", "passe_prise_le"):
+            recherche[cle] = defauts[cle]
+
+    stockage.modifier("recherche.json", action)
+    return Response(status_code=204)
+
+
 @app.get("/api/contacts")
 def lister_contacts():
     return sorted(stockage.lire("contacts.json"), key=lambda c: c["nom"].lower())
