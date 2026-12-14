@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import DocumentsPanel from '../components/candidature/DocumentsPanel'
 import EnvoiPanel from '../components/candidature/EnvoiPanel'
+import FormulairePanel from '../components/candidature/FormulairePanel'
 import LettreLive from '../components/candidature/LettreLive'
 import { api } from '../services/api'
 import { LIBELLES_STATUT, libelleTeletravail, libelleType } from '../utils/format'
@@ -273,6 +274,7 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
             {lettre && (
               <aside className="candidature-page__envoi" aria-label="Envoi de la candidature">
                 <EnvoiPanel offre={offre} lettre={lettre} profil={profil} contacts={contacts} onEnvoye={recharger} />
+                <FormulairePanel key={offre.id} offre={offre} />
               </aside>
             )}
           </div>

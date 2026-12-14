@@ -71,3 +71,8 @@
 .carte-suivi__supprimer {
   margin-left: auto;
 }
+
+.badge--fort {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}

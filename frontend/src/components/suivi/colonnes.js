@@ -10,3 +10,12 @@ export const COLONNES = [
 export const colonneDe = (etape) => COLONNES.find((c) => c.etapes.includes(etape)) ?? COLONNES[0]
 
 export const libelleAction = (etape) => (etape === 'a_relancer' ? 'Relancer' : 'Reprendre')
+
+export const BADGES_FORMULAIRE = {
+  a_valider: { libelle: 'Formulaire à valider', classe: 'badge--fort' },
+  a_preparer: { libelle: 'Formulaire en préparation', classe: 'badge--accent' },
+  en_preparation: { libelle: 'Formulaire en préparation', classe: 'badge--accent' },
+  en_envoi: { libelle: 'Formulaire en préparation', classe: 'badge--accent' },
+  a_finir: { libelle: 'Formulaire à finir', classe: 'badge--alerte' },
+  envoye: { libelle: 'Envoyé par formulaire', classe: 'badge--succes' },
+}

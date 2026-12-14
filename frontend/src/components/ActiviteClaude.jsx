@@ -60,6 +60,19 @@ function analyser(activite, now) {
       offreId: l.offre_id,
     })
   }
+  const formulaire = activite?.formulaire
+  if (formulaire) {
+    taches.push({
+      cle: `formulaire-${formulaire.offre_id}`,
+      href: `#/candidature/${formulaire.offre_id}`,
+      titre: `Formulaire · ${formulaire.entreprise}`,
+      statut: 'en_cours',
+      depuis: formulaire.depuis,
+      entreprise: formulaire.entreprise,
+      formulaire: formulaire.mode === 'envoyer' ? 'envoie' : 'prépare',
+      offreId: formulaire.offre_id,
+    })
+  }
   const enCours = taches.filter((t) => t.statut === 'en_cours')
   const enAttente = taches.filter((t) => t.statut === 'demandee')
   const agents = activite?.agents ?? {}
@@ -76,6 +89,7 @@ function analyser(activite, now) {
     etat = 'travail'
     detail = depuis(enCours.map((t) => t.depuis).sort()[0], now)
     if (enCours.length > 1) texte = `Claude travaille · ${enCours.length} tâches`
+    else if (enCours[0].formulaire) texte = `Claude ${enCours[0].formulaire} le formulaire · ${enCours[0].entreprise}`
     else if (enCours[0].lettre) {
       texte = `${enCours[0].texteRecu ? 'Claude écrit ta lettre' : 'Claude réfléchit'} · ${enCours[0].entreprise}`
     }
@@ -250,14 +264,22 @@ export default function ActiviteClaude() {
                     {libelleStatut(t)} · {depuis(t.depuis, now)}
                   </span>
                 </a>
-                <BoutonAnnuler
-                  label={t.lettre ? `Annuler la lettre pour ${t.entreprise}` : 'Annuler la recherche d’offres'}
+                {t.formulaire !== 'envoie' && (
+                  <BoutonAnnuler
+                  label={
+                    t.formulaire
+                      ? `Annuler le formulaire pour ${t.entreprise}`
+                      : t.lettre
+                        ? `Annuler la lettre pour ${t.entreprise}`
+                        : 'Annuler la recherche d’offres'
+                  }
                   action={async () => {
-                    await (t.lettre ? api.annulerLettre(t.offreId) : api.annulerRecherche())
+                    await (t.formulaire ? api.annulerFormulaire(t.offreId) : t.lettre ? api.annulerLettre(t.offreId) : api.annulerRecherche())
                     await rafraichir.current?.()
                   }}
                   onErreur={(message) => setErreurs((e) => ({ ...e, [t.cle]: message }))}
                 />
+                )}
                 {erreurs[t.cle] && (
                   <p className="activite__erreur" role="alert">
                     {erreurs[t.cle]}

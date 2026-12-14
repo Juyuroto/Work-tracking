@@ -2,10 +2,11 @@ import Avatar from '../Avatar'
 import Button from '../Button'
 import { libelleDate } from '../../utils/format'
 import '../../styles/SuiviCarte.css'
-import { libelleAction } from './colonnes'
+import { BADGES_FORMULAIRE, libelleAction } from './colonnes'
 
 export default function CarteSuivi({ candidature: c, maintenant, onOuvrir, onSupprimer }) {
   const { offre } = c
+  const formulaire = BADGES_FORMULAIRE[c.formulaire_statut]
   const pluriel = c.reponses_non_lues > 1 ? 's' : ''
   return (
     <li className="carte-suivi">
@@ -27,6 +28,7 @@ export default function CarteSuivi({ candidature: c, maintenant, onOuvrir, onSup
                 {c.nb_relances} relance{c.nb_relances > 1 ? 's' : ''}
               </span>
             )}
+            {formulaire && <span className={`badge ${formulaire.classe}`}>{formulaire.libelle}</span>}
             {c.derniere_reponse?.automatique && (
               <span className="badge badge--accent">Réponse automatique</span>
             )}

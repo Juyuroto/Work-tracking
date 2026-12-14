@@ -103,12 +103,34 @@ export const api = {
   saveParametres: (partiel) =>
     request('/parametres', "Erreur lors de l'enregistrement des paramètres.", withBody('PUT', partiel)),
 
+  fetchFormulaire: (id, signal) =>
+    request(`/offres/${id}/formulaire`, 'Erreur lors du chargement du formulaire.', { signal }),
+
+  preparerFormulaire: (id) =>
+    request(`/offres/${id}/formulaire/preparer`, 'Erreur lors de la préparation du formulaire.', { method: 'POST' }),
+
+  saveChampsFormulaire: (id, { valeurs, fichiers }) =>
+    request(
+      `/offres/${id}/formulaire/champs`,
+      'Erreur lors de la sauvegarde des champs du formulaire.',
+      withBody('PUT', { valeurs, fichiers }),
+    ),
+
+  validerFormulaire: (id, majLe) =>
+    request(`/offres/${id}/formulaire/valider`, 'Erreur lors de la validation du formulaire.', withBody('POST', { maj_le: majLe })),
+
+  annulerFormulaire: (id) =>
+    request(`/offres/${id}/formulaire/annuler`, "Erreur lors de l'annulation du formulaire.", { method: 'POST' }),
+
   reinitialiser: () =>
     request('/reinitialiser', 'Erreur lors de la remise à zéro.', { method: 'POST' }),
 
   marquerReponsesVues: (offreId) =>
     request(`/offres/${offreId}/candidature/reponses/vues`, 'Erreur lors du marquage des réponses.', { method: 'POST' }),
 }
+
+export const urlCaptureFormulaire = (id, type) =>
+  `${API_BASE_URL}/offres/${id}/formulaire/capture.png?type=${encodeURIComponent(type)}&t=${Date.now()}`
 
 export const fichiers = {
   cvOrigine: `${API_BASE_URL}/profil/cv`,
