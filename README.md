@@ -30,7 +30,7 @@ Variables facultatives, dans un `.env` à côté de `docker-compose.yml` :
 | `SMTP_PASSWORD` | | mot de passe SMTP ; pour Gmail, un mot de passe d'application (validation en deux étapes requise) |
 | `MAIL_FROM` | `SMTP_USER` | adresse d'expédition, si elle diffère de l'identifiant |
 
-Avec Gmail (`SMTP_HOST=smtp.gmail.com`), le backend lit aussi la boîte en IMAP (`imap.gmail.com`, lecture seule, même mot de passe d'application) toutes les 10 minutes. Il ne regarde que les réponses aux candidatures envoyées par l'app : même fil (Message-ID) ou même adresse que le destinataire. Une relance est proposée 7 jours après un envoi sans réponse, avec 2 relances maximum.
+Avec Gmail (`SMTP_HOST=smtp.gmail.com`), le backend lit aussi la boîte en IMAP (`imap.gmail.com`, lecture seule, même mot de passe d'application) toutes les 10 minutes par défaut. Il ne regarde que les réponses aux candidatures envoyées par l'app : même fil (Message-ID) ou même adresse que le destinataire. Une relance est proposée 7 jours après un envoi sans réponse, avec 2 relances maximum. Ces réglages, les sources de la veille, les sites exclus et les modèles de mail se modifient dans la page Paramètres (`parametres.json`).
 
 Mise à jour : `git pull && docker compose up -d --build`.
 
@@ -51,7 +51,7 @@ L'agent (`agent/`) tourne sur la même machine que l'app, avec Claude Code conne
 - `poll.sh` : lancé toutes les 2 min par `stage-hunt-poll.timer`. Il lance une passe si « Lancer une recherche » a été cliqué, ou si la dernière passe date de plus que la fréquence choisie dans « Ma recherche » (8 h par défaut, « Jamais » = seulement à la demande).
 - `run.sh` : une passe. Pendant qu'elle tourne, il vérifie toutes les 10 s si « Annuler » a été cliqué dans l'app, et arrête alors Claude.
 - `CLAUDE.md` : les consignes de l'agent.
-- `lettre.sh` : tourne en continu via `stage-hunt-lettre.service`. Toutes les 3 s, il regarde si une lettre est demandée dans l'app, lance Claude sans aucun outil avec les consignes de `lettre.md` et renvoie le texte à l'API au fil de l'écriture (`/api/agent/lettre/...`). Une nouvelle demande pour la même offre arrête la rédaction en cours. Il utilise Sonnet par défaut (variable `LETTRE_MODELE` du service pour en changer, par exemple `opus`).
+- `lettre.sh` : tourne en continu via `stage-hunt-lettre.service`. Toutes les 3 s, il regarde si une lettre est demandée dans l'app, lance Claude sans aucun outil avec les consignes de `lettre.md` et renvoie le texte à l'API au fil de l'écriture (`/api/agent/lettre/...`). Une nouvelle demande pour la même offre arrête la rédaction en cours. Le modèle (Sonnet ou Opus) se choisit dans Paramètres ; `LETTRE_MODELE` du service sert de repli.
 
 Prérequis : `claude`, `jq`, `curl`, `flock`, `timeout`, `mkfifo`, et le dépôt accessible en `/opt/worktracking`.
 
