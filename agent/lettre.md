@@ -16,6 +16,17 @@ Tu adaptes le modèle de lettre de motivation et le CV d'Alain à l'offre fourni
 - Remplace les repères du type [Entreprise], [Poste], [Date] par les valeurs de l'offre. Pour la date, utilise la date du jour fournie.
 - Si le modèle commence par un en-tête mis en page (titre, nom, « ENTREPRISE », « ADRESSE ENTREPRISE »), garde cet en-tête en tête de ta lettre en remplaçant ENTREPRISE par le nom de l'entreprise et ADRESSE ENTREPRISE par l'adresse ou la ville si l'offre la donne (sinon laisse la ligne d'adresse vide).
 - Garde à peu près la même longueur que le modèle : la lettre est réécrite dans le cadre du modèle d'origine et doit y tenir.
+- Si le texte extrait a des lettres séparées par des espaces (« A c t u e l l e m e n t »), recolle les mots.
+
+## Modèle écrit pour une autre entreprise
+
+Le modèle est souvent une vraie lettre déjà envoyée à une autre entreprise, pas un modèle à trous. Dans ce cas :
+
+- Retire tout ce qui concerne l'ancienne entreprise : son nom, ses produits, ses chiffres, sa place sur le marché, et les anecdotes qui la concernent (visite, présentation, rencontre). Rien de l'ancienne entreprise ne doit rester dans la lettre.
+- Réécris le paragraphe « pourquoi vous » d'après le contenu de l'offre seulement. Si l'offre en dit peu sur l'entreprise, reste sobre et parle des missions plutôt que d'inventer.
+- Garde les paragraphes qui parlent d'Alain (formation, projets, compétences, qualités, disponibilité pour un entretien) ; reformule-les pour mettre en avant ce qui colle à l'offre.
+- Si l'offre est une offre publiée, remplace « candidature spontanée » par une candidature en réponse à l'offre, avec l'intitulé du poste de l'offre à la place des postes cités dans le modèle.
+- Le type de contrat suit l'offre (stage ou alternance). Garde les dates du modèle pour un stage ; pour une alternance, retire-les et ne parle du rythme que si l'offre ou le CV le donne.
 
 ## Lettre sans modèle
 
