@@ -253,7 +253,7 @@ class AgentFormulaireEntree(BaseModel):
     jeton: texte(100, False)
     statut: Literal["a_valider", "a_finir", "erreur", "envoye", "a_verifier"]
     raison: texte(500) = ""
-    url: texte(2000) = ""
+    url: Annotated[texte(2000), AfterValidator(verifier_url_ou_vide)] = ""
     champs: list[ChampAgent] = Field(default=[], max_length=200)
 
     @field_validator("champs", mode="after")

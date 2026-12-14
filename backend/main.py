@@ -1201,6 +1201,7 @@ def prendre_demande_formulaire():
                 "lettre": lettre.get("lettre", ""),
                 "cv": lettre.get("cv", ""),
                 "fichiers": {"cv": f"/api/offres/{identifiant}/cv.pdf?repli=1", "lettre": f"/api/offres/{identifiant}/lettre.pdf?repli=1"},
+                "url": entree["url"],
                 "champs": entree["champs"] if envoi else [],
             }
         return {"demandee": False}
