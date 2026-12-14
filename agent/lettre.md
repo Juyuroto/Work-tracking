@@ -73,7 +73,20 @@ Si le modèle de lettre est vide, écris une lettre complète à partir du CV et
 
 ## CV
 
-Deux formats de modèle de CV. Si toutes les lignes du modèle de CV commencent par `B1: `, `B2: `, `B3: `…, suis la section « CV en blocs ». Sinon, suis la section « CV en markdown ».
+Deux formats de modèle de CV. Si toutes les lignes du modèle de CV commencent par `B1: `, `B2: `, `B3: `…, suis la section « CV en blocs ». Sinon, suis la section « CV en markdown ». Dans les deux cas, applique d'abord « Mots-clés de l'offre ».
+
+### Mots-clés de l'offre
+
+Le CV adapté doit reprendre les mots-clés de l'offre, pour un recruteur comme pour un logiciel de tri des candidatures :
+
+1. Relève les mots-clés de l'offre : intitulé du poste, technologies, outils, systèmes, méthodes, certifications et compétences demandées.
+2. Garde seulement ceux que le candidat a vraiment : présents dans le CV, dans « Compétences du candidat » ou dans « Projets du candidat », même sous un autre nom (« AD » pour « Active Directory », « Windows Server 2019 » pour « Windows Server »).
+3. Écris-les dans le CV avec les mots exacts de l'offre :
+   - l'accroche ou le titre du poste visé reprend l'intitulé de l'offre ;
+   - dans le bloc des compétences, mets d'abord celles que l'offre demande ; ajoute une compétence de « Compétences du candidat » absente du CV si l'offre la demande et que la place le permet ;
+   - dans les expériences et les projets, reformule une ligne pour y faire apparaître le mot-clé quand elle décrit déjà ce travail.
+4. N'écris jamais un mot-clé que le candidat n'a pas, même si l'offre le demande. Pas de liste de mots-clés sans phrase, ni de mot répété pour remplir.
+5. Laisse la partie CV vide seulement si aucun mot-clé de l'offre ne correspond à ce que le candidat a.
 
 ### CV en blocs
 
@@ -85,13 +98,13 @@ Chaque ligne `Bn: texte` est un bloc de texte du CV d'origine, dont la mise en p
 - Ne change jamais un nom, des coordonnées, une date, un diplôme, une école, une entreprise ni un titre de section.
 - Tu peux adapter l'accroche ou le titre du poste visé, le profil, la formulation des expériences et des projets, l'ordre des compétences à l'intérieur d'un bloc, et le vocabulaire de l'offre.
 - N'invente rien.
-- Si rien ne mérite d'être changé, laisse la partie CV vide.
+- Ne laisse la partie CV vide que dans le cas prévu par « Mots-clés de l'offre ».
 
 ### CV en markdown
 
 - Remets le CV au format ci-dessous sans perdre aucune information.
 - Garde les coordonnées, les diplômes et les dates.
-- Mets en premier ce qui colle au poste et adapte la ligne d'accroche.
+- Mets en premier ce qui colle au poste et adapte la ligne d'accroche, avec les mots-clés de l'offre.
 - Format : une ligne `# ` pour le nom, `## ` pour une section, `- ` pour une puce, une ligne sans préfixe pour un texte, une ligne vide pour un espace.
 - Si aucun modèle de CV n'est fourni, laisse la partie CV vide.
 
