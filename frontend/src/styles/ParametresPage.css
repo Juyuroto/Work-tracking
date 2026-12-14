@@ -1,0 +1,134 @@
+.parametres {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.parametres__entete {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.parametres__nav {
+  position: sticky;
+  top: var(--topnav-height);
+  z-index: 1;
+  margin: 0 calc(var(--space-3) * -1);
+  padding: var(--space-2) var(--space-3);
+  overflow-x: auto;
+  background: var(--color-bg);
+  box-shadow: var(--shadow-nav);
+}
+
+.parametres__onglets {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parametres__lien {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-base) var(--ease), color var(--duration-base) var(--ease), border-color var(--duration-base) var(--ease);
+}
+
+.parametres__lien:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.parametres__lien[aria-current="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.parametres__sections,
+.parametres__chargement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.parametres__message {
+  color: var(--color-text-secondary);
+}
+
+.parametres__squelette {
+  height: 8rem;
+  border-radius: var(--radius-card);
+  background: var(--color-field);
+  animation: parametres-pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes parametres-pulse {
+  from {
+    opacity: 0.4;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parametres__squelette {
+    animation: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .parametres {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    grid-template-areas: "entete entete" "nav corps";
+    align-items: start;
+    gap: var(--space-4);
+  }
+
+  .parametres__entete {
+    grid-area: entete;
+  }
+
+  .parametres__nav {
+    grid-area: nav;
+    top: calc(var(--topnav-height) + var(--space-4));
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+  }
+
+  .parametres__onglets {
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .parametres__lien {
+    width: 100%;
+    border-color: transparent;
+    background: none;
+    text-align: left;
+  }
+
+  .parametres__sections,
+  .parametres__chargement,
+  .parametres > .empty-state {
+    grid-area: corps;
+  }
+
+  .parametres__lien[aria-current="true"] {
+    border-color: transparent;
+  }
+}

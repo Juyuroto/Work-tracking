@@ -1,0 +1,52 @@
+.interrupteur {
+  --interrupteur-largeur: 2.75rem;
+  --interrupteur-hauteur: 1.5rem;
+  --interrupteur-marge: 0.1875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.interrupteur__piste {
+  position: relative;
+  flex: none;
+  width: var(--interrupteur-largeur);
+  height: var(--interrupteur-hauteur);
+  border-radius: var(--radius-pill);
+  background: var(--color-field-border);
+  transition: background-color var(--duration-base) var(--ease);
+}
+
+.interrupteur__piste::after {
+  content: "";
+  position: absolute;
+  top: var(--interrupteur-marge);
+  left: var(--interrupteur-marge);
+  width: calc(var(--interrupteur-hauteur) - 2 * var(--interrupteur-marge));
+  height: calc(var(--interrupteur-hauteur) - 2 * var(--interrupteur-marge));
+  border-radius: var(--radius-round);
+  background: var(--color-on-accent);
+  transition: transform var(--duration-base) var(--ease);
+}
+
+.interrupteur[aria-checked="true"] .interrupteur__piste {
+  background: var(--color-accent);
+}
+
+.interrupteur[aria-checked="true"] .interrupteur__piste::after {
+  transform: translateX(calc(var(--interrupteur-largeur) - var(--interrupteur-hauteur)));
+}
+
+.interrupteur:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

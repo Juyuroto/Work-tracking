@@ -1,0 +1,28 @@
+.boite__statut {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-field);
+}
+
+.boite__point {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--color-field-border);
+}
+
+.boite__statut--ok .boite__point {
+  background: var(--color-success);
+}
+
+.boite__statut--erreur .boite__point {
+  background: var(--color-danger);
+}
+
+.boite__statut-titre {
+  color: var(--color-text-secondary);
+}

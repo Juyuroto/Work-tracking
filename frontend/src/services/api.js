@@ -97,6 +97,12 @@ export const api = {
   saveBrouillon: (offreId, data) =>
     request(`/offres/${offreId}/candidature/brouillon`, 'Erreur lors de la sauvegarde du brouillon.', withBody('PUT', data)),
 
+  fetchParametres: (signal) =>
+    request('/parametres', 'Erreur lors du chargement des paramètres.', { signal }),
+
+  saveParametres: (partiel) =>
+    request('/parametres', "Erreur lors de l'enregistrement des paramètres.", withBody('PUT', partiel)),
+
   marquerReponsesVues: (offreId) =>
     request(`/offres/${offreId}/candidature/reponses/vues`, 'Erreur lors du marquage des réponses.', { method: 'POST' }),
 }

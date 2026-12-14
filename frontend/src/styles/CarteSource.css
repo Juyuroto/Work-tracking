@@ -1,0 +1,38 @@
+.carte-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  list-style: none;
+}
+
+.carte-source__texte {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.carte-source__nom {
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.carte-source__url {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.carte-source--inactive .carte-source__nom {
+  color: var(--color-text-secondary);
+}
+
+.carte-source__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}

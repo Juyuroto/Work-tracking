@@ -4,6 +4,7 @@ import OffresPage from './pages/OffresPage'
 import ContactsPage from './pages/ContactsPage'
 import SuiviPage from './pages/SuiviPage'
 import CandidaturePage from './pages/CandidaturePage'
+import ParametresPage from './pages/ParametresPage'
 import './styles/App.css'
 
 const ENTREES = [
@@ -11,6 +12,7 @@ const ENTREES = [
   { route: 'suivi', libelle: 'Suivi', icone: 'envoyer', Page: SuiviPage },
   { route: 'contacts', libelle: 'Contacts', icone: 'contacts', Page: ContactsPage },
   { route: 'candidature', libelle: 'Candidature', icone: 'lettre', Page: CandidaturePage },
+  { route: 'parametres', libelle: 'Paramètres', icone: 'reglages', Page: ParametresPage },
 ]
 
 const lireRoute = () => {

@@ -1,0 +1,50 @@
+.modele-mail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.modele-mail .field {
+  width: 100%;
+}
+
+.modele-mail__reperes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.modele-mail__repere {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  cursor: pointer;
+  transition: background-color var(--duration-base) var(--ease), color var(--duration-base) var(--ease);
+}
+
+.modele-mail__repere:hover {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.modele-mail__apercu {
+  width: 100%;
+  padding: var(--space-3);
+  border-left: var(--border-width-strong) solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-field);
+}
+
+.modele-mail__apercu-titre {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.modele-mail__apercu-texte {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
