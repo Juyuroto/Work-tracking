@@ -1,2 +1,4 @@
 fastapi==0.168.0
 uvicorn==0.56.0
+fpdf2==2.9.0
+pypdf==7.3.1

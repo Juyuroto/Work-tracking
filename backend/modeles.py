@@ -100,3 +100,34 @@ class PasseEntree(BaseModel):
     statut: Literal["ok", "partiel", "erreur", "annulee"]
     resume: texte(1000) = ""
     offres: list[Any] = Field(max_length=500)
+
+
+def verifier_une_ligne(valeur: str) -> str:
+    if "\n" in valeur or "\r" in valeur:
+        raise ValueError("une seule ligne attendue")
+    return valeur
+
+
+class ProfilEntree(BaseModel):
+    nom: Annotated[texte(200), AfterValidator(verifier_une_ligne)]
+    lettre_modele: texte(10000)
+    cv_modele: texte(15000)
+
+
+class LettreEntree(BaseModel):
+    lettre: texte(10000)
+    cv: texte(15000)
+
+
+class EnvoiEntree(BaseModel):
+    a: Annotated[texte(254, False), AfterValidator(verifier_email)]
+    objet: Annotated[texte(200, False), AfterValidator(verifier_une_ligne)]
+    corps: texte(5000, False)
+    cv: Literal["adapte", "origine"]
+
+
+class AgentLettreEntree(BaseModel):
+    jeton: texte(100, False)
+    brut: texte(40000)
+    statut: Literal["en_cours", "prete", "erreur"]
+    erreur: texte(1000) = ""

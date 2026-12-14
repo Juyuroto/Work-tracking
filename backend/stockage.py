@@ -11,6 +11,15 @@ VERROU = threading.Lock()
 DEFAUTS = {
     "offres.json": list,
     "contacts.json": list,
+    "profil.json": lambda: {
+        "nom": "",
+        "lettre_modele": "",
+        "cv_modele": "",
+        "cv_nom": "",
+        "cv_le": None,
+        "envois": [],
+    },
+    "lettres.json": dict,
     "recherche.json": lambda: {
         "domaine": "",
         "type": "les_deux",

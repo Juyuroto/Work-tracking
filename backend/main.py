@@ -1,15 +1,26 @@
+import io
+import os
+import smtplib
+import tempfile
 import uuid
 from typing import Optional
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from pypdf import PdfReader
 
+import documents
 import stockage
 from modeles import (
+    AgentLettreEntree,
     ContactEntree,
+    EnvoiEntree,
+    LettreEntree,
+    ProfilEntree,
     OffreAgent,
     OffreManuelle,
     OffreModif,
@@ -81,6 +92,7 @@ def supprimer_offre(identifiant: str):
         offres.remove(trouver(offres, identifiant, "Offre introuvable"))
 
     stockage.modifier("offres.json", action)
+    stockage.modifier("lettres.json", lambda lettres: lettres.pop(identifiant, None))
     return Response(status_code=204)
 
 
@@ -218,3 +230,300 @@ def enregistrer_passe(entree: PasseEntree):
     stockage.modifier("offres.json", action_offres)
     stockage.modifier("recherche.json", action_recherche)
     return {"ajoutees": ajoutees, "ignorees": len(entree.offres) - ajoutees}
+
+
+TAILLE_CV_MAX = 5 * 1024 * 1024
+LIMITE_ENVOIS = 20
+DELAI_AGENT_MORT = timedelta(minutes=10)
+LETTRE_VIDE = {
+    "statut": "aucune",
+    "lettre": "",
+    "cv": "",
+    "lettre_modele": "",
+    "cv_modele": "",
+    "erreur": "",
+    "demandee_le": None,
+    "maj_le": None,
+    "envoyee_le": None,
+    "envoyee_a": None,
+}
+
+
+def chemin_cv() -> str:
+    return os.path.join(stockage.dossier_donnees(), "cv.pdf")
+
+
+def vue_profil() -> dict:
+    profil = stockage.lire("profil.json")
+    return {
+        "nom": profil["nom"],
+        "lettre_modele": profil["lettre_modele"],
+        "cv_modele": profil["cv_modele"],
+        "cv_nom": profil["cv_nom"],
+        "cv_le": profil["cv_le"],
+        "cv_pdf": os.path.exists(chemin_cv()),
+        "expediteur": documents.expediteur(),
+    }
+
+
+def vue_lettre(entree: Optional[dict]) -> dict:
+    return {cle: (entree or {}).get(cle, defaut) for cle, defaut in LETTRE_VIDE.items()}
+
+
+def trouver_offre(identifiant: str) -> dict:
+    return trouver(stockage.lire("offres.json"), identifiant, "Offre introuvable")
+
+
+@app.get("/api/profil")
+def lire_profil():
+    return vue_profil()
+
+
+@app.put("/api/profil")
+def modifier_profil(entree: ProfilEntree):
+    stockage.modifier("profil.json", lambda profil: profil.update(entree.model_dump()))
+    return vue_profil()
+
+
+def enregistrer_cv(nom: str, contenu: bytes) -> dict:
+    try:
+        pages = PdfReader(io.BytesIO(contenu)).pages
+        extrait = "\n".join(page.extract_text() or "" for page in pages).strip()
+    except Exception:
+        raise HTTPException(status_code=400, detail="PDF illisible")
+    os.makedirs(stockage.dossier_donnees(), exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=stockage.dossier_donnees(), delete=False, suffix=".tmp") as f:
+        f.write(contenu)
+    os.replace(f.name, chemin_cv())
+
+    def action(profil):
+        profil["cv_nom"] = documents.nettoyer_nom(nom, "CV.pdf")
+        profil["cv_le"] = maintenant()
+        if extrait:
+            profil["cv_modele"] = extrait[:15000]
+
+    stockage.modifier("profil.json", action)
+    return vue_profil()
+
+
+@app.put("/api/profil/cv")
+async def envoyer_cv(request: Request, nom: str = ""):
+    if int(request.headers.get("content-length") or 0) > TAILLE_CV_MAX:
+        raise HTTPException(status_code=413, detail="PDF trop gros (5 Mo maximum)")
+    contenu = await request.body()
+    if len(contenu) > TAILLE_CV_MAX:
+        raise HTTPException(status_code=413, detail="PDF trop gros (5 Mo maximum)")
+    if not contenu.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="Le fichier doit être un PDF")
+    return await run_in_threadpool(enregistrer_cv, nom, contenu)
+
+
+@app.get("/api/profil/cv")
+def lire_cv():
+    try:
+        with open(chemin_cv(), "rb") as f:
+            contenu = f.read()
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Aucun CV enregistré")
+    nom = stockage.lire("profil.json")["cv_nom"] or "CV.pdf"
+    return Response(contenu, media_type="application/pdf", headers={"Content-Disposition": documents.entete_fichier(nom)})
+
+
+@app.get("/api/offres/{identifiant}/lettre")
+def lire_lettre(identifiant: str):
+    trouver_offre(identifiant)
+    return vue_lettre(stockage.lire("lettres.json").get(identifiant))
+
+
+@app.post("/api/offres/{identifiant}/lettre")
+def demander_lettre(identifiant: str):
+    trouver_offre(identifiant)
+    profil = stockage.lire("profil.json")
+    if not profil["lettre_modele"].strip():
+        raise HTTPException(status_code=400, detail="Ajoute d'abord ton modèle de lettre")
+
+    def action(lettres):
+        maintenant_iso = maintenant()
+        entree = lettres.setdefault(identifiant, {})
+        entree.update(
+            statut="demandee",
+            jeton=uuid.uuid4().hex,
+            lettre="",
+            cv="",
+            lettre_modele=profil["lettre_modele"],
+            cv_modele=profil["cv_modele"],
+            erreur="",
+            demandee_le=maintenant_iso,
+            maj_le=maintenant_iso,
+        )
+        return vue_lettre(entree)
+
+    return stockage.modifier("lettres.json", action)
+
+
+@app.put("/api/offres/{identifiant}/lettre")
+def modifier_lettre(identifiant: str, entree: LettreEntree):
+    trouver_offre(identifiant)
+
+    def action(lettres):
+        lettre = lettres.setdefault(identifiant, {})
+        if lettre.get("statut") in ("demandee", "en_cours"):
+            raise HTTPException(status_code=409, detail="La lettre est en cours d'écriture")
+        lettre.update(statut="prete", lettre=entree.lettre, cv=entree.cv, erreur="", maj_le=maintenant())
+        return vue_lettre(lettre)
+
+    return stockage.modifier("lettres.json", action)
+
+
+def pdf_reponse(contenu: bytes, nom: str) -> Response:
+    return Response(contenu, media_type="application/pdf", headers={"Content-Disposition": documents.entete_fichier(nom)})
+
+
+def pdf_lettre_offre(identifiant: str) -> tuple[bytes, str]:
+    offre = trouver_offre(identifiant)
+    texte = stockage.lire("lettres.json").get(identifiant, {}).get("lettre", "")
+    if not texte.strip():
+        raise HTTPException(status_code=404, detail="Aucune lettre pour cette offre")
+    nom = documents.nettoyer_nom(f"Lettre de motivation - {offre['entreprise']}", "Lettre de motivation") + ".pdf"
+    return documents.pdf_lettre(texte), nom
+
+
+def pdf_cv_offre(identifiant: str) -> tuple[bytes, str]:
+    offre = trouver_offre(identifiant)
+    texte = stockage.lire("lettres.json").get(identifiant, {}).get("cv", "")
+    if not texte.strip():
+        raise HTTPException(status_code=404, detail="Aucun CV adapté pour cette offre")
+    nom_profil = stockage.lire("profil.json")["nom"] or "CV"
+    nom = documents.nettoyer_nom(f"CV - {nom_profil} - {offre['entreprise']}", "CV") + ".pdf"
+    return documents.pdf_cv(texte), nom
+
+
+@app.get("/api/offres/{identifiant}/lettre.pdf")
+def lire_lettre_pdf(identifiant: str):
+    return pdf_reponse(*pdf_lettre_offre(identifiant))
+
+
+@app.get("/api/offres/{identifiant}/cv.pdf")
+def lire_cv_pdf(identifiant: str):
+    return pdf_reponse(*pdf_cv_offre(identifiant))
+
+
+@app.post("/api/offres/{identifiant}/envoyer")
+def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
+    trouver_offre(identifiant)
+    lettre = stockage.lire("lettres.json").get(identifiant, {})
+    if lettre.get("statut") in ("demandee", "en_cours"):
+        raise HTTPException(status_code=409, detail="La lettre est en cours d'écriture")
+    if not lettre.get("lettre", "").strip():
+        raise HTTPException(status_code=400, detail="Aucune lettre à envoyer")
+    pdf_de_la_lettre, nom_lettre = pdf_lettre_offre(identifiant)
+    if entree.cv == "adapte":
+        pdf_du_cv, nom_cv = pdf_cv_offre_ou_400(identifiant)
+    else:
+        try:
+            with open(chemin_cv(), "rb") as f:
+                pdf_du_cv = f.read()
+        except FileNotFoundError:
+            raise HTTPException(status_code=400, detail="Aucun CV d'origine enregistré")
+        nom_cv = stockage.lire("profil.json")["cv_nom"] or "CV.pdf"
+    config = documents.configuration_smtp()
+    if config is None:
+        raise HTTPException(status_code=503, detail="Envoi non configuré")
+    profil = stockage.lire("profil.json")
+    creneau = maintenant()
+
+    def reserver(profil):
+        limite = datetime.now(timezone.utc) - timedelta(hours=24)
+        profil["envois"] = [d for d in profil["envois"] if (lire_date(d) or limite) > limite]
+        if len(profil["envois"]) >= LIMITE_ENVOIS:
+            raise HTTPException(status_code=429, detail="Limite de 20 envois par 24 h atteinte")
+        profil["envois"].append(creneau)
+
+    def liberer(profil):
+        if creneau in profil["envois"]:
+            profil["envois"].remove(creneau)
+
+    stockage.modifier("profil.json", reserver)
+    try:
+        documents.envoyer_mail(
+            config, profil["nom"], entree.a, entree.objet, entree.corps,
+            [(nom_lettre, pdf_de_la_lettre), (nom_cv, pdf_du_cv)],
+        )
+    except (smtplib.SMTPException, OSError, ValueError) as e:
+        stockage.modifier("profil.json", liberer)
+        raise HTTPException(status_code=502, detail=f"Envoi impossible : {str(e)[:200] or type(e).__name__}")
+    envoyee_le = maintenant()
+
+    def action_lettres(lettres):
+        lettres.setdefault(identifiant, {}).update(envoyee_le=envoyee_le, envoyee_a=entree.a)
+
+    def action_offres(offres):
+        offre = trouver(offres, identifiant, "Offre introuvable")
+        if offre["statut"] in ("nouvelle", "enregistree"):
+            offre["statut"] = "postulee"
+        return offre["statut"]
+
+    stockage.modifier("lettres.json", action_lettres)
+    statut_offre = stockage.modifier("offres.json", action_offres)
+    return {"envoyee_le": envoyee_le, "envoyee_a": entree.a, "statut_offre": statut_offre}
+
+
+def pdf_cv_offre_ou_400(identifiant: str) -> tuple[bytes, str]:
+    try:
+        return pdf_cv_offre(identifiant)
+    except HTTPException:
+        raise HTTPException(status_code=400, detail="Aucun CV adapté à envoyer")
+
+
+@app.post("/api/agent/lettre/demande")
+def prendre_demande_lettre():
+    offres = {o["id"]: o for o in stockage.lire("offres.json")}
+    profil = stockage.lire("profil.json")
+
+    def action(lettres):
+        limite = datetime.now(timezone.utc) - DELAI_AGENT_MORT
+        candidates = [
+            (e.get("demandee_le") or "", i)
+            for i, e in lettres.items()
+            if e.get("statut") == "demandee"
+            or (e.get("statut") == "en_cours" and (lire_date(e.get("maj_le")) or limite) <= limite)
+        ]
+        for _, identifiant in sorted(candidates):
+            if identifiant not in offres:
+                del lettres[identifiant]
+                continue
+            entree = lettres[identifiant]
+            entree.update(statut="en_cours", jeton=uuid.uuid4().hex, maj_le=maintenant())
+            offre = offres[identifiant]
+            return {
+                "demandee": True,
+                "offre_id": identifiant,
+                "jeton": entree["jeton"],
+                "date": documents.date_en_francais(datetime.now().date()),
+                "nom": profil["nom"],
+                "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "teletravail", "description", "url")},
+                "lettre_modele": entree["lettre_modele"],
+                "cv_modele": entree["cv_modele"],
+            }
+        return {"demandee": False}
+
+    return stockage.modifier("lettres.json", action)
+
+
+@app.put("/api/agent/lettre/{offre_id}")
+def enregistrer_lettre_agent(offre_id: str, entree: AgentLettreEntree):
+    def action(lettres):
+        lettre = lettres.get(offre_id)
+        if lettre is None or lettre.get("jeton") != entree.jeton or lettre.get("statut") not in ("demandee", "en_cours"):
+            raise HTTPException(status_code=409, detail="Demande remplacée ou supprimée")
+        if entree.brut or entree.statut == "prete":
+            lettre["lettre"], lettre["cv"] = documents.decouper(entree.brut)
+        lettre["statut"] = entree.statut
+        lettre["erreur"] = entree.erreur
+        if entree.statut == "prete" and not lettre["lettre"]:
+            lettre["statut"] = "erreur"
+            lettre["erreur"] = "Réponse vide de Claude"
+        lettre["maj_le"] = maintenant()
+
+    stockage.modifier("lettres.json", action)
+    return {"ok": True}

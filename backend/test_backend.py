@@ -1,14 +1,30 @@
+import asyncio
 import os
 import tempfile
+import threading
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 import unittest
 
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from fpdf import FPDF
+
+import documents
 import main
 import stockage
-from modeles import ContactEntree, OffreManuelle, OffreModif, PasseEntree, normaliser_url
+from modeles import (
+    AgentLettreEntree,
+    ContactEntree,
+    EnvoiEntree,
+    LettreEntree,
+    OffreManuelle,
+    OffreModif,
+    PasseEntree,
+    ProfilEntree,
+    normaliser_url,
+)
 
 
 def offre(url="https://exemple.fr/job", **extra):
@@ -232,6 +248,226 @@ class TestContacts(Base):
                         {"nom": "n", "linkedin": "javascript:x"}):
             with self.assertRaises(ValidationError, msg=mauvais):
                 ContactEntree(**mauvais)
+
+
+class FausseRequete:
+    def __init__(self, corps):
+        self.corps = corps
+        self.headers = {"content-length": str(len(corps))}
+
+    async def body(self):
+        return self.corps
+
+
+def pdf_exemple(texte):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.cell(0, 10, texte)
+    return bytes(pdf.output())
+
+
+ENV_SMTP = {"SMTP_HOST": "smtp.exemple.fr", "SMTP_USER": "alain@exemple.fr", "SMTP_PASSWORD": "secret"}
+
+
+class TestLettres(Base):
+    def setUp(self):
+        super().setUp()
+        self.id = main.ajouter_offre(OffreManuelle(**offre(entreprise="Société Générale")))["id"]
+        main.modifier_profil(ProfilEntree(nom="Alain Dupont", lettre_modele="Bonjour [Entreprise]", cv_modele="# Alain"))
+
+    def demander(self):
+        main.demander_lettre(self.id)
+        return main.prendre_demande_lettre()
+
+    def agent(self, jeton, brut, statut="en_cours", erreur=""):
+        return main.enregistrer_lettre_agent(self.id, AgentLettreEntree(jeton=jeton, brut=brut, statut=statut, erreur=erreur))
+
+    def lettre_prete(self):
+        d = self.demander()
+        self.agent(d["jeton"], "=== LETTRE ===\nBonjour œuvre\n=== CV ===\n# Alain\n## Études\n- Master\ntexte", "prete")
+
+    def test_profil_et_cv(self):
+        profil = main.lire_profil()
+        self.assertEqual((profil["nom"], profil["cv_pdf"], profil["expediteur"]), ("Alain Dupont", False, None))
+        self.assertNotIn("envois", profil)
+        with self.assertRaises(HTTPException) as e:
+            main.lire_cv()
+        self.assertEqual(e.exception.status_code, 404)
+        res = asyncio.run(main.envoyer_cv(FausseRequete(pdf_exemple("Mon parcours")), "a/b:mon cv.pdf"))
+        self.assertTrue(res["cv_pdf"])
+        self.assertEqual(res["cv_nom"], "a b mon cv.pdf")
+        self.assertIn("Mon parcours", res["cv_modele"])
+        self.assertTrue(main.lire_cv().body.startswith(b"%PDF"))
+        for corps, code in ((b"pas un pdf", 400), (b"%PDF-" + b"0" * main.TAILLE_CV_MAX, 413)):
+            with self.assertRaises(HTTPException) as e:
+                asyncio.run(main.envoyer_cv(FausseRequete(corps), "x.pdf"))
+            self.assertEqual(e.exception.status_code, code)
+        self.assertEqual(os.listdir(self.tmp.name).count("cv.pdf"), 1)
+
+    def test_expediteur(self):
+        with mock.patch.dict(os.environ, {**ENV_SMTP, "MAIL_FROM": "moi@exemple.fr"}):
+            self.assertEqual(main.lire_profil()["expediteur"], "moi@exemple.fr")
+        with mock.patch.dict(os.environ, ENV_SMTP):
+            self.assertEqual(main.lire_profil()["expediteur"], "alain@exemple.fr")
+
+    def test_demande_sans_modele(self):
+        main.modifier_profil(ProfilEntree(nom="", lettre_modele="", cv_modele=""))
+        with self.assertRaises(HTTPException) as e:
+            main.demander_lettre(self.id)
+        self.assertEqual(e.exception.status_code, 400)
+
+    def test_flux_agent(self):
+        self.assertEqual(main.lire_lettre(self.id)["statut"], "aucune")
+        self.assertEqual(main.prendre_demande_lettre(), {"demandee": False})
+        self.assertEqual(main.demander_lettre(self.id)["statut"], "demandee")
+        d = main.prendre_demande_lettre()
+        self.assertEqual((d["offre_id"], d["nom"], d["lettre_modele"], d["cv_modele"]), (self.id, "Alain Dupont", "Bonjour [Entreprise]", "# Alain"))
+        self.assertEqual(d["offre"]["entreprise"], "Société Générale")
+        self.assertRegex(d["date"], r"^\d{1,2} \S+ \d{4}$")
+        self.assertEqual(main.prendre_demande_lettre(), {"demandee": False})
+        self.assertEqual(main.lire_lettre(self.id)["statut"], "en_cours")
+        self.assertNotIn("jeton", main.lire_lettre(self.id))
+        self.agent(d["jeton"], "blabla === LETTRE ===\nBonjour ent\n=== C")
+        vue = main.lire_lettre(self.id)
+        self.assertEqual((vue["lettre"], vue["cv"]), ("Bonjour ent", ""))
+        self.agent(d["jeton"], "=== LETTRE ===\nBonjour entreprise\n\n=== CV ===\n# Alain\n- a")
+        vue = main.lire_lettre(self.id)
+        self.assertEqual((vue["lettre"], vue["cv"]), ("Bonjour entreprise", "# Alain\n- a"))
+        self.agent(d["jeton"], "=== LETTRE ===\nFinal", "prete")
+        vue = main.lire_lettre(self.id)
+        self.assertEqual((vue["statut"], vue["lettre"], vue["cv"]), ("prete", "Final", ""))
+        self.assertEqual(documents.decouper("sans marqueur"), ("sans marqueur", ""))
+
+    def test_jeton_perime_et_reponse_vide(self):
+        d = self.demander()
+        main.demander_lettre(self.id)
+        with self.assertRaises(HTTPException) as e:
+            self.agent(d["jeton"], "x")
+        self.assertEqual(e.exception.status_code, 409)
+        nouveau = main.prendre_demande_lettre()
+        self.agent(nouveau["jeton"], "=== LETTRE ===\n", "prete")
+        vue = main.lire_lettre(self.id)
+        self.assertEqual((vue["statut"], vue["erreur"]), ("erreur", "Réponse vide de Claude"))
+        main.supprimer_offre(self.id)
+        self.assertEqual(stockage.lire("lettres.json"), {})
+
+    def test_agent_mort_repris(self):
+        d = self.demander()
+        main.stockage.modifier("lettres.json", lambda l: l[self.id].update(maj_le=(datetime.now(timezone.utc) - timedelta(minutes=11)).isoformat()))
+        repris = main.prendre_demande_lettre()
+        self.assertTrue(repris["demandee"])
+        self.assertNotEqual(repris["jeton"], d["jeton"])
+
+    def test_edition_manuelle(self):
+        main.demander_lettre(self.id)
+        with self.assertRaises(HTTPException) as e:
+            main.modifier_lettre(self.id, LettreEntree(lettre="a", cv="b"))
+        self.assertEqual(e.exception.status_code, 409)
+        self.lettre_prete()
+        vue = main.modifier_lettre(self.id, LettreEntree(lettre="Ma lettre", cv="# Moi"))
+        self.assertEqual((vue["statut"], vue["lettre"]), ("prete", "Ma lettre"))
+
+    def test_pdf(self):
+        with self.assertRaises(HTTPException) as e:
+            main.lire_lettre_pdf(self.id)
+        self.assertEqual(e.exception.status_code, 404)
+        self.lettre_prete()
+        lettre, cv = main.lire_lettre_pdf(self.id), main.lire_cv_pdf(self.id)
+        self.assertTrue(lettre.body.startswith(b"%PDF") and cv.body.startswith(b"%PDF"))
+        self.assertIn("Lettre de motivation - Soci", lettre.headers["content-disposition"])
+        self.assertIn("filename*=UTF-8''CV%20-%20Alain%20Dupont", cv.headers["content-disposition"])
+        texte = "é œ « » … – € ’ à ç"
+        from io import BytesIO
+        from pypdf import PdfReader
+        extrait = PdfReader(BytesIO(documents.pdf_lettre(f"{texte}\n\nligne ✓"))).pages[0].extract_text()
+        self.assertIn(texte, extrait)
+        self.assertTrue(documents.pdf_cv("# Nom\n\n## Section\n- puce " + "long " * 80 + "\ntexte").startswith(b"%PDF"))
+
+    def envoi(self, **extra):
+        return main.envoyer_candidature(self.id, EnvoiEntree(a="rh@acme.fr", objet="Candidature", corps="Bonjour", cv=extra.get("cv", "adapte")))
+
+    def test_envoi(self):
+        self.lettre_prete()
+        with self.assertRaises(HTTPException) as e:
+            self.envoi()
+        self.assertEqual(e.exception.status_code, 503)
+        with mock.patch.dict(os.environ, ENV_SMTP), mock.patch("documents.smtplib.SMTP") as smtp:
+            res = self.envoi()
+            message = smtp.return_value.send_message.call_args.args[0]
+            smtp.return_value.starttls.assert_called_once()
+            smtp.return_value.login.assert_called_once_with("alain@exemple.fr", "secret")
+            self.assertEqual(message["To"], "rh@acme.fr")
+            self.assertEqual(len(list(message.iter_attachments())), 2)
+            self.assertEqual(res["statut_offre"], "postulee")
+            self.assertEqual(main.lire_lettre(self.id)["envoyee_a"], "rh@acme.fr")
+            with self.assertRaises(HTTPException) as e:
+                self.envoi(cv="origine")
+            self.assertEqual(e.exception.status_code, 400)
+        with mock.patch.dict(os.environ, {**ENV_SMTP, "SMTP_PORT": "465"}), mock.patch("documents.smtplib.SMTP_SSL") as ssl:
+            self.envoi()
+            ssl.assert_called_once()
+
+    def test_envoi_echec_et_limite(self):
+        self.lettre_prete()
+        with mock.patch.dict(os.environ, ENV_SMTP), mock.patch("documents.smtplib.SMTP") as smtp:
+            smtp.side_effect = OSError("connexion refusée")
+            with self.assertRaises(HTTPException) as e:
+                self.envoi()
+            self.assertEqual((e.exception.status_code, e.exception.detail), (502, "Envoi impossible : connexion refusée"))
+            self.assertIsNone(main.lire_lettre(self.id)["envoyee_le"])
+            smtp.side_effect = None
+            for _ in range(20):
+                self.envoi()
+            with self.assertRaises(HTTPException) as e:
+                self.envoi()
+            self.assertEqual(e.exception.status_code, 429)
+
+    def test_limite_tenue_et_creneau_libere(self):
+        self.lettre_prete()
+        with mock.patch.dict(os.environ, ENV_SMTP), mock.patch("documents.smtplib.SMTP") as smtp:
+            smtp.side_effect = OSError("non")
+            with self.assertRaises(HTTPException):
+                self.envoi()
+            self.assertEqual(stockage.lire("profil.json")["envois"], [])
+            smtp.side_effect = None
+            fils = [threading.Thread(target=lambda: self.essayer()) for _ in range(30)]
+            [f.start() for f in fils]
+            [f.join() for f in fils]
+            self.assertEqual(len(stockage.lire("profil.json")["envois"]), 20)
+
+    def essayer(self):
+        try:
+            self.envoi()
+        except HTTPException:
+            pass
+
+    def test_erreur_agent_garde_le_texte_partiel(self):
+        d = self.demander()
+        self.agent(d["jeton"], "=== LETTRE ===\nDebut")
+        self.agent(d["jeton"], "", "erreur", "Boum")
+        vue = main.lire_lettre(self.id)
+        self.assertEqual((vue["statut"], vue["lettre"], vue["erreur"]), ("erreur", "Debut", "Boum"))
+
+    def test_put_agent_tardif_refuse(self):
+        d = self.demander()
+        self.agent(d["jeton"], "=== LETTRE ===\nA", "prete")
+        main.modifier_lettre(self.id, LettreEntree(lettre="Editee", cv=""))
+        with self.assertRaises(HTTPException) as e:
+            self.agent(d["jeton"], "=== LETTRE ===\nB", "prete")
+        self.assertEqual(e.exception.status_code, 409)
+        self.assertEqual(main.lire_lettre(self.id)["lettre"], "Editee")
+
+    def test_envoi_lettre_en_cours(self):
+        main.demander_lettre(self.id)
+        with self.assertRaises(HTTPException) as e:
+            self.envoi()
+        self.assertEqual(e.exception.status_code, 409)
+
+    def test_envoi_entree_invalide(self):
+        for extra in ({"a": "pas un mail"}, {"objet": "a\nBcc: x@y.fr"}, {"corps": ""}):
+            with self.assertRaises(ValidationError):
+                EnvoiEntree(**{"a": "rh@acme.fr", "objet": "o", "corps": "c", "cv": "adapte", **extra})
 
 
 class TestStockage(Base):
