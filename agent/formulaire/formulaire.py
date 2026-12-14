@@ -310,7 +310,7 @@ def installer_filtres(ctx, etat, dom, journal):
                     return route.continue_()
                 journal.append(f"{req.method} {propre(url)}")
                 return route.abort()
-            if etat["mode"] == "preparer":
+            if etat["phase"] != "envoi":
                 journal.append(f"{req.method} {propre(url)}")
                 return route.abort()
             route.continue_()
@@ -727,6 +727,7 @@ def executer(d, dossier, res, journal):
             res["champs"] = [v for _e, v in paires]
             if r["suivant"]:
                 raise Finir("Formulaire en plusieurs étapes : à finir à la main")
+            etat["phase"] = "envoi"
             for e, v in paires:
                 remplir(page, {**e, "valeur": v.get("valeur"), "fichier": v.get("fichier")}, cibles[e["id"]], fichiers, True)
             for e, v in paires:
