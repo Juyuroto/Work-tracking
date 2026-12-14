@@ -1,0 +1,26 @@
+name: worktracking
+
+services:
+  backend:
+    container_name: worktracking_backend
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      - DATA_DIR=/app/data
+      - TZ=${TZ:-Europe/Paris}
+    volumes:
+      - data:/app/data
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+
+  frontend:
+    container_name: worktracking_frontend
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"
+    depends_on:
+      - backend
+
+volumes:
+  data:
