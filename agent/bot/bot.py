@@ -761,7 +761,7 @@ class Bot(discord.Client):
     async def echanger(self, texte: str):
         canal = await self.obtenir_canal()
         historique = self.etat.d["historique"]
-        historique.append({"role": "alain", "texte": texte})
+        historique.append({"role": "utilisateur", "texte": texte})
         del historique[:-HISTORIQUE_MAX]
         self.recherche_postee = False
         async with canal.typing():
@@ -865,7 +865,7 @@ class Bot(discord.Client):
         champs = {k: action[k] for k in ("a", "objet", "corps") if k in action}
         if "a" in champs:
             autorisee = champs["a"] == adresse_de(offre) or any(
-                champs["a"] in h["texte"] for h in self.etat.d["historique"] if h["role"] == "alain"
+                champs["a"] in h["texte"] for h in self.etat.d["historique"] if h["role"] == "utilisateur"
             )
             if not autorisee:
                 del champs["a"]

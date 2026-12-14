@@ -161,7 +161,7 @@ def valider_reponse(brut, contexte, historique=()):
     liste = brut.get("actions") if isinstance(brut.get("actions"), list) else []
     autorises = {str((active or {}).get("email") or "").strip().lower()} - {""}
     for m in historique:
-        if isinstance(m, dict) and m.get("role") == "alain":
+        if isinstance(m, dict) and m.get("role") == "utilisateur":
             autorises |= {w.lower() for w in re.findall(r"[^@\s<>,;()\"']+@[^@\s<>,;()\"']+\.[^@\s<>,;()\"']{2,}", str(m.get("texte") or ""))}
     actions, recherche = [], False
     for a in liste:
@@ -244,18 +244,18 @@ def autotest():
         {"type": "modifier_mail", "offre_id": "2", "a": "pas-un-mail"},
         {"type": "modifier_mail", "offre_id": "2", "a": "rh@exemple.fr", "objet": "Candidature"},
         {"type": "modifier_mail", "offre_id": "2", "a": "tiers@autre.fr", "corps": "Bonjour"},
-        {"type": "modifier_mail", "offre_id": "2", "a": "moi@alain.fr", "objet": "Sujet"},
+        {"type": "modifier_mail", "offre_id": "2", "a": "moi@exemple.fr", "objet": "Sujet"},
         {"type": "lancer_recherche", "domaine": "SOC"},
         {"type": "lancer_recherche", "domaine": "Dev"},
     ] + [{"type": "interesse", "offre_id": "1"}] * 9}
-    hist = [{"role": "alain", "texte": "écris à moi@alain.fr"}]
+    hist = [{"role": "utilisateur", "texte": "écris à moi@exemple.fr"}]
     r = valider_reponse(brut, ctx, hist)
     assert len(r["reponse"]) == 1800 and len(r["actions"]) == 5
     assert r["actions"][0] == {"type": "montrer", "offre_id": 1}
     assert r["actions"][1]["valeurs"] == {"dispo": "septembre"}
     assert r["actions"][2] == {"type": "modifier_mail", "offre_id": 2, "objet": "Candidature"}
     assert r["actions"][3] == {"type": "modifier_mail", "offre_id": 2, "corps": "Bonjour"}
-    assert r["actions"][4] == {"type": "modifier_mail", "offre_id": 2, "a": "moi@alain.fr", "objet": "Sujet"}
+    assert r["actions"][4] == {"type": "modifier_mail", "offre_id": 2, "a": "moi@exemple.fr", "objet": "Sujet"}
     assert sum(a["type"] == "lancer_recherche" for a in valider_reponse({"reponse": "x", "actions": brut["actions"][-11:]}, ctx)["actions"]) == 1
     assert valider_reponse({"reponse": "x", "actions": [{"type": "modifier_mail", "offre_id": "2", "a": "rh@offre.fr"}]}, ctx)["actions"][0]["a"] == "rh@offre.fr"
     lecture = valider_reponse({"reponse": "x", "actions": [
