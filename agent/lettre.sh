@@ -5,6 +5,7 @@ cd "$(dirname "$(readlink -f "$0")")"
 
 WT_URL="${WT_URL:-http://127.0.0.1:8000}"
 DELAI_MAX="${LETTRE_DELAI_MAX:-600}"
+MODELE="${LETTRE_MODELE:-sonnet}"
 REGLES="$PWD/lettre.md"
 
 for cmd in jq curl claude timeout mkfifo; do
@@ -70,7 +71,7 @@ traiter() {
   errlog="$dossier/erreur.log"
   mkfifo "$dossier/flux"
 
-  (cd "$dossier" && exec timeout "$DELAI_MAX" claude -p "$consigne" \
+  (cd "$dossier" && exec timeout "$DELAI_MAX" claude -p "$consigne" --model "$MODELE" \
     --output-format stream-json --verbose --include-partial-messages \
     --tools "" --no-session-persistence </dev/null >"$dossier/flux" 2>"$errlog") &
   pid=$!
@@ -78,7 +79,7 @@ traiter() {
   while IFS= read -r corps; do
     if [[ "$corps" == *'"statut":"en_cours","erreur":""}' ]]; then
       attente="$corps"
-      maintenant=$((${EPOCHREALTIME/./} / 1000))
+      maintenant=$((${EPOCHREALTIME//[!0-9]/} / 1000))
       if ((maintenant - dernier >= 700)); then
         dernier=$maintenant
         attente=""
