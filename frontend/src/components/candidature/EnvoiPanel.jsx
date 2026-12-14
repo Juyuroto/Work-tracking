@@ -12,6 +12,7 @@ import '../../styles/EnvoiPanel.css'
 const OBJET_MAX = 200
 const CORPS_MAX = 5000
 const EMAIL_VALIDE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_DANS_TEXTE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/
 
 const normaliser = (texte) =>
   (texte ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
@@ -91,8 +92,14 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   }
 
   const { meme, autres } = contactsClasses(contacts, offre.entreprise)
-  const aDefaut = meme.length === 1 ? meme[0].email : ''
+  const emailOffre = offre.email?.trim() || ''
+  const emailDescription = (offre.description ?? '').match(EMAIL_DANS_TEXTE)?.[0] ?? ''
+  const adresseOffre = EMAIL_VALIDE.test(emailOffre) ? emailOffre : emailDescription
+  const adresseContact = meme.length === 1 ? meme[0].email : ''
+  const aDefaut = adresseOffre || adresseContact
   const a = saisie.a ?? aDefaut
+  const origineAdresse = a === aDefaut && aDefaut ? (adresseOffre ? "Adresse trouvée dans l'offre" : 'Adresse prise dans tes contacts') : undefined
+  const adresseManquante = !aDefaut && !EMAIL_VALIDE.test(a.trim())
   const objet = saisie.objet ?? objetParDefaut(offre)
   const corps = saisie.corps ?? corpsParDefaut(offre, profil)
   const modifier = (champ) => (e) => setSaisie((s) => ({ ...s, [champ]: e.target.value }))
@@ -224,9 +231,24 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
               required
               list="envoi-panel-contacts"
               placeholder="recrutement@entreprise.fr"
+              hint={origineAdresse}
               value={a}
               onChange={modifier('a')}
             />
+            {adresseManquante && (
+              <div className="envoi-panel__sans-adresse" role="alert">
+                <Icon name="croix" size="sm" />
+                <div>
+                  <p className="envoi-panel__sans-adresse-titre">Aucune adresse mail dans cette offre.</p>
+                  <p>Postule depuis l'annonce ou saisis une adresse toi-même.</p>
+                  {offre.url && (
+                    <a className="envoi-panel__sans-adresse-lien" href={offre.url} target="_blank" rel="noopener noreferrer">
+                      Voir l'annonce
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
             <datalist id="envoi-panel-contacts">
               {[...meme, ...autres].map((c) => (
                 <option key={c.email} value={c.email}>

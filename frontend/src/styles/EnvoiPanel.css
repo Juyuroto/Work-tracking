@@ -203,6 +203,37 @@
   margin-top: 2px;
 }
 
+.envoi-panel__sans-adresse {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-danger);
+  border-radius: var(--radius-card);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.envoi-panel__sans-adresse .icon {
+  margin-top: 2px;
+}
+
+.envoi-panel__sans-adresse-titre {
+  font-weight: var(--font-weight-bold);
+}
+
+.envoi-panel__sans-adresse-lien {
+  display: inline-block;
+  margin-top: var(--space-1);
+  color: var(--color-danger);
+  font-weight: var(--font-weight-bold);
+  text-decoration: underline;
+}
+
+.envoi-panel__sans-adresse-lien:hover {
+  color: var(--color-danger-hover);
+}
+
 .envoi-panel__envoyer {
   width: 100%;
 }

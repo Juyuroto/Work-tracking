@@ -7,6 +7,16 @@ import { api, fichiers } from '../../services/api'
 import '../../styles/DocumentsPanel.css'
 
 const TAILLE_MAX_CV = 5 * 1024 * 1024
+const EXEMPLE_LETTRE = `Alain Corazzini – Bordeaux
+
+[Date]
+
+Madame, Monsieur,
+
+Étudiant à Epitech, je souhaite rejoindre [Entreprise] en tant que stagiaire [Poste]…
+
+Cordialement,
+Alain Corazzini`
 const REPERES = ['[Entreprise]', '[Poste]', '[Date]']
 
 const compterMots = (texte) => texte.trim().split(/\s+/).filter(Boolean).length
@@ -157,6 +167,7 @@ export default function DocumentsPanel({ profil, onProfil }) {
               label="Modèle de lettre"
               rows={14}
               maxLength={10000}
+              placeholder={EXEMPLE_LETTRE}
               className="documents__lettre"
               hint="Claude garde ta structure et ton ton, et n'invente rien : il remplace seulement les repères et ajuste le fond au poste."
               {...champ('lettre')}

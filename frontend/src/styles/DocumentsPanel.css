@@ -250,3 +250,8 @@
     width: 100%;
   }
 }
+
+.documents__lettre .field__control::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 1;
+}
