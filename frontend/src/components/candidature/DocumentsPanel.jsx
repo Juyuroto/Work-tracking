@@ -126,11 +126,15 @@ function Importe({ titre, nom, defaut, pdf, le, urlOrigine, televerser, onMaj, a
   )
 }
 
-function Adapte({ titre, genre, offre, statut, texte, url, version }) {
+function Adapte({ titre, genre, offre, statut, texte, url, version, recu }) {
   const adaptation = statut === 'demandee' || statut === 'en_cours'
   const pret = statut === 'prete' && Boolean(texte?.trim())
   const message = adaptation
-    ? 'Claude écrit…'
+    ? statut === 'demandee'
+      ? 'En attente de Claude'
+      : recu
+        ? 'Claude écrit…'
+        : 'Claude réfléchit…'
     : statut === 'prete'
       ? `Claude n'a pas produit ${genre} pour cette offre.`
       : statut === 'erreur'
@@ -286,6 +290,7 @@ export default function DocumentsPanel({ profil, onProfil, offre = null, lettre 
           offre={offre}
           statut={statut}
           texte={lettre?.lettre}
+          recu={Boolean(lettre?.lettre || lettre?.cv)}
           url={offre && fichiers.lettrePdf(offre.id)}
           version={lettre?.maj_le}
         />
@@ -295,6 +300,7 @@ export default function DocumentsPanel({ profil, onProfil, offre = null, lettre 
           offre={offre}
           statut={statut}
           texte={lettre?.cv}
+          recu={Boolean(lettre?.lettre || lettre?.cv)}
           url={offre && fichiers.cvPdf(offre.id)}
           version={lettre?.maj_le}
         />

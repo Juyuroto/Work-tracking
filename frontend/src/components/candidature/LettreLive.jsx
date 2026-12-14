@@ -172,7 +172,7 @@ function Etat({ statut, lettre, lent }) {
         <>
           <span className="lettre-live__badge lettre-live__badge--attente">
             <span className="lettre-live__pulsation" aria-hidden="true" />
-            En attente de Claude…
+            En attente de Claude
           </span>
           {lent && (
             <p className="lettre-live__aide">
@@ -183,7 +183,7 @@ function Etat({ statut, lettre, lent }) {
       )}
       {statut === 'en_cours' && (
         <span className="lettre-live__badge lettre-live__badge--cours">
-          Claude écrit
+          {lettre.lettre || lettre.cv ? 'Claude écrit' : 'Claude réfléchit…'}
           <span className="lettre-live__points" aria-hidden="true">
             <i />
             <i />
