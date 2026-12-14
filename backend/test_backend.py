@@ -487,6 +487,73 @@ class TestLettres(Base):
                 EnvoiEntree(**{"a": "rh@acme.fr", "objet": "o", "corps": "c", "cv": "adapte", **extra})
 
 
+class TestActivite(Base):
+    def setUp(self):
+        super().setUp()
+        main.DERNIER_APPEL.update(veille=None, lettre=None)
+        main.modifier_profil(ProfilEntree(nom="Alain", lettre_modele="Bonjour", cv_modele="# Alain"))
+
+    def il_y_a(self, minutes):
+        return (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
+
+    def recherche(self, **champs):
+        stockage.modifier("recherche.json", lambda r: r.update(champs))
+
+    def test_repos_par_defaut(self):
+        self.assertEqual(
+            main.lire_activite(),
+            {"recherche": {"etat": "repos", "depuis": None}, "lettres": [], "agents": {"veille": None, "lettre": None}},
+        )
+
+    def test_recherche_demandee(self):
+        main.lancer_recherche()
+        self.assertEqual(main.lire_activite()["recherche"], {"etat": "demandee", "depuis": None})
+
+    def test_recherche_en_cours_puis_finie(self):
+        prise = self.il_y_a(5)
+        self.recherche(passe_prise_le=prise)
+        self.assertEqual(main.lire_activite()["recherche"], {"etat": "en_cours", "depuis": prise})
+        self.recherche(derniere_passe={"le": self.il_y_a(1), "statut": "ok", "ajoutees": 0, "resume": ""})
+        self.assertEqual(main.lire_activite()["recherche"]["etat"], "repos")
+
+    def test_passe_trop_ancienne(self):
+        self.recherche(passe_prise_le=self.il_y_a(60))
+        self.assertEqual(main.lire_activite()["recherche"]["etat"], "repos")
+
+    def test_lettres_listees(self):
+        a = main.ajouter_offre(OffreManuelle(**offre(url="https://a.fr/1", titre="Alpha")))["id"]
+        b = main.ajouter_offre(OffreManuelle(**offre(url="https://a.fr/2", titre="Beta")))["id"]
+        c = main.ajouter_offre(OffreManuelle(**offre(url="https://a.fr/3", titre="Gamma")))["id"]
+        d = main.ajouter_offre(OffreManuelle(**offre(url="https://a.fr/4", titre="Delta")))["id"]
+        main.demander_lettre(b)
+        main.demander_lettre(a)
+        main.demander_lettre(c)
+        main.demander_lettre(d)
+        main.supprimer_offre(d)
+        stockage.modifier("lettres.json", lambda l: l.setdefault(d, {}).update(statut="demandee", demandee_le=self.il_y_a(1)))
+        stockage.modifier("lettres.json", lambda l: l[c].update(statut="prete", lettre="SECRET"))
+        stockage.modifier("lettres.json", lambda l: l[a].update(demandee_le=self.il_y_a(10)))
+        lettres = main.lire_activite()["lettres"]
+        self.assertEqual([(l["offre_id"], l["titre"], l["entreprise"], l["statut"]) for l in lettres], [(a, "Alpha", "Acme", "demandee"), (b, "Beta", "Acme", "demandee")])
+        main.prendre_demande_lettre()
+        lettres = main.lire_activite()["lettres"]
+        self.assertEqual(sorted(l["statut"] for l in lettres), ["demandee", "en_cours"])
+        en_cours = next(l for l in lettres if l["statut"] == "en_cours")
+        stockage.modifier("lettres.json", lambda l: l[en_cours["offre_id"]].update(maj_le=self.il_y_a(0)))
+        apres = next(l for l in main.lire_activite()["lettres"] if l["statut"] == "en_cours")
+        self.assertEqual(apres["depuis"], en_cours["depuis"])
+        self.assertNotIn("SECRET", str(main.lire_activite()))
+
+    def test_agents_mis_a_jour(self):
+        main.prendre_demande()
+        main.lire_annulation()
+        agents = main.lire_activite()["agents"]
+        self.assertIsNotNone(agents["veille"])
+        self.assertIsNone(agents["lettre"])
+        main.prendre_demande_lettre()
+        self.assertIsNotNone(main.lire_activite()["agents"]["lettre"])
+
+
 class TestStockage(Base):
     def test_fichier_illisible_non_ecrase(self):
         chemin = os.path.join(self.tmp.name, "offres.json")

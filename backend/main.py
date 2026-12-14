@@ -181,8 +181,18 @@ def passe_due(recherche: dict) -> bool:
     return datetime.now(timezone.utc) - max(dates) >= timedelta(hours=intervalle)
 
 
+DERNIER_APPEL = {"veille": None, "lettre": None}
+PASSE_MAX = timedelta(minutes=45)
+
+
+def signaler(agent: str):
+    DERNIER_APPEL[agent] = maintenant()
+
+
 @app.post("/api/agent/demande")
 def prendre_demande():
+    signaler("veille")
+
     def action(recherche):
         demandee = bool(recherche["demande_en_attente"]) or passe_due(recherche)
         recherche["demande_en_attente"] = False
@@ -196,6 +206,7 @@ def prendre_demande():
 
 @app.get("/api/agent/annulation")
 def lire_annulation():
+    signaler("veille")
     return {"annulee": bool(stockage.lire("recherche.json")["annulation_demandee"])}
 
 
@@ -477,6 +488,7 @@ def pdf_cv_offre_ou_400(identifiant: str) -> tuple[bytes, str]:
 
 @app.post("/api/agent/lettre/demande")
 def prendre_demande_lettre():
+    signaler("lettre")
     offres = {o["id"]: o for o in stockage.lire("offres.json")}
     profil = stockage.lire("profil.json")
 
@@ -493,7 +505,7 @@ def prendre_demande_lettre():
                 del lettres[identifiant]
                 continue
             entree = lettres[identifiant]
-            entree.update(statut="en_cours", jeton=uuid.uuid4().hex, maj_le=maintenant())
+            entree.update(statut="en_cours", jeton=uuid.uuid4().hex, maj_le=maintenant(), commencee_le=maintenant())
             offre = offres[identifiant]
             return {
                 "demandee": True,
@@ -527,3 +539,33 @@ def enregistrer_lettre_agent(offre_id: str, entree: AgentLettreEntree):
 
     stockage.modifier("lettres.json", action)
     return {"ok": True}
+
+
+@app.get("/api/activite")
+def lire_activite():
+    recherche = stockage.lire("recherche.json")
+    prise = lire_date(recherche["passe_prise_le"])
+    derniere = recherche["derniere_passe"]
+    fin = lire_date(derniere.get("le") if isinstance(derniere, dict) else None)
+    etat, depuis = "repos", None
+    if recherche["demande_en_attente"]:
+        etat = "demandee"
+    elif prise and datetime.now(timezone.utc) - prise <= PASSE_MAX and (not fin or prise > fin):
+        etat, depuis = "en_cours", recherche["passe_prise_le"]
+
+    offres = {o["id"]: o for o in stockage.lire("offres.json")}
+    lettres = []
+    for identifiant, e in stockage.lire("lettres.json").items():
+        statut = e.get("statut")
+        if statut not in ("demandee", "en_cours") or identifiant not in offres:
+            continue
+        depuis_lettre = e.get("demandee_le") if statut == "demandee" else e.get("commencee_le") or e.get("demandee_le")
+        lettres.append({
+            "offre_id": identifiant,
+            "titre": offres[identifiant].get("titre", ""),
+            "entreprise": offres[identifiant].get("entreprise", ""),
+            "statut": statut,
+            "depuis": depuis_lettre,
+        })
+    lettres.sort(key=lambda l: l["depuis"] or "")
+    return {"recherche": {"etat": etat, "depuis": depuis}, "lettres": lettres, "agents": dict(DERNIER_APPEL)}
