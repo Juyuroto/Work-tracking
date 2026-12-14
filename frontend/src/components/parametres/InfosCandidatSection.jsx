@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import ChampTelephone from '../ChampTelephone'
 import ChampUnite from '../ChampUnite'
-import ChoixSegmente from '../ChoixSegmente'
+import ChampChoix from '../ChampChoix'
 import Field from '../Field'
 import SectionParametres from './SectionParametres'
 import useChampDiffere from './useChampDiffere'
@@ -47,8 +47,8 @@ function ChampFormate({ cle, valeur, lire, ecrire, normaliser, onSave, ...props 
   return <ChampUnite value={texte} inconnue={lu.inconnue} onChange={(v) => changer(normaliser(v))} {...props} />
 }
 
-function ChampChoix({ cle, valeur, onSave, ...props }) {
-  return <ChoixSegmente valeur={valeur ?? ''} onChange={(v) => onSave(cle, v)} {...props} />
+function ChoixInfo({ cle, valeur, onSave, ...props }) {
+  return <ChampChoix valeur={valeur} onChange={(v) => onSave(cle, v)} {...props} />
 }
 
 function ChampDate({ date, onSave }) {
@@ -72,7 +72,7 @@ function ChampDisponibilite({ valeur, onSave }) {
   const enregistrer = (v) => onSave('disponibilite', v)
   return (
     <div className="infos-candidat__groupe">
-      <ChoixSegmente
+      <ChampChoix
         label="Disponibilité"
         options={OPTIONS_DISPONIBILITE}
         valeur={inconnue || option}
@@ -127,8 +127,8 @@ export default function InfosCandidatSection({ parametres, etat, sauver }) {
           hint="Entre 1 et 36 mois."
           placeholder="6"
         />
-        <ChampChoix cle="permis" label="Permis de conduire" options={OPTIONS_PERMIS} valeur={infos.permis} onSave={enregistrer} />
-        <ChampChoix cle="mobilite" label="Mobilité" options={OPTIONS_MOBILITE} valeur={infos.mobilite} onSave={enregistrer} />
+        <ChoixInfo cle="permis" label="Permis de conduire" options={OPTIONS_PERMIS} valeur={infos.permis} onSave={enregistrer} />
+        <ChoixInfo cle="mobilite" label="Mobilité" options={OPTIONS_MOBILITE} valeur={infos.mobilite} onSave={enregistrer} />
         <ChampFormate
           cle="pretentions"
           valeur={infos.pretentions}
@@ -140,7 +140,7 @@ export default function InfosCandidatSection({ parametres, etat, sauver }) {
           unite="€ brut / mois"
           placeholder="1200"
         />
-        <ChampChoix
+        <ChoixInfo
           cle="autorisation_travail"
           label="Autorisé à travailler en France"
           options={OPTIONS_AUTORISATION}
