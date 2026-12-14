@@ -56,6 +56,13 @@ class TestOffres(Base):
                 OffreManuelle(**offre(url=mauvaise))
         OffreManuelle(**offre(url="HTTP://A.fr/x"))
 
+    def test_email_manuel_et_ancienne_offre(self):
+        with self.assertRaises(ValidationError):
+            OffreManuelle(**offre(email="pas un mail"))
+        self.assertEqual(OffreManuelle(**offre(email="rh@a.fr")).email, "rh@a.fr")
+        stockage.modifier("offres.json", lambda o: o.append({"id": "x", "url": "https://a.fr/x", "titre": "T", "entreprise": "E", "type": "stage", "statut": "nouvelle", "trouvee_le": "2026-01-01T00:00:00+00:00", "notes": ""}))
+        self.assertEqual(main.lister_offres()[0]["id"], "x")
+
     def test_normalisation(self):
         self.assertEqual(normaliser_url("HTTPS://Exemple.FR/Job/?a=1#frag"), "https://exemple.fr/Job?a=1")
 
@@ -114,6 +121,16 @@ class TestAgent(Base):
         self.assertEqual(offres["https://a.fr/4"]["publiee_le"], "2026-03-01")
         derniere = main.lire_recherche()["derniere_passe"]
         self.assertEqual((derniere["statut"], derniere["ajoutees"], derniere["resume"]), ("ok", 3, "r"))
+
+    def test_email_agent(self):
+        res = self.passe([
+            offre(url="https://a.fr/1", email="rh@a.fr"),
+            offre(url="https://a.fr/2", email="pas un mail"),
+            offre(url="https://a.fr/3"),
+        ])
+        self.assertEqual(res, {"ajoutees": 3, "ignorees": 0})
+        emails = {o["url"]: o["email"] for o in main.lister_offres()}
+        self.assertEqual(emails, {"https://a.fr/1": "rh@a.fr", "https://a.fr/2": "", "https://a.fr/3": ""})
 
     def test_element_non_objet_ignore(self):
         res = self.passe([offre(), "texte", 3, None, [1]])

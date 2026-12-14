@@ -55,6 +55,7 @@ class OffreBase(BaseModel):
     description: texte(5000) = ""
     source: texte(100) = ""
     publiee_le: Optional[date] = None
+    email: Annotated[texte(254), AfterValidator(verifier_email)] = ""
 
 
 class OffreManuelle(OffreBase):
@@ -62,6 +63,13 @@ class OffreManuelle(OffreBase):
 
 
 class OffreAgent(OffreBase):
+    email: texte(254) = ""
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def email_tolerant(cls, valeur):
+        return valeur if EMAIL.match(valeur) else ""
+
     @field_validator("publiee_le", mode="before")
     @classmethod
     def date_tolerante(cls, valeur):

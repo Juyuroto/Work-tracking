@@ -29,12 +29,14 @@ Jamais LinkedIn ni Indeed, même si une recherche y mène : ignore ces résultat
    - elle est encore ouverte (ni pourvue, ni expirée).
 2. Remplis :
    - `url` : l'adresse de la page de l'offre, en `https://` ;
-   - `titre` et `entreprise` ;
+   - `titre` ;
+   - `entreprise` : le nom de l'entreprise seul, sans parenthèse ni commentaire ; si l'offre passe par un cabinet ou une école sans nommer l'entreprise, mets le nom du cabinet ou de l'école ;
    - `type` : `stage` ou `alternance` ;
    - `lieu` : la ville, sinon `""` ;
    - `teletravail` : `non`, `partiel`, `total`, ou `""` si l'offre n'en dit rien ;
    - `publiee_le` : `AAAA-MM-JJ` si la date est indiquée, sinon `null` ;
    - `source` : le site où tu l'as trouvée, en un mot (`francetravail`, `apec`, `welcometothejungle`, `site entreprise`…) ;
+   - `email` : l'adresse mail de candidature ou de contact écrite sur la page de l'offre, sinon `""` ; ne la devine jamais et ne la construis jamais (pas de `rh@entreprise.fr` inventé), et ne prends jamais l'adresse générique d'un site d'emploi (support, noreply…) ;
    - `description` : un récapitulatif de 4 à 8 lignes, pas la page entière : missions, profil recherché, environnement technique, dates et durée, rythme de l'alternance, gratification si elle est indiquée.
 
 Renvoie toutes les offres pertinentes que tu trouves, jusqu'à 100 par passe.
