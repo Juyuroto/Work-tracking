@@ -1,0 +1,23 @@
+[Unit]
+Description=Bot Discord de la recherche de stage (alertes, candidatures, conversation)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=claude
+WorkingDirectory=/opt/worktracking/agent
+Environment=PATH=/home/claude/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=/home/claude/.config/worktracking/bot.conf
+ExecStart=/opt/worktracking/agent/bot.sh
+Restart=always
+RestartSec=10
+RestartPreventExitStatus=2
+TimeoutStopSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/home/claude
+
+[Install]
+WantedBy=multi-user.target
