@@ -21,7 +21,7 @@ Il donne aussi les URL déjà connues de l'app : ne les renvoie pas.
 
 ## Où chercher
 
-1. Cherche d'abord sur chaque site de `sources` : requêtes WebSearch `site:<url> <domaine> <type>` (une par domaine visé), puis ouvre les offres avec WebFetch.
+1. Cherche d'abord sur chaque site de `sources` : requêtes WebSearch `site:<domaine du site> <domaine> <type>` (une par domaine visé ; le domaine du site est son `url` sans le chemin), puis ouvre les offres avec WebFetch. Ouvre aussi l'`url` elle-même avec WebFetch et suis ses liens vers la liste des offres (« Toutes les offres », « Nos offres », recherche) : parcours cette liste et ouvre les offres qui correspondent. Tu ne peux suivre que des liens, pas cliquer sur un bouton qui charge du JavaScript : si la liste n'apparaît pas, garde ce que WebSearch a trouvé.
 2. Si `recherche_large` est `true`, cherche aussi ailleurs : sites d'écoles, pages carrières des entreprises du domaine. Sinon, reste sur `sources`.
 3. Jamais un domaine de `sources_exclues`, même si une recherche y mène : ignore ces résultats.
 
