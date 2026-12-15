@@ -1014,7 +1014,7 @@ DELAI_FORMULAIRE_ORPHELIN = timedelta(minutes=20)
 DELAI_LETTRE_ATTENDUE = timedelta(minutes=15)
 TAILLE_CAPTURE_MAX = 5 * 1024 * 1024
 SIGNATURE_PNG = b"\x89PNG\r\n\x1a\n"
-FORMULAIRE_INTERNE = ("prise", "commencee_le")
+FORMULAIRE_INTERNE = ("prise", "commencee_le", "champs_precedents")
 
 
 def hote_et_chemin(url: str) -> tuple[str, str]:
@@ -1056,6 +1056,14 @@ def supprimer_formulaires(identifiants: Optional[list]) -> None:
 
 def champs_avec_etape(champs: list) -> list:
     return [{**c, "etape": c.get("etape", 1)} for c in champs]
+
+
+def champs_repondus(entree: dict) -> list:
+    repondus = [
+        c for c in entree.get("champs", [])
+        if not c.get("a_completer") and (c.get("valeur") not in (None, "") or c.get("fichier"))
+    ]
+    return champs_avec_etape(repondus) or entree.get("champs_precedents", [])
 
 
 def vue_formulaire(entree: Optional[dict]) -> dict:
@@ -1103,10 +1111,12 @@ def preparer_formulaire(identifiant: str, offre: dict) -> dict:
     def action(formulaires):
         verifier_preparable(formulaires.get(identifiant, {}))
         instant = maintenant()
+        precedents = champs_repondus(formulaires.get(identifiant, {}))
         formulaires[identifiant] = {
             "statut": "a_preparer", "raison": "", "url": "", "site": hote, "jeton": uuid.uuid4().hex,
             "demandee_le": instant, "maj_le": instant, "envoye_le": None,
             "champs": [], "capture": False, "capture_envoi": False,
+            "champs_precedents": precedents,
         }
         return vue_formulaire(formulaires[identifiant])
 
@@ -1250,6 +1260,7 @@ def prendre_demande_formulaire():
     parametres = stockage.lire("parametres.json")
 
     sites_compte = [s["url"] for s in parametres["sites_carrieres"] if s.get("active") and s.get("compte")]
+    sites_carrieres = [s["url"] for s in parametres["sites_carrieres"] if s.get("active")]
     disparues = []
 
     def action(formulaires):
@@ -1282,7 +1293,9 @@ def prendre_demande_formulaire():
                 "fichiers": {"cv": f"/api/offres/{identifiant}/cv.pdf?repli=1", "lettre": f"/api/offres/{identifiant}/lettre.pdf?repli=1"},
                 "url": entree["url"],
                 "champs": champs_avec_etape(entree["champs"]) if envoi else [],
+                "champs_precedents": [] if envoi else entree.get("champs_precedents", []),
                 "sites_compte": sites_compte,
+                "sites_carrieres": sites_carrieres,
             }
         return {"demandee": False}
 
@@ -1331,6 +1344,7 @@ def enregistrer_formulaire_agent(offre_id: str, entree: AgentFormulaireEntree):
         formulaire.update(statut=entree.statut, raison=entree.raison, maj_le=instant)
         if entree.statut == "envoye":
             formulaire["envoye_le"] = instant
+            formulaire.pop("champs_precedents", None)
 
     if entree.statut == "envoye":
         site = stockage.modifier("formulaires.json", lambda formulaires: controler(formulaires)["site"])
