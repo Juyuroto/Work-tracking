@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../../services/api'
 import Button from '../Button'
 import ConfirmDialog from '../ConfirmDialog'
 import Dialog from '../Dialog'
@@ -10,7 +11,13 @@ import '../../styles/SourcesSection.css'
 export default function SitesCarrieresSection({ parametres, etat, sauver }) {
   const [edition, setEdition] = useState(null)
   const [suppression, setSuppression] = useState(null)
+  const [comptes, setComptes] = useState([])
   const sites = parametres.sites_carrieres
+
+  const chargerComptes = useCallback(() => api.fetchComptesSites().then(setComptes).catch(() => {}), [])
+  useEffect(() => {
+    chargerComptes()
+  }, [chargerComptes])
 
   const enregistrer = (suivants, options) => sauver('sites', { sites_carrieres: suivants }, options)
   const modifier = (site, changement) =>
@@ -34,6 +41,8 @@ export default function SitesCarrieresSection({ parametres, etat, sauver }) {
               source={site}
               onBascule={(active) => modifier(site, { active })}
               onCompte={(compte) => modifier(site, { compte })}
+              compte={comptes.find((c) => c.domaine === site.url)}
+              onComptesChange={chargerComptes}
               onModifier={() => setEdition(site)}
               onSupprimer={() => setSuppression(site)}
             />
@@ -51,9 +60,9 @@ export default function SitesCarrieresSection({ parametres, etat, sauver }) {
       </div>
 
       <p className="sources__note texte-secondaire">
-        Si « Postuler » mène à un portail sur un autre site (SuccessFactors, Workday…), ajoute aussi ce portail ici, avec
-        « Demande un compte » si tu y as un compte. Les identifiants se mettent sur le serveur, jamais dans l’app (voir
-        docs/installation.md).
+        Tes identifiants restent sur ton serveur : ils ne sont jamais réaffichés et seul l’agent qui remplit les
+        formulaires peut les lire. Prends un mot de passe propre à chaque site. Si « Postuler » mène à un portail sur un
+        autre site (SuccessFactors, Workday…), ajoute aussi ce portail ici avec « Demande un compte ».
       </p>
 
       {edition && (

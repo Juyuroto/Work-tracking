@@ -125,6 +125,17 @@ export const api = {
   annulerFormulaire: (id) =>
     request(`/offres/${id}/formulaire/annuler`, "Erreur lors de l'annulation du formulaire.", { method: 'POST' }),
 
+  fetchComptesSites: (signal) =>
+    request('/sites-carrieres/comptes', 'Erreur lors du chargement des comptes.', { signal }),
+
+  saveCompteSite: (compte) =>
+    request('/sites-carrieres/comptes', "Erreur lors de l'enregistrement des identifiants.", withBody('PUT', compte)),
+
+  deleteCompteSite: (domaine) =>
+    request(`/sites-carrieres/comptes?domaine=${encodeURIComponent(domaine)}`, "Erreur lors de l'effacement des identifiants.", {
+      method: 'DELETE',
+    }),
+
   reinitialiser: () =>
     request('/reinitialiser', 'Erreur lors de la remise à zéro.', { method: 'POST' }),
 

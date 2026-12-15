@@ -40,3 +40,8 @@
 .carte-source__compte {
   flex-basis: 100%;
 }
+
+.carte-source__aide {
+  flex-basis: 100%;
+  font-size: var(--font-size-xs);
+}
