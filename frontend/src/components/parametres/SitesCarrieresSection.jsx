@@ -28,7 +28,7 @@ export default function SitesCarrieresSection({ parametres, etat, sauver }) {
       id="sites"
       titre="Sites carrières"
       icone="externe"
-      description="Quand tu enregistres une offre d’un de ces sites, Claude prépare le formulaire de candidature. Ta candidature ne part pas tant que tu n’as pas validé ; sur les portails en plusieurs étapes, tes réponses peuvent être enregistrées en brouillon sur le site."
+      description="Quand tu enregistres une offre d’un de ces sites, Claude prépare le formulaire de candidature ; il le prépare aussi pour les offres sans adresse mail trouvées ailleurs. Ta candidature ne part pas tant que tu n’as pas validé ; sur les portails en plusieurs étapes, tes réponses peuvent être enregistrées en brouillon sur le site."
       etat={etat}
     >
       {sites.length === 0 ? (
@@ -62,7 +62,10 @@ export default function SitesCarrieresSection({ parametres, etat, sauver }) {
       <p className="sources__note texte-secondaire">
         Tes identifiants restent sur ton serveur : ils ne sont jamais réaffichés et seul l’agent qui remplit les
         formulaires peut les lire. Prends un mot de passe propre à chaque site. Si « Postuler » mène à un portail sur un
-        autre site (SuccessFactors, Workday…), ajoute aussi ce portail ici avec « Demande un compte ».
+        autre site (SuccessFactors, Workday…), ajoute aussi ce portail ici avec « Demande un compte ». Pour
+        postuler directement sur une plateforme (JobTeaser, LinkedIn, Welcome to the Jungle…) avec ton compte, ajoute-la
+        ici avec « Demande un compte ». Si tu te connectes par ton école, ajoute aussi la page de connexion de l’école.
+        LinkedIn et Indeed interdisent les robots : ton compte peut y être bloqué.
       </p>
 
       {edition && (
