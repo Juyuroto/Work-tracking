@@ -33,6 +33,14 @@ DELAI_CLAUDE = 240
 MAX_ETAPES = 8
 TAILLE_PNG = 5 * 1024 * 1024
 TEST_HOTES = {h.strip().lower() for h in os.environ.get("WT_TEST_HOTE_LOCAL", "").split(",") if h.strip()}
+TEST_LOGICIELS = {h.strip().lower() for h in os.environ.get("WT_TEST_LOGICIEL_LOCAL", "").split(",") if h.strip()}
+LOGICIELS = tuple(re.compile(x) for x in (
+    r"(?:[a-z0-9-]+\.)+myworkdayjobs\.com", r"wd\d+\.myworkdaysite\.com", r"career\d*\.successfactors\.(?:eu|com)",
+    r"(?:[a-z0-9-]+\.)+taleo\.net", r"careers-[a-z0-9-]+\.icims\.com", r"(?:[a-z0-9-]+\.)+csod\.com",
+    r"jobs\.jobvite\.com", r"jobs\.smartrecruiters\.com",
+))
+PARAMS_OFFRE = {"company", "career_company", "career_job_req_id", "jobid", "job_id", "jk", "job", "gh_jid", "reqid", "requisitionid", "jobreqid", "offerid", "id"}
+MAX_SAUTS = 4
 CACHE_DNS = {}
 DUREE_DNS = 60
 MSG_SANDBOX = "Chromium ne peut pas démarrer son bac à sable : voir docs/installation.md"
@@ -80,7 +88,7 @@ RE_CONF_FORTE = re.compile(
 RE_CGU_LOGIN = re.compile(r"cgu|cgv|conditions|terms|privacy|rgpd|gdpr|accept|consent|agree", re.I)
 RE_SUSPECT_LOGIN = re.compile(r"confirm|resaisi|ressaisi|retap|repeat|re-?enter|pr[ée]nom|first.?name|last.?name|family.?name|surname|nom de famille|new-password|\bnom\b(?! d.utilisateur)|(?<!user)(?<!user[ _-])\bname\b|t[ée]l[ée]phone|\bphone\b|cgu|terms", re.I)
 RE_LIEN_CONNEXION = re.compile(r"connectez-vous|se connecter|déjà (?:inscrit|enregistr|un compte)|already (?:registered|have an account)|sign ?in|log ?in", re.I)
-RE_CREER = re.compile(r"cr[ée]er (?:un |mon |votre )?compte|s'inscrire|inscription|sign ?up|register|create (?:an |your )?account", re.I)
+RE_CREER = re.compile(r"cr[ée]er (?:un |mon |votre )?compte|s'inscrire|inscription|sign ?up|register|create (?:an |your )?account|join|rejoindre|s'enregistrer|cr[ée]ez", re.I)
 RE_ROBOT = re.compile(
     r"access denied|accès refusé|acces refuse|just a moment|checking your browser|verify you are (?:a )?human|attention required|pardon our interruption|unusual traffic|are you a robot|êtes-vous un robot",
     re.I,
@@ -263,6 +271,27 @@ def hote_ok(url, domaine):
     return bool(domaine) and schema_ok(p) and (h == domaine or h.endswith("." + domaine))
 
 
+def logiciel_connu(url):
+    p = urllib.parse.urlsplit(url)
+    h = (p.hostname or "").lower()
+    return schema_ok(p) and (p.netloc.lower() in TEST_LOGICIELS or any(x.fullmatch(h) for x in LOGICIELS))
+
+
+def url_offre(url):
+    q = [(k, v) for k, v in urllib.parse.parse_qsl(urllib.parse.urlsplit(url or "").query) if k.lower() in PARAMS_OFFRE]
+    p = urllib.parse.urlsplit(propre(url))
+    return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(sorted(q)), ""))[:500]
+
+
+def hote_declare(url, declares):
+    p = urllib.parse.urlsplit(url)
+    h = (p.hostname or "").lower()
+    return schema_ok(p) and any(
+        (h == x or h.endswith("." + x)) and (not base or p.path == "/" + base or p.path.startswith("/" + base + "/"))
+        for x, base in declares
+    )
+
+
 def propre(url):
     p = urllib.parse.urlsplit(url or "")
     try:
@@ -391,13 +420,22 @@ def installer_filtres(ctx, etat, journal):
                     return route.continue_()
                 journal.append(f"{req.method} {propre(url)}")
                 return route.abort()
-            if req.method in ("GET", "HEAD"):
-                return route.continue_()
             if phase == "login":
                 if hote_ok(url, etat["dom"]):
+                    return transmettre_login(route, req, etat, journal)
+                if req.method in ("GET", "HEAD") and req.resource_type in ("script", "stylesheet", "font") and not contient_saisie(url, SECRETS):
                     return route.continue_()
+                if req.resource_type == "document" and hote_declare(url, etat["compte_decl"]):
+                    try:
+                        corps = req.post_data or ""
+                    except Exception:
+                        corps = None
+                    if corps is not None and not contient_saisie(url, SECRETS) and not contient_saisie(corps, SECRETS):
+                        return route.continue_()
                 journal.append(f"{req.method} {propre(url)}")
                 return route.abort()
+            if req.method in ("GET", "HEAD"):
+                return route.continue_()
             if phase != "envoi":
                 journal.append(f"{req.method} {propre(url)}")
                 return route.abort()
@@ -411,14 +449,25 @@ def installer_filtres(ctx, etat, journal):
     def gerer_ws(ws):
         if hote_local(ws.url):
             return
-        if etat["mode"] == "preparer" and not (
+        if etat["phase"] == "envoi" or (
             etat["phase"] == "brouillon" and urllib.parse.urlsplit(ws.url).netloc.lower() == etat["portail"]
         ):
-            return
-        ws.connect_to_server()
+            ws.connect_to_server()
 
     ctx.route("**/*", gerer)
     ctx.route_web_socket("**", gerer_ws)
+
+
+def transmettre_login(route, req, etat, journal):
+    rep = route.fetch(max_redirects=0)
+    if 300 <= rep.status < 400:
+        cible = urllib.parse.urljoin(req.url, rep.headers.get("location", ""))
+        meme = hote_ok(cible, etat["dom"])
+        declare = hote_declare(cible, etat["compte_decl"]) and not contient_saisie(cible, SECRETS)
+        if not meme and (rep.status in (307, 308) or not declare):
+            journal.append(f"redirection {req.method} {propre(req.url)}")
+            return route.abort()
+    route.fulfill(response=rep)
 
 
 def transmettre(route, req, etat, journal):
@@ -436,6 +485,21 @@ def trouver(page, rx):
         loc = page.get_by_role(role, name=rx)
         if loc.count():
             return loc.first
+    return None
+
+
+RE_POSTULER_EXACT = re.compile(r"(?:easy )?(?:postuler|candidater|apply|je postule|déposer ma candidature|submit application)\b.{0,50}", re.I)
+RE_PAS_POSTULER = re.compile(RE_SSO.pattern + r"|filtre|filter|alerte|alert", re.I)
+
+
+def trouver_postuler(page):
+    for zone in (page.locator("main, [role=dialog]"), page):
+        for role in ("button", "link"):
+            loc = zone.get_by_role(role, name=RE_POSTULER)
+            for i in range(min(loc.count(), 20)):
+                nom = re.sub(r"\s+", " ", loc.nth(i).evaluate("e => e.getAttribute('aria-label') || e.innerText || e.value || ''")).strip()
+                if RE_POSTULER_EXACT.fullmatch(nom) and not RE_PAS_POSTULER.search(nom):
+                    return loc.nth(i)
     return None
 
 
@@ -517,7 +581,11 @@ def hote_page(page):
 
 
 def msg_inscription(dom):
-    return f"Ce portail crée un compte à la première candidature : postule une première fois à la main sur {dom} (ça crée ton compte), puis ajoute tes identifiants sur le serveur."
+    return f"Ce site demande de créer un compte : fais la première candidature à la main, puis ajoute {dom} dans Sites carrières avec « Demande un compte »"
+
+
+def msg_connexion(dom):
+    return f"Connecte-toi sur {dom} (vérifie que c'est le domaine officiel) : ajoute-le dans Sites carrières avec « Demande un compte »"
 
 
 def garde_inscription(page):
@@ -607,6 +675,9 @@ def gerer_connexion(page, doms, etat):
             raise Finir("Page de connexion non reconnue : à finir à la main")
     elif not besoin_connexion(page):
         return False
+    if etat["connecte"]:
+        raise Finir("Connexion qui ne tient pas : à finir à la main")
+    etat["connecte"] = True
     connecter(page, doms, etat)
     return True
 
@@ -637,11 +708,22 @@ def attendre_formulaire(page, delai=10):
 
 
 def suivre(page, ctx, bouton):
-    avant = len(ctx.pages)
-    bouton.click(timeout=5000)
-    page.wait_for_timeout(1500)
-    nouvelle = ctx.pages[-1] if len(ctx.pages) > avant else page
+    nouvelle, clique = page, False
+    try:
+        with ctx.expect_page(timeout=3000) as info:
+            bouton.click(timeout=5000)
+            clique = True
+        nouvelle = info.value
+    except PWTimeout:
+        if not clique:
+            raise
     attendre_page(nouvelle)
+    for p in list(ctx.pages):
+        if p is not nouvelle:
+            try:
+                p.close()
+            except PWError:
+                pass
     return nouvelle
 
 
@@ -650,7 +732,9 @@ def formulaire_deja_present(page, bouton):
     if not soumet:
         return None
     r = extraire(page)
-    return r if r["champs"] else None
+    if not r["champs"]:
+        return None
+    return r if bouton.evaluate("e => { const x = document.querySelector('[data-wt]'); return !!x && x.form === e.form; }") else None
 
 
 def anti_robot(page):
@@ -674,31 +758,42 @@ def ouvrir_formulaire(page, ctx, offre_url, doms, etat):
     aller(page, offre_url)
     if gerer_connexion(page, doms, etat):
         aller(page, offre_url)
-    bouton = trouver(page, RE_POSTULER)
-    r = None
-    if bouton is not None:
+    r, vu = None, False
+    for _ in range(MAX_SAUTS):
+        bouton = trouver_postuler(page)
+        if bouton is None:
+            break
+        vu = True
         r = formulaire_deja_present(page, bouton)
-        if r is None:
-            page = suivre(page, ctx, bouton)
-            if gerer_connexion(page, doms, etat):
-                aller(page, offre_url)
-                bouton = trouver(page, RE_POSTULER)
-                if bouton is None:
-                    raise Finir("Bouton Postuler introuvable après connexion : à finir à la main")
-                r = formulaire_deja_present(page, bouton)
-                if r is None:
-                    page = suivre(page, ctx, bouton)
-            if anti_robot(page):
-                raise Finir(MSG_ROBOT)
-    if r is None:
-        r = attendre_formulaire(page)
+        if r is not None:
+            break
+        avant = page.url
+        page = suivre(page, ctx, bouton)
+        etat["postule"] = True
+        if gerer_connexion(page, doms, etat):
+            aller(page, offre_url)
+            r = None
+            continue
+        if anti_robot(page):
+            raise Finir(MSG_ROBOT)
+        suite = trouver_postuler(page) is not None
+        r = attendre_formulaire(page, 2 if suite else 10)
+        if r["champs"] or not suite or page.url == avant:
+            break
+        r = None
+    if r is None or not r["champs"]:
+        r = attendre_formulaire(page, 8)
     if mot_de_passe_visible(page):
         garde_inscription(page)
-        raise Finir(MSG_HORS_DOMAINE)
+        raise Finir(msg_connexion(hote_page(page)))
     if not r["champs"] and trouver(page, RE_CREER) is not None:
         hotes = [x for x in doms if hote_ok(page.url, x)]
-        raise Finir(f"Crée ton compte candidat sur {hotes[0] if hotes else hote_page(page)}, puis ajoute-le au serveur")
-    if not r["champs"] or (bouton is None and len(r["champs"]) < 2):
+        raise Finir(msg_inscription(hotes[0] if hotes else hote_page(page)))
+    if not r["champs"] and not vu:
+        if trouver(page, RE_LIEN_CONNEXION) is not None:
+            raise Finir(msg_connexion(hote_page(page)))
+        raise Finir(f"Pas de bouton Postuler sur {hote_page(page)} (offre expirée ?) : à finir à la main")
+    if not r["champs"] or (not vu and len(r["champs"]) < 2):
         raise Finir("Aucun formulaire de candidature trouvé : à finir à la main")
     return page, r
 
@@ -1052,7 +1147,7 @@ def parcourir(d, page, ctx, r, fichiers, etat, res, captures):
                 c["a_completer"], c["note"] = True, c["note"] or "à confirmer par toi"
         tous.extend(champs)
         res["champs"] = tous
-        declare = any(hote_ok(page.url, x) for x in etat["declares"])
+        declare = hote_declare(page.url, etat["declares"]) or (etat["postule"] and logiciel_connu(page.url))
         brouillon = bool(r["suivant"]) and declare
         etat["valeurs"] = [c["valeur"] for c in tous if c["type"] in ("texte", "zone", "email", "tel") and isinstance(c.get("valeur"), str) and len(c["valeur"]) >= 6]
         etat["phase"] = "brouillon" if brouillon else "tout"
@@ -1190,11 +1285,17 @@ def joindre_reponses(d, page, fichiers, res):
         pass
 
 
-def domaines_declares(d, dom, doms):
-    sortie = [x for x in [dom, *doms] if x]
-    for u in d.get("sites_carrieres") or []:
+def base_site(u):
+    brut = re.sub(r"^[a-z][a-z0-9+.-]*://", "", (u or "").strip().lower())
+    return brut.partition("/")[2].partition("?")[0].partition("#")[0].strip("/")
+
+
+def domaines_declares(d, site, doms, compte=False):
+    sortie = []
+    for u in [(site or {}).get("url") if not compte or (site or {}).get("compte") else None, *(d.get("sites_compte") or []), *([] if compte else d.get("sites_carrieres") or [])]:
         if isinstance(u, str) and domaine_site({"url": u}):
-            sortie.append(domaine_site({"url": u}))
+            sortie.append((domaine_site({"url": u}), base_site(u)))
+    sortie.extend((x, "") for x in doms if not any(x == y for y, _ in sortie))
     return sortie
 
 
@@ -1216,7 +1317,7 @@ def executer(d, dossier, res, journal):
     fichiers = telecharger(d, dossier)
     session = SESSIONS / (re.sub(r"[^a-z0-9.-]", "_", dom) + ".json") if dom else None
     etat = {"phase": "avant", "mode": mode, "dom": None, "portail": None, "portail_cle": None, "valeurs": [],
-            "comptes": {}, "jeton": d["jeton"], "declares": domaines_declares(d, dom, doms)}
+            "comptes": {}, "postule": False, "connecte": False, "jeton": d["jeton"], "declares": domaines_declares(d, site, doms), "compte_decl": domaines_declares(d, site, doms, True)}
     captures = []
     with sync_playwright() as pw:
         navigateur = lancer(pw)
@@ -1238,19 +1339,17 @@ def executer(d, dossier, res, journal):
             except Inscription as e:
                 joindre_reponses(d, e.page, fichiers, res)
                 raise
-            res["url"] = propre(page.url)
+            res["url"] = url_offre(page.url)
             p_form = urllib.parse.urlsplit(page.url)
             if not schema_ok(p_form):
                 raise Finir("Le formulaire n'est pas en https : à finir à la main")
             if mode == "envoyer":
-                prepare = urllib.parse.urlsplit(d.get("url") or "")
-                if not prepare.hostname or (p_form.hostname or "").lower() != prepare.hostname.lower():
-                    raise Finir("Le formulaire n'est pas sur le site préparé : à finir à la main")
+                if url_offre(page.url) != (d.get("url") or ""):
+                    raise Finir(MSG_CHANGE)
             if session:
                 SESSIONS.mkdir(parents=True, exist_ok=True, mode=0o700)
                 SESSIONS.chmod(0o700)
-                ctx.storage_state(path=str(session))
-                session.chmod(0o600)
+                ecrire_session(ctx, session, dom)
             if anti_robot(page):
                 raise Finir(MSG_ROBOT)
             if mode == "preparer":
@@ -1270,6 +1369,21 @@ def executer(d, dossier, res, journal):
                         fermer.close()
                 except Exception:
                     pass
+
+
+def hote_dans(h, dom):
+    h = (h or "").lower().lstrip(".")
+    return h == dom or h.endswith("." + dom)
+
+
+def ecrire_session(ctx, session, dom):
+    st = ctx.storage_state()
+    st["cookies"] = [c for c in st.get("cookies", []) if hote_dans(c.get("domain"), dom)]
+    st["origins"] = [o for o in st.get("origins", []) if hote_dans(urllib.parse.urlsplit(o.get("origin", "")).hostname, dom)]
+    fd = os.open(session, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(st, f)
+    session.chmod(0o600)
 
 
 def lever_delai(*_):
