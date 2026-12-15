@@ -486,9 +486,13 @@ class Bot(discord.Client):
             await interaction.response.edit_message(view=None)
             await interaction.followup.send("Cet aperçu n'est plus à jour : utilise le dernier.")
             return
+        await interaction.response.edit_message(view=None)
+        apercu = await self.construire(offre_id, avec_fichiers=False)
+        if apercu["signature"] != suivie["signature"] or "preparer_formulaire" not in apercu["boutons"]:
+            await interaction.followup.send("Cet aperçu n'est plus à jour : utilise le dernier.")
+            return
         suivie["phase"] = "prep"
         self.etat.sauver()
-        await interaction.response.edit_message(view=None)
         try:
             await self.appel("POST", f"/api/offres/{offre_id}/formulaire/preparer")
         except Exception:
@@ -588,6 +592,14 @@ class Bot(discord.Client):
         resultat = {"kind": "fiche", "envoi": None, "payload": None, "fichiers": [], "boutons": ["pas_maintenant"], "bloques": []}
         pieds = []
         lien_offre = url_sure(offre["url"])
+        envois = [e for e in candidature.get("envois") or [] if not e.get("relance")]
+        if envois:
+            premier = envois[0]
+            canal = "formulaire" if premier.get("canal") == "formulaire" else "mail"
+            embed = discord.Embed(title=couper(f"Candidature : {titre}", 256), url=lien_offre or None, colour=BLEU)
+            embed.description = f"Candidature déjà envoyée le {(premier.get('le') or '')[:10]} par {canal}."
+            resultat.update(signature=json.dumps([offre["url"], premier.get("le")]), embed=embed)
+            return resultat
         if statut in ("a_valider", "a_finir"):
             champs = sorted(formulaire.get("champs") or [], key=lambda c: not champ_manquant(c))
             etapes = sorted({c.get("etape") or 1 for c in champs})
