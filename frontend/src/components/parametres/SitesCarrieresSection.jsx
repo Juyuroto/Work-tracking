@@ -21,7 +21,7 @@ export default function SitesCarrieresSection({ parametres, etat, sauver }) {
       id="sites"
       titre="Sites carrières"
       icone="externe"
-      description="Quand tu enregistres une offre d’un de ces sites, Claude prépare le formulaire de candidature. Rien n’est envoyé tant que tu n’as pas validé."
+      description="Quand tu enregistres une offre d’un de ces sites, Claude prépare le formulaire de candidature. Ta candidature ne part pas tant que tu n’as pas validé ; sur les portails en plusieurs étapes, tes réponses peuvent être enregistrées en brouillon sur le site."
       etat={etat}
     >
       {sites.length === 0 ? (
@@ -51,7 +51,8 @@ export default function SitesCarrieresSection({ parametres, etat, sauver }) {
       </div>
 
       <p className="sources__note texte-secondaire">
-        Les identifiants des sites avec compte se mettent sur le serveur, jamais dans l’app (voir
+        Si « Postuler » mène à un portail sur un autre site (SuccessFactors, Workday…), ajoute aussi ce portail ici, avec
+        « Demande un compte » si tu y as un compte. Les identifiants se mettent sur le serveur, jamais dans l’app (voir
         docs/installation.md).
       </p>
 

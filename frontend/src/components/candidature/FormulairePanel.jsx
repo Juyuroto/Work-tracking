@@ -20,6 +20,8 @@ const FICHIERS = [
 ]
 const TYPES_INPUT = { texte: 'text', email: 'email', tel: 'tel', nombre: 'number', date: 'date' }
 
+const etapeDe = (c) => (Number.isInteger(c.etape) && c.etape > 0 ? c.etape : 1)
+
 const vide = (c, v) => (c.type === 'fichier' ? !v : c.type === 'case' ? v !== true : v === null || v === undefined || v === '')
 
 function dateLongue(iso) {
@@ -182,6 +184,7 @@ export default function FormulairePanel({ offre }) {
   const valeurDe = (c) => (c.id in saisie ? saisie[c.id] : c.type === 'fichier' ? c.fichier : c.valeur)
   const rouge = (c) => c.a_completer || (c.requis && vide(c, valeurDe(c)))
   const manquants = champs.filter(rouge)
+  const etapes = [...new Set(champs.map(etapeDe))].sort((a, b) => a - b)
 
   useEffect(() => {
     courant.current = { id, champs, saisie }
@@ -324,6 +327,15 @@ export default function FormulairePanel({ offre }) {
   } else if (statut === 'a_valider') {
     contenu = (
       <>
+        <p className="texte-secondaire">
+          Ta candidature ne part qu'à ton clic sur « Valider et envoyer ». Sur un portail en plusieurs étapes, tes réponses
+          peuvent déjà être enregistrées en brouillon sur le site.
+        </p>
+        {data.raison?.trim() && (
+          <p className="formulaire-panel__info" role="status" aria-live="polite">
+            <span>{data.raison}</span>
+          </p>
+        )}
         {data.capture && (
           <button type="button" className="formulaire-panel__miniature" onClick={() => setAgrandir(true)}>
             <img src={capture('preparation')} alt={`Capture du formulaire prérempli sur ${site}`} loading="lazy" />
@@ -340,9 +352,20 @@ export default function FormulairePanel({ offre }) {
         >
           <fieldset className="formulaire-panel__champs">
             <legend className="visually-hidden">Champs du formulaire</legend>
-            {champs.map((c) => (
-              <ChampEdition key={c.id} champ={c} valeur={valeurDe(c)} rouge={rouge(c)} onChange={(v) => modifier(c.id, v)} />
-            ))}
+            {etapes.length > 1 && <p className="formulaire-panel__etapes">{etapes.length} étapes</p>}
+            {etapes.map((n) => {
+              const liste = champs.filter((c) => etapeDe(c) === n).map((c) => (
+                <ChampEdition key={c.id} champ={c} valeur={valeurDe(c)} rouge={rouge(c)} onChange={(v) => modifier(c.id, v)} />
+              ))
+              return etapes.length > 1 ? (
+                <div key={n} className="formulaire-panel__etape">
+                  <h3 className="formulaire-panel__etape-titre">Étape {n}</h3>
+                  {liste}
+                </div>
+              ) : (
+                liste
+              )
+            })}
           </fieldset>
           {manquants.length > 0 && (
             <p className="texte-secondaire">À compléter : {manquants.map((c) => c.label).join(', ')}.</p>

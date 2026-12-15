@@ -115,7 +115,8 @@
 
 .formulaire-panel__succes,
 .formulaire-panel__alerte,
-.formulaire-panel__neutre {
+.formulaire-panel__neutre,
+.formulaire-panel__info {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
@@ -133,6 +134,27 @@
 .formulaire-panel__alerte {
   background: var(--color-danger-soft);
   color: var(--color-danger);
+}
+
+.formulaire-panel__info {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.formulaire-panel__etapes {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.formulaire-panel__etape {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.formulaire-panel__etape-titre {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
 }
 
 .formulaire-panel__neutre {
