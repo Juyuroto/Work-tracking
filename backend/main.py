@@ -2,6 +2,7 @@ import asyncio
 import io
 import os
 import re
+import secrets
 import smtplib
 import tempfile
 import uuid
@@ -27,6 +28,7 @@ from modeles import (
     AgentLettreEntree,
     BrouillonEntree,
     ChampsFormulaireEntree,
+    CompteEntree,
     ContactEntree,
     EnvoiEntree,
     GithubEntree,
@@ -39,6 +41,7 @@ from modeles import (
     ParametresEntree,
     PasseEntree,
     RechercheEntree,
+    normaliser_domaine,
     normaliser_url,
 )
 
@@ -215,7 +218,60 @@ def modifier_parametres(entree: ParametresEntree):
         parametres.update(fusion)
 
     stockage.modifier("parametres.json", action)
+    if entree.sites_carrieres is not None:
+        urls = {s.url for s in entree.sites_carrieres}
+        stockage.modifier("comptes.json", lambda comptes: [comptes.pop(d) for d in list(comptes) if d not in urls])
     return vue_parametres()
+
+
+@app.get("/api/sites-carrieres/comptes")
+def lister_comptes():
+    return [{"domaine": d, "identifiant": c["identifiant"]} for d, c in stockage.lire("comptes.json").items()]
+
+
+@app.put("/api/sites-carrieres/comptes", status_code=204)
+def enregistrer_compte(entree: CompteEntree):
+    if entree.domaine not in [s["url"] for s in stockage.lire("parametres.json")["sites_carrieres"]]:
+        raise HTTPException(status_code=422, detail="Site carrière inconnu")
+
+    def action(comptes):
+        mot_de_passe = entree.mot_de_passe or comptes.get(entree.domaine, {}).get("mot_de_passe")
+        if not mot_de_passe:
+            raise HTTPException(status_code=422, detail="mot_de_passe : requis")
+        comptes[entree.domaine] = {"identifiant": entree.identifiant, "mot_de_passe": mot_de_passe}
+
+    stockage.modifier("comptes.json", action)
+    return Response(status_code=204)
+
+
+@app.delete("/api/sites-carrieres/comptes", status_code=204)
+def supprimer_compte(domaine: str = ""):
+    try:
+        cle = normaliser_domaine(domaine)
+    except ValueError:
+        return Response(status_code=204)
+    stockage.modifier("comptes.json", lambda comptes: comptes.pop(cle, None))
+    return Response(status_code=204)
+
+
+@app.get("/api/agent/formulaire/compte")
+def lire_compte_agent(domaine: str = "", jeton: str = ""):
+    introuvable = HTTPException(status_code=404, detail="Introuvable")
+    if not jeton or not any(
+        e.get("statut") in ("en_preparation", "en_envoi") and secrets.compare_digest(str(e.get("jeton") or ""), jeton)
+        for e in stockage.lire("formulaires.json").values()
+    ):
+        raise introuvable
+    try:
+        cle = normaliser_domaine(domaine)
+    except ValueError:
+        raise introuvable
+    if not any(s["url"] == cle and s.get("active") and s.get("compte") for s in stockage.lire("parametres.json")["sites_carrieres"]):
+        raise introuvable
+    compte = stockage.lire("comptes.json").get(cle)
+    if not compte:
+        raise introuvable
+    return JSONResponse(compte, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/parametres/github/projets")

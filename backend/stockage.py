@@ -77,6 +77,7 @@ DEFAUTS = {
     "lettres.json": dict,
     "candidatures.json": dict,
     "formulaires.json": dict,
+    "comptes.json": dict,
     "parametres.json": parametres_defaut,
     "recherche.json": lambda: {
         "domaine": "",
@@ -105,6 +106,8 @@ def ecrire_json_atomique(data: Any, chemin_fichier: str) -> None:
         except BaseException:
             os.remove(f.name)
             raise
+    if os.path.basename(chemin_fichier) == "comptes.json":
+        os.chmod(f.name, 0o600)
     os.replace(f.name, chemin_fichier)
 
 

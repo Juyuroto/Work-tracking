@@ -150,6 +150,12 @@ class SiteCarriereEntree(BaseModel):
     compte: StrictBool
 
 
+class CompteEntree(BaseModel):
+    domaine: Domaine
+    identifiant: Annotated[texte(254, False), UneLigne]
+    mot_de_passe: Optional[Annotated[str, StringConstraints(max_length=200), UneLigne]] = None
+
+
 Ligne200 = Annotated[texte(200), UneLigne]
 Lien200 = Annotated[texte(200), UneLigne, AfterValidator(verifier_url_ou_vide)]
 
