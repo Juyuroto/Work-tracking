@@ -1125,9 +1125,21 @@ def preparer_formulaire(identifiant: str, offre: dict) -> dict:
     return resultat
 
 
+def adresse_candidature(offre: dict) -> str:
+    candidature = stockage.lire("candidatures.json").get(offre["id"], {})
+    adresse = ((candidature.get("brouillon") or {}).get("a") or offre.get("email") or "").strip()
+    if re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", adresse):
+        return adresse
+    trouve = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", offre.get("description") or "")
+    return trouve[0] if trouve else ""
+
+
 def declencher_formulaire(offre: dict) -> None:
     site = site_carriere_de(offre["url"])
-    if site is None or not site["active"]:
+    if site is not None:
+        if not site["active"]:
+            return
+    elif adresse_candidature(offre):
         return
     if stockage.lire("formulaires.json").get(offre["id"], {}).get("statut") not in (None, "annule", "erreur"):
         return
@@ -1286,7 +1298,7 @@ def prendre_demande_formulaire():
                 "offre_id": identifiant,
                 "jeton": entree["jeton"],
                 "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "url", "description")},
-                "site": site_carriere_de(offre["url"]),
+                "site": site_carriere_de(offre["url"]) or "",
                 "candidat": {"nom": profil["nom"], **parametres["infos_candidat"]},
                 "lettre": lettre.get("lettre", ""),
                 "cv": lettre.get("cv", ""),
