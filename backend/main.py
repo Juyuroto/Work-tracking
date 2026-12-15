@@ -850,6 +850,8 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
     precedents = lire_candidature(stockage.lire("candidatures.json"), identifiant)["envois"]
     if entree.relance and not precedents:
         raise HTTPException(status_code=409, detail="Aucun envoi à relancer")
+    if not entree.relance and stockage.lire("formulaires.json").get(identifiant, {}).get("statut") in FORMULAIRE_PARTI:
+        raise HTTPException(status_code=409, detail=MESSAGE_DEJA_POSTULE)
     pdf_de_la_lettre, nom_lettre = pdf_lettre_offre(identifiant)
     if entree.cv == "adapte":
         pdf_du_cv, nom_cv = pdf_cv_offre_ou_400(identifiant)
@@ -914,8 +916,15 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
         )
         ajouter_evenement(candidature, "relance" if entree.relance else "envoi", f"À {entree.a}", envoyee_le)
 
+    def action_formulaires(formulaires):
+        formulaire = formulaires.get(identifiant)
+        if formulaire and formulaire["statut"] in ("a_preparer", "en_preparation", "a_valider", "a_finir"):
+            formulaire.update(statut="annule", jeton="", maj_le=maintenant())
+
     stockage.modifier("lettres.json", action_lettres)
     stockage.modifier("candidatures.json", action_candidatures)
+    if not entree.relance:
+        stockage.modifier("formulaires.json", action_formulaires)
     statut_offre = stockage.modifier("offres.json", action_offres)
     return {"envoyee_le": envoyee_le, "envoyee_a": entree.a, "statut_offre": statut_offre}
 
@@ -1031,6 +1040,11 @@ def site_carriere_de(url: str) -> Optional[dict]:
     return None
 
 
+def site_carriere_active(url: str):
+    site = site_carriere_de(url)
+    return site if site and site.get("active") else ""
+
+
 def chemin_capture(identifiant: str, type_: str) -> str:
     return os.path.join(stockage.dossier_donnees(), f"formulaire-{identifiant}-{type_}.png")
 
@@ -1099,9 +1113,14 @@ def verifier_preparable(entree: dict) -> None:
         raise HTTPException(status_code=409, detail="Un envoi est en cours")
     if entree.get("statut") in ("envoye", "a_verifier"):
         raise HTTPException(status_code=409, detail="Formulaire déjà envoyé sur ce site.")
+    if entree.get("statut") in ("a_preparer", "en_preparation"):
+        raise HTTPException(status_code=409, detail="Une préparation est déjà en cours")
 
 
 def preparer_formulaire(identifiant: str, offre: dict) -> dict:
+    if deja_candidate(identifiant):
+        raise HTTPException(status_code=409, detail=MESSAGE_DEJA_POSTULE)
+    expirer_formulaires_orphelins()
     verifier_preparable(stockage.lire("formulaires.json").get(identifiant, {}))
     lettre = stockage.lire("lettres.json").get(identifiant, {})
     if not lettre.get("lettre", "").strip() and lettre.get("statut") not in ("demandee", "en_cours"):
@@ -1125,9 +1144,25 @@ def preparer_formulaire(identifiant: str, offre: dict) -> dict:
     return resultat
 
 
+FORMULAIRE_PARTI = ("en_envoi", "envoye", "a_verifier")
+MESSAGE_DEJA_POSTULE = "Tu as déjà postulé à cette offre"
+
+
+def deja_candidate(identifiant: str) -> bool:
+    candidature = stockage.lire("candidatures.json").get(identifiant, {})
+    if any(not e.get("relance") for e in candidature.get("envois", [])):
+        return True
+    if stockage.lire("formulaires.json").get(identifiant, {}).get("statut") in FORMULAIRE_PARTI:
+        return True
+    offre = next((o for o in stockage.lire("offres.json") if o["id"] == identifiant), None)
+    return offre is not None and offre["statut"] not in ("nouvelle", "enregistree")
+
+
 def adresse_candidature(offre: dict) -> str:
     candidature = stockage.lire("candidatures.json").get(offre["id"], {})
-    adresse = ((candidature.get("brouillon") or {}).get("a") or offre.get("email") or "").strip()
+    envois = candidature.get("envois") or []
+    dernier = next((e["a"] for e in reversed(envois) if e.get("a")), "")
+    adresse = ((candidature.get("brouillon") or {}).get("a") or dernier or offre.get("email") or "").strip()
     if re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", adresse):
         return adresse
     trouve = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", offre.get("description") or "")
@@ -1135,6 +1170,8 @@ def adresse_candidature(offre: dict) -> str:
 
 
 def declencher_formulaire(offre: dict) -> None:
+    if deja_candidate(offre["id"]):
+        return
     site = site_carriere_de(offre["url"])
     if site is not None:
         if not site["active"]:
@@ -1184,6 +1221,9 @@ def vide(valeur) -> bool:
 
 @app.put("/api/offres/{identifiant}/formulaire/champs")
 def modifier_champs_formulaire(identifiant: str, entree: ChampsFormulaireEntree):
+    if deja_candidate(identifiant):
+        raise HTTPException(status_code=409, detail=MESSAGE_DEJA_POSTULE)
+
     def action(formulaire):
         if formulaire["statut"] != "a_valider":
             raise HTTPException(status_code=409, detail="Le formulaire n'est pas à valider")
@@ -1298,7 +1338,7 @@ def prendre_demande_formulaire():
                 "offre_id": identifiant,
                 "jeton": entree["jeton"],
                 "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "url", "description")},
-                "site": site_carriere_de(offre["url"]) or "",
+                "site": site_carriere_active(offre["url"]),
                 "candidat": {"nom": profil["nom"], **parametres["infos_candidat"]},
                 "lettre": lettre.get("lettre", ""),
                 "cv": lettre.get("cv", ""),
