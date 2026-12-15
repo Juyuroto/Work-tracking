@@ -570,11 +570,17 @@ class Bot(discord.Client):
         lien_offre = url_sure(offre["url"])
         if statut in ("a_valider", "a_finir"):
             champs = sorted(formulaire.get("champs") or [], key=lambda c: not champ_manquant(c))
+            etapes = sorted({c.get("etape") or 1 for c in champs})
             lignes = []
-            for c in champs:
-                marque = "⚠ " if champ_manquant(c) else ""
-                note = f" — {c['note']}" if c.get("note") else ""
-                lignes.append(f"{marque}**{couper(c.get('label') or c['id'], 100)}** : {afficher_valeur(c)}{note}")
+            for etape in etapes:
+                if len(etapes) > 1:
+                    lignes.append(f"\n__**Étape {etape}**__")
+                for c in champs:
+                    if (c.get("etape") or 1) != etape:
+                        continue
+                    marque = "⚠ " if champ_manquant(c) else ""
+                    note = f" — {c['note']}" if c.get("note") else ""
+                    lignes.append(f"{marque}**{couper(c.get('label') or c['id'], 100)}** : {afficher_valeur(c)}{note}")
             embed = discord.Embed(title=couper(f"Formulaire : {titre}", 256), url=lien_offre or None, colour=BLEU)
             resultat.update(kind="formulaire", signature=formulaire.get("maj_le"))
             if statut == "a_finir":
@@ -585,7 +591,9 @@ class Bot(discord.Client):
                 resultat.update(envoi="envoyer_formulaire", bloques=["envoyer_formulaire"] if bloque else [])
                 resultat["boutons"].insert(0, "envoyer_formulaire")
                 aide = "\n\nIl reste des champs ⚠ : réponds-moi ici (« le champ X, c'est … »)." if bloque else ""
-                embed.description = couper("\n".join(lignes), 3700) + aide
+                tete = f"⚠ {couper(formulaire['raison'], 300)}\n\n" if (formulaire.get("raison") or "").strip() else ""
+                info = "\n\nTes réponses ont pu être enregistrées en brouillon sur le portail, mais la candidature ne part qu'au clic sur « Envoyer le formulaire »."
+                embed.description = tete + couper("\n".join(lignes).strip(), 3700 - len(tete)) + info + aide
             if avec_fichiers and formulaire.get("capture"):
                 resultat["fichiers"], omis = await self.pieces(offre_id, capture=True)
                 if resultat["fichiers"]:
