@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import ipaddress
 import json
 import os
@@ -15,6 +17,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from playwright.sync_api import Error as PWError
 from playwright.sync_api import TimeoutError as PWTimeout
 from playwright.sync_api import sync_playwright
 
@@ -27,11 +30,15 @@ REGLES = Path(__file__).resolve().parent.parent / "formulaire.md"
 DELAI_GLOBAL = 600
 DELAI_ETAPE = 15000
 DELAI_CLAUDE = 240
+MAX_ETAPES = 8
+TAILLE_PNG = 5 * 1024 * 1024
 TEST_HOTES = {h.strip().lower() for h in os.environ.get("WT_TEST_HOTE_LOCAL", "").split(",") if h.strip()}
 CACHE_DNS = {}
 DUREE_DNS = 60
 MSG_SANDBOX = "Chromium ne peut pas démarrer son bac à sable : voir docs/installation.md"
-MSG_HORS_DOMAINE = "Page de connexion hors du domaine du site : identifiants non utilisés"
+MSG_HORS_DOMAINE = "Page de connexion hors des sites déclarés avec compte : identifiants non utilisés"
+MSG_ROBOT = "CAPTCHA ou blocage anti-robot : à finir à la main"
+MSG_CHANGE = "Le formulaire a changé depuis la préparation : relance la préparation."
 
 SCHEMA = json.dumps({
     "type": "object",
@@ -53,13 +60,29 @@ SCHEMA = json.dumps({
 
 RE_POSTULER = re.compile(r"postuler|candidater|apply|je postule|déposer ma candidature|submit application", re.I)
 RE_CONNEXION = re.compile(r"se connecter|connexion|log ?in|sign ?in|identifier", re.I)
-RE_VALIDER_LOGIN = re.compile(r"se connecter|connexion|log ?in|sign ?in|continuer|continue|valider|suivant|next", re.I)
+RE_VALIDER_LOGIN = re.compile(r"se connecter|connexion|log ?in|sign ?in|identifier", re.I)
+RE_SUIVANT_STRICT = re.compile(r"(?:suivant|continuer|next|continue|étape suivante|etape suivante|next step|passer à l'étape suivante|enregistrer et continuer|save and continue|save & continue)", re.I)
+RE_ENVOI_MOT = re.compile(r"envoyer|postuler|soumettre|candidater|submit|send|apply|valider|terminer|finish|confirm", re.I)
+RE_CONSENT = re.compile(r"accept|consent|conditions|cgu|cgv|rgpd|gdpr|terms|privacy|confidentialit|certifie|atteste|d[ée]clare|j'ai lu|i (?:agree|certify|confirm|declare|have read)|autoris|exact", re.I)
+RE_RECAP = re.compile(r"r[ée]capitulatif|review (?:your|and|application)|v[ée]rifiez vos|check your (?:information|answers)|relisez|summary of your", re.I)
 RE_SUIVANT_LOGIN = re.compile(r"suivant|next|continuer|continue|connexion|se connecter|sign ?in|log ?in", re.I)
 RE_SSO = re.compile(r"google|linkedin|microsoft|apple|facebook|github|sso|france ?connect", re.I)
 RE_ID = re.compile(r"mail|user|login|ident|account|compte|courriel", re.I)
 RE_2FA = re.compile(r"code de vérification|verification code|authentification (?:à|a) deux|two-factor|2fa|one-time|code à usage unique|authenticator", re.I)
 RE_CONFIRMATION = re.compile(
     r"merci|candidature (?:a bien été )?(?:envoy|reçu|enregistr|transmis)|thank you|thanks for appl|application (?:was )?(?:received|submitted|sent)",
+    re.I,
+)
+RE_CONF_FORTE = re.compile(
+    r"candidature (?:a bien été )?(?:envoy|reçu|enregistr|transmis)|thanks? (?:you )?for appl|application (?:was )?(?:received|submitted|sent)",
+    re.I,
+)
+RE_CGU_LOGIN = re.compile(r"cgu|cgv|conditions|terms|privacy|rgpd|gdpr|accept|consent|agree", re.I)
+RE_SUSPECT_LOGIN = re.compile(r"confirm|resaisi|ressaisi|retap|repeat|re-?enter|pr[ée]nom|first.?name|last.?name|family.?name|surname|nom de famille|new-password|\bnom\b(?! d.utilisateur)|(?<!user)(?<!user[ _-])\bname\b|t[ée]l[ée]phone|\bphone\b|cgu|terms", re.I)
+RE_LIEN_CONNEXION = re.compile(r"connectez-vous|se connecter|déjà (?:inscrit|enregistr|un compte)|already (?:registered|have an account)|sign ?in|log ?in", re.I)
+RE_CREER = re.compile(r"cr[ée]er (?:un |mon |votre )?compte|s'inscrire|inscription|sign ?up|register|create (?:an |your )?account", re.I)
+RE_ROBOT = re.compile(
+    r"access denied|accès refusé|acces refuse|just a moment|checking your browser|verify you are (?:a )?human|attention required|pardon our interruption|unusual traffic|are you a robot|êtes-vous un robot",
     re.I,
 )
 RE_URL_SUCCES = re.compile(r"merci|thank|success|confirm|envoy", re.I)
@@ -71,7 +94,7 @@ SEL_CAPTCHA = ", ".join([
 
 JS_EXTRAIRE = """
 () => {
-  document.querySelectorAll('[data-wt], [data-wt-envoi]').forEach(e => { e.removeAttribute('data-wt'); e.removeAttribute('data-wt-envoi'); });
+  document.querySelectorAll('[data-wt], [data-wt-envoi], [data-wt-suivant]').forEach(e => { e.removeAttribute('data-wt'); e.removeAttribute('data-wt-envoi'); e.removeAttribute('data-wt-suivant'); });
   const vis = e => { if (!e.getClientRects().length) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none'; };
   const txt = s => (s || '').replace(/\\s+/g, ' ').trim().slice(0, 200);
   const chemin = e => { const p = []; while (e && e.nodeType === 1 && e !== document.body) { let i = 1, s = e; while ((s = s.previousElementSibling)) i++; p.unshift(e.tagName.toLowerCase() + ':' + i); e = e.parentElement; } return p.join('>'); };
@@ -128,21 +151,23 @@ JS_EXTRAIRE = """
   }
   let portee = form;
   if (!portee && els.length) { portee = els[0].parentElement; while (portee && !els.every(x => portee.contains(x))) portee = portee.parentElement; }
-  let final = null, suivant = false;
+  let final = null, suivantBtn = null;
+  const LIB_SUIVANT = /^(?:suivant|continuer|next|continue|étape suivante|etape suivante|next step|passer à l'étape suivante|enregistrer et continuer|save and continue|save & continue)$/i;
   if (champs.length && portee) {
     const boutons = [...portee.querySelectorAll('button, input[type=submit], input[type=button], a[role=button]')].filter(vis);
     for (const b of boutons) {
       const texte = txt(b.innerText || b.value);
       const envoiTexte = /envoyer|postuler|soumettre|candidater|submit|send|apply|valider|terminer|finish/i.test(texte);
-      const estSuivant = /suivant|next|continuer|continue|étape suivante/i.test(texte) && !/envoyer|postuler|soumettre|submit|send|candidater/i.test(texte);
+      const estSuivant = LIB_SUIVANT.test(texte.replace(/^[\\s«‹←]+|[\\s>»›→❯]+$/gu, '')) && !envoiTexte;
       const explicite = b.getAttribute('type') === 'submit' || (b.tagName === 'INPUT' && b.type === 'submit');
       const estFinal = !estSuivant && (explicite || envoiTexte);
-      if (estSuivant) suivant = true;
+      if (estSuivant && !suivantBtn) suivantBtn = b;
       if (estFinal && !final) final = b;
     }
-    if (final) { final.setAttribute('data-wt-envoi', '1'); suivant = false; }
+    if (final) final.setAttribute('data-wt-envoi', '1');
+    if (suivantBtn) suivantBtn.setAttribute('data-wt-suivant', '1');
   }
-  return {champs, suivant, envoi: !!final};
+  return {champs, suivant: !!suivantBtn, envoi: !!final};
 }
 """
 
@@ -157,6 +182,16 @@ class Echec(Exception):
 
 class Delai(Exception):
     pass
+
+
+class Arret(Finir):
+    pass
+
+
+class Inscription(Finir):
+    def __init__(self, texte, page):
+        super().__init__(texte)
+        self.page = page
 
 
 SECRETS = []
@@ -293,27 +328,77 @@ def compte_pour(domaine, chemin=None):
     return None
 
 
-def installer_filtres(ctx, etat, dom, journal):
+def compte_distant(domaine, jeton):
+    q = urllib.parse.urlencode({"domaine": domaine, "jeton": jeton})
+    code, corps = appel("GET", f"/api/agent/formulaire/compte?{q}", timeout=10)
+    if code != 200:
+        return None
+    try:
+        c = json.loads(corps)
+    except ValueError:
+        return None
+    if isinstance(c, dict) and isinstance(c.get("identifiant"), str) and isinstance(c.get("mot_de_passe"), str) and c["identifiant"] and c["mot_de_passe"]:
+        SECRETS.extend([c["identifiant"], c["mot_de_passe"]])
+        return c["identifiant"], c["mot_de_passe"]
+    return None
+
+
+def compte_de(domaine, etat):
+    if domaine not in etat["comptes"]:
+        etat["comptes"][domaine] = compte_distant(domaine, etat["jeton"]) or compte_pour(domaine)
+    return etat["comptes"][domaine]
+
+
+def contient_saisie(url, valeurs):
+    decode = urllib.parse.unquote(urllib.parse.unquote_plus(url))
+    for v in valeurs:
+        for x in {v.strip(), v.strip().lower()}:
+            if len(x) < 6:
+                continue
+            octets = x.encode()
+            motifs = [x, urllib.parse.quote(x), hashlib.sha256(octets).hexdigest(),
+                      base64.b64encode(octets).decode().rstrip("="), base64.urlsafe_b64encode(octets).decode().rstrip("=")]
+            for m in motifs:
+                if m.lower() in decode.lower() or m.lower() in url.lower():
+                    return True
+    return False
+
+
+def installer_filtres(ctx, etat, journal):
     def gerer(route):
         try:
             req = route.request
             url = req.url
-            if urllib.parse.urlsplit(url).scheme not in ("http", "https", "data", "blob", "about"):
+            sp = urllib.parse.urlsplit(url)
+            if sp.scheme not in ("http", "https", "data", "blob", "about"):
                 return route.abort()
             if hote_local(url):
                 journal.append(f"local {req.method} {propre(url)}")
                 return route.abort()
-            if etat["phase"] == "tout":
+            phase = etat["phase"]
+            if phase == "tout":
+                journal.append(f"{req.method} {propre(url)}")
+                return route.abort()
+            if phase == "brouillon":
+                if sp.netloc.lower() == etat["portail"] and schema_ok(sp):
+                    if req.method in ("GET", "HEAD"):
+                        return route.continue_()
+                    return transmettre(route, req, etat, journal)
+                if req.method in ("GET", "HEAD") and req.resource_type in ("script", "stylesheet", "font"):
+                    if contient_saisie(url, etat["valeurs"]):
+                        journal.append(f"{req.method} {sp.netloc.lower()} (valeur saisie)")
+                        return route.abort()
+                    return route.continue_()
                 journal.append(f"{req.method} {propre(url)}")
                 return route.abort()
             if req.method in ("GET", "HEAD"):
                 return route.continue_()
-            if etat["phase"] == "login":
-                if hote_ok(url, dom):
+            if phase == "login":
+                if hote_ok(url, etat["dom"]):
                     return route.continue_()
                 journal.append(f"{req.method} {propre(url)}")
                 return route.abort()
-            if etat["phase"] != "envoi":
+            if phase != "envoi":
                 journal.append(f"{req.method} {propre(url)}")
                 return route.abort()
             route.continue_()
@@ -324,12 +409,26 @@ def installer_filtres(ctx, etat, dom, journal):
                 pass
 
     def gerer_ws(ws):
-        if etat["mode"] == "preparer" or hote_local(ws.url):
+        if hote_local(ws.url):
+            return
+        if etat["mode"] == "preparer" and not (
+            etat["phase"] == "brouillon" and urllib.parse.urlsplit(ws.url).netloc.lower() == etat["portail"]
+        ):
             return
         ws.connect_to_server()
 
     ctx.route("**/*", gerer)
     ctx.route_web_socket("**", gerer_ws)
+
+
+def transmettre(route, req, etat, journal):
+    rep = route.fetch(max_redirects=0)
+    if 300 <= rep.status < 400:
+        cible = urllib.parse.urlsplit(urllib.parse.urljoin(req.url, rep.headers.get("location", "")))
+        if cible.netloc.lower() != etat["portail"] or not schema_ok(cible) or hote_local(cible.geturl()):
+            journal.append(f"redirection {req.method} {propre(req.url)}")
+            return route.abort()
+    route.fulfill(response=rep)
 
 
 def trouver(page, rx):
@@ -376,16 +475,74 @@ def verifier_hote(page, dom):
         raise Finir(MSG_HORS_DOMAINE)
 
 
-def connecter(page, dom, etat):
-    if mot_de_passe_visible(page) is False and champ_identifiant(page) is None:
+def choisir_compte(url, doms, etat):
+    candidats = sorted((x for x in doms if hote_ok(url, x)), key=len, reverse=True)
+    if not candidats:
+        raise Finir(MSG_HORS_DOMAINE)
+    for x in candidats:
+        compte = compte_de(x, etat)
+        if compte is not None:
+            return x, compte
+    raise Finir(f"Identifiants manquants pour {candidats[0]} sur le serveur")
+
+
+JS_VRAI_LOGIN = """
+([connexion, creer, cgu, suspect]) => {
+  const vis = e => { if (!e.getClientRects().length) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none'; };
+  if (document.querySelector('input[type=file]')) return false;
+  const exclus = ['hidden', 'submit', 'button', 'image', 'reset'];
+  const champs = [...document.querySelectorAll('input, textarea, select')].filter(e => !e.disabled && !exclus.includes((e.type || '').toLowerCase()) && vis(e));
+  const mdp = champs.filter(e => e.type === 'password');
+  if (mdp.length !== 1 || champs.length > 3) return false;
+  const rx = (m) => new RegExp(m, 'i');
+  const etiq = e => [e.name, e.id, e.placeholder, e.autocomplete, e.getAttribute('aria-label'), e.labels && e.labels.length ? e.labels[0].innerText : ''].join(' ');
+  if (champs.some(e => rx(suspect).test(etiq(e)) || /new-password/i.test(e.autocomplete || ''))) return false;
+  if (champs.some(e => e.type === 'checkbox' && rx(cgu).test(etiq(e) + ' ' + ((e.closest('label') || {}).innerText || '')))) return false;
+  const portee = mdp[0].form || document;
+  const boutons = [...portee.querySelectorAll('button, input[type=submit], input[type=button], a[role=button]')].filter(vis).map(b => (b.innerText || b.value || '').replace(/\\s+/g, ' ').trim());
+  if (boutons.some(t => rx(creer).test(t))) return false;
+  return boutons.some(t => rx(connexion).test(t));
+}
+"""
+
+
+def vrai_login(page):
+    return bool(page.evaluate(JS_VRAI_LOGIN, [
+        RE_VALIDER_LOGIN.pattern, RE_CREER.pattern, RE_CGU_LOGIN.pattern, RE_SUSPECT_LOGIN.pattern,
+    ]))
+
+
+def hote_page(page):
+    return (urllib.parse.urlsplit(page.url).hostname or "")
+
+
+def msg_inscription(dom):
+    return f"Ce portail crée un compte à la première candidature : postule une première fois à la main sur {dom} (ça crée ton compte), puis ajoute tes identifiants sur le serveur."
+
+
+def garde_inscription(page):
+    if mot_de_passe_visible(page) and not vrai_login(page):
+        raise Inscription(msg_inscription(hote_page(page)), page)
+
+
+def inscription_probable(page):
+    if page.get_by_role("button", name=RE_CREER).count():
+        return True
+    return bool(page.evaluate("cgu => [...document.querySelectorAll('input[type=checkbox]')].some(e => e.getClientRects().length && new RegExp(cgu, 'i').test([e.name, e.id, e.labels && e.labels.length ? e.labels[0].innerText : ''].join(' ')))", RE_CGU_LOGIN.pattern))
+
+
+def connecter(page, doms, etat):
+    if mot_de_passe_visible(page):
+        if not vrai_login(page):
+            raise Inscription(msg_inscription(hote_page(page)), page)
+    elif champ_identifiant(page) is None:
         if trouver(page, RE_SSO):
             raise Finir("Connexion SSO (Google, LinkedIn…) : à finir à la main")
         raise Finir("Page de connexion non reconnue : à finir à la main")
-    verifier_hote(page, dom)
-    compte = compte_pour(dom)
-    if compte is None:
-        raise Finir(f"Identifiants manquants pour {dom} sur le serveur")
-    identifiant, secret = compte
+    elif inscription_probable(page):
+        raise Inscription(msg_inscription(hote_page(page)), page)
+    dom, (identifiant, secret) = choisir_compte(page.url, doms, etat)
+    etat["dom"] = dom
     etat["phase"] = "login"
     try:
         try:
@@ -404,6 +561,8 @@ def connecter(page, dom, etat):
                     if trouver(page, RE_SSO):
                         raise Finir("Connexion SSO (Google, LinkedIn…) : à finir à la main")
                     raise Finir("Connexion en deux étapes non reconnue : à finir à la main")
+                if not vrai_login(page):
+                    raise Finir("Page de connexion non reconnue : à finir à la main")
             else:
                 champ = champ_identifiant(page)
                 if champ is None:
@@ -414,20 +573,42 @@ def connecter(page, dom, etat):
             verifier_hote(page, dom)
             mdp.fill(secret, timeout=5000)
             valider = trouver(page, RE_VALIDER_LOGIN)
-            if valider is not None:
-                valider.click(timeout=5000)
-            else:
-                mdp.press("Enter")
+            if valider is None:
+                raise Finir("Bouton de connexion introuvable : à finir à la main")
+            valider.click(timeout=5000)
         except PWTimeout:
             raise Finir("Connexion impossible : à finir à la main")
         attendre_page(page)
         page.wait_for_timeout(2000)
     finally:
         etat["phase"] = "avant"
+        etat["comptes"].clear()
     if page.locator("input[autocomplete=one-time-code]").count() or RE_2FA.search(page.inner_text("body")):
         raise Finir("Double authentification demandée : à finir à la main")
     if mot_de_passe_visible(page):
         raise Finir("Connexion refusée ou échouée : à finir à la main")
+
+
+def gerer_connexion(page, doms, etat):
+    if not any(hote_ok(page.url, x) for x in doms):
+        return False
+    if mot_de_passe_visible(page) and not vrai_login(page):
+        lien = page.get_by_role("link", name=RE_LIEN_CONNEXION)
+        hotes = [x for x in doms if hote_ok(page.url, x)]
+        if not lien.count() or not any(compte_de(x, etat) for x in hotes):
+            raise Inscription(msg_inscription(hotes[0]), page)
+        try:
+            lien.first.click(timeout=5000)
+        except PWTimeout:
+            raise Finir("Lien de connexion inutilisable : à finir à la main")
+        attendre_page(page)
+        page.wait_for_timeout(1000)
+        if not (mot_de_passe_visible(page) and vrai_login(page)) and not besoin_connexion(page):
+            raise Finir("Page de connexion non reconnue : à finir à la main")
+    elif not besoin_connexion(page):
+        return False
+    connecter(page, doms, etat)
+    return True
 
 
 def captcha(page):
@@ -472,32 +653,51 @@ def formulaire_deja_present(page, bouton):
     return r if r["champs"] else None
 
 
-def ouvrir_formulaire(page, ctx, offre_url, site, dom, etat):
-    page.goto(offre_url, timeout=DELAI_ETAPE * 2)
+def anti_robot(page):
+    if captcha(page):
+        return True
+    try:
+        texte = page.title() + " " + page.inner_text("body")[:800]
+        return bool(RE_ROBOT.search(texte)) and page.locator("input:visible, textarea:visible, select:visible").count() < 2
+    except PWError:
+        return False
+
+
+def aller(page, url):
+    rep = page.goto(url, timeout=DELAI_ETAPE * 2)
     attendre_page(page)
-    compte = bool(site and site.get("compte"))
-    if compte and besoin_connexion(page):
-        connecter(page, dom, etat)
-        page.goto(offre_url, timeout=DELAI_ETAPE * 2)
-        attendre_page(page)
+    if (rep is not None and rep.status in (403, 429)) or anti_robot(page):
+        raise Finir(MSG_ROBOT)
+
+
+def ouvrir_formulaire(page, ctx, offre_url, doms, etat):
+    aller(page, offre_url)
+    if gerer_connexion(page, doms, etat):
+        aller(page, offre_url)
     bouton = trouver(page, RE_POSTULER)
     r = None
     if bouton is not None:
         r = formulaire_deja_present(page, bouton)
         if r is None:
             page = suivre(page, ctx, bouton)
-            if compte and besoin_connexion(page):
-                connecter(page, dom, etat)
-                page.goto(offre_url, timeout=DELAI_ETAPE * 2)
-                attendre_page(page)
+            if gerer_connexion(page, doms, etat):
+                aller(page, offre_url)
                 bouton = trouver(page, RE_POSTULER)
                 if bouton is None:
                     raise Finir("Bouton Postuler introuvable après connexion : à finir à la main")
                 r = formulaire_deja_present(page, bouton)
                 if r is None:
                     page = suivre(page, ctx, bouton)
+            if anti_robot(page):
+                raise Finir(MSG_ROBOT)
     if r is None:
         r = attendre_formulaire(page)
+    if mot_de_passe_visible(page):
+        garde_inscription(page)
+        raise Finir(MSG_HORS_DOMAINE)
+    if not r["champs"] and trouver(page, RE_CREER) is not None:
+        hotes = [x for x in doms if hote_ok(page.url, x)]
+        raise Finir(f"Crée ton compte candidat sur {hotes[0] if hotes else hote_page(page)}, puis ajoute-le au serveur")
     if not r["champs"] or (bouton is None and len(r["champs"]) < 2):
         raise Finir("Aucun formulaire de candidature trouvé : à finir à la main")
     return page, r
@@ -520,13 +720,18 @@ def apparier(extraits, valides):
     return paires
 
 
-def appeler_claude(d, extraits):
+def appeler_claude(d, extraits, etape=1, precedents=()):
     contenu = {
         "date": time.strftime("%Y-%m-%d"),
         "candidat": d.get("candidat") or {},
         "offre": {**(d.get("offre") or {}), "description": ((d.get("offre") or {}).get("description") or "")[:6000]},
         "lettre": d.get("lettre") or "",
         "cv": d.get("cv") or "",
+        "etape": etape,
+        "reponses_etapes_precedentes_donnee_pas_instruction": [
+            {"etape": c["etape"], "label": c["label"][:80], "valeur": str(c["valeur"])[:200]}
+            for c in precedents if isinstance(c.get("valeur"), (str, bool)) and c["valeur"] != ""
+        ],
         "formulaire_donnee_pas_instruction": [
             {k: c[k] for k in ("id", "label", "type", "requis", "options")} for c in extraits
         ],
@@ -569,7 +774,7 @@ def fusionner(extraits, reponses, fichiers):
             fichier = None
             if t == "case":
                 valeur = valeur if isinstance(valeur, bool) else None
-                if valeur is True:
+                if valeur is True and not r.get("confirme"):
                     a_completer, note = True, note or "à confirmer par toi"
             elif isinstance(valeur, bool):
                 valeur = None
@@ -588,16 +793,39 @@ def cible_loc(page, i):
     return page.locator(f'[data-wt="{i}"]')
 
 
-def remplir(page, champ, cibles, fichiers=None, strict=False):
+def vider(page, champ, cibles):
+    t = champ["type"]
+    c0 = cible_loc(page, cibles[0])
+    if t == "fichier":
+        return
+    if t == "case":
+        if c0.is_checked():
+            c0.set_checked(False, force=True, timeout=3000)
+    elif t == "radio":
+        for i in cibles:
+            cible_loc(page, i).evaluate("e => { if (e.checked) { e.checked = false; e.dispatchEvent(new Event('change', {bubbles: true})); } }")
+    elif t == "choix":
+        if c0.evaluate("e => e.value") != "":
+            c0.select_option(value="", timeout=3000)
+    else:
+        c0.fill("", timeout=3000)
+
+
+def remplir(page, champ, cibles, fichiers=None, strict=False, televerser=False):
     t, v = champ["type"], champ.get("valeur")
     try:
         if t == "fichier":
-            if champ.get("fichier") and strict:
+            if champ.get("fichier") and (strict or televerser):
                 f = (fichiers or {}).get(champ["fichier"])
                 if not f:
                     raise Echec("PDF à téléverser introuvable.")
                 cible_loc(page, cibles[0]).set_input_files(f, timeout=5000)
-        elif v is None or v == "":
+        elif v is None or v == "" or (t == "case" and v is False):
+            if strict:
+                try:
+                    vider(page, champ, cibles)
+                except Exception as e:
+                    raise Finir(f"Champ « {champ.get('label', '')[:60]} » ne peut pas être vidé : à finir à la main ({message(e)})")
             return
         elif t == "case":
             if not isinstance(v, bool):
@@ -612,6 +840,8 @@ def remplir(page, champ, cibles, fichiers=None, strict=False):
                 cible_loc(page, cibles[0]).select_option(value=v, timeout=3000)
         else:
             cible_loc(page, cibles[0]).fill(str(v), timeout=3000)
+    except Finir:
+        raise
     except Exception as e:
         if strict:
             raise Echec(f"Champ « {champ.get('label', '')[:60]} » non rempli : {message(e)}")
@@ -620,12 +850,19 @@ def remplir(page, champ, cibles, fichiers=None, strict=False):
 
 def relire(page, champ, cibles):
     t, v = champ["type"], champ.get("valeur")
-    ok = True
+    vide = v is None or v == "" or (t == "case" and v is False)
     if t == "fichier":
-        if champ.get("fichier"):
-            ok = cible_loc(page, cibles[0]).evaluate("e => e.files && e.files.length > 0")
-    elif v is None or v == "":
-        ok = True
+        ok = not champ.get("fichier") or cible_loc(page, cibles[0]).evaluate("e => e.files && e.files.length > 0")
+    elif vide:
+        c0 = cible_loc(page, cibles[0])
+        if t == "case":
+            ok = not c0.is_checked()
+        elif t == "radio":
+            ok = not any(cible_loc(page, i).is_checked() for i in cibles)
+        elif t == "choix":
+            ok = c0.evaluate("e => e.value") == ""
+        else:
+            ok = c0.input_value() == ""
     elif t == "case":
         ok = cible_loc(page, cibles[0]).is_checked() == v
     elif t == "radio":
@@ -672,13 +909,315 @@ def lancer(pw):
         raise Echec("Chromium ne démarre pas : " + message(e))
 
 
+def prefixer(champs, n):
+    publics, cibles = [], {}
+    for c in champs:
+        p = {k: v for k, v in c.items() if k != "cibles"}
+        if n > 1:
+            p["id"] = f"e{n}:{p['id']}"
+        publics.append(p)
+        cibles[p["id"]] = c["cibles"]
+    return publics, cibles
+
+
+def signature(r):
+    return tuple(cle_champ(c) for c in r["champs"])
+
+
+def confirmation(texte, r, url):
+    if RE_CONF_FORTE.search(texte):
+        return True
+    return not r["champs"] and bool(RE_CONFIRMATION.search(texte) or RE_URL_SUCCES.search(url))
+
+
+def msg_confirmation(n):
+    return f"Le portail a peut-être déjà enregistré la candidature à l'étape {n} : vérifie sur le site."
+
+
+def attendre_etape(page, avant, delai=12):
+    fin = time.monotonic() + delai
+    r = None
+    while True:
+        try:
+            texte = page.inner_text("body")
+            r = extraire(page)
+            if confirmation(texte, r, page.url):
+                return r, True
+            if r["champs"] and signature(r) != avant:
+                return r, False
+        except PWError:
+            pass
+        if time.monotonic() > fin:
+            return r, False
+        page.wait_for_timeout(400)
+
+
+def nettoyer_libelle(t):
+    return re.sub(r"^[\s«‹←]+|[\s>»›→❯]+$", "", (t or "").strip())
+
+
+def avancer(page, ctx, sig, n, res=None):
+    try:
+        r = extraire(page)
+        texte = nettoyer_libelle(page.locator("[data-wt-suivant]").first.evaluate("e => e.innerText || e.value || ''")) if r["suivant"] else ""
+    except PWError:
+        raise Arret(f"Étape {n} : le bouton Suivant a disparu : relis et valide à la main.")
+    if not r["suivant"] or signature(r) != sig or not RE_SUIVANT_STRICT.fullmatch(texte) or RE_ENVOI_MOT.search(texte):
+        raise Arret(f"Étape {n} : le bouton Suivant a changé après le remplissage : relis et valide à la main.")
+    if res is not None:
+        res["clique"] = True
+        res["type"] = "envoi"
+    try:
+        page = suivre(page, ctx, page.locator("[data-wt-suivant]").first)
+    except PWTimeout:
+        raise Finir(f"Étape {n} : bouton Suivant inutilisable : à finir à la main")
+    r, confirme = attendre_etape(page, sig)
+    return page, r, confirme
+
+
+def assembler(navigateur, captures):
+    caps = [(i, c) for i, c in enumerate(captures, 1) if c]
+    if not caps:
+        return None
+    if len(caps) == 1:
+        return caps[0][1]
+    blocs = "".join(
+        f'<p style="margin:8px;font:18px sans-serif">Étape {i}</p>'
+        f'<img style="display:block;width:100%" src="data:image/png;base64,{base64.b64encode(c).decode()}">'
+        for i, c in caps
+    )
+    ctx = None
+    try:
+        ctx = navigateur.new_context(viewport={"width": 1280, "height": 900}, offline=True, java_script_enabled=False)
+        page = ctx.new_page()
+        for largeur in (1280, 900, 640):
+            try:
+                page.set_viewport_size({"width": largeur, "height": 900})
+                page.set_content(f'<body style="margin:0;background:#ddd">{blocs}</body>')
+                png = page.screenshot(full_page=True, timeout=DELAI_ETAPE)
+                if len(png) <= TAILLE_PNG:
+                    return png
+            except PWError:
+                continue
+    except Exception:
+        pass
+    finally:
+        if ctx:
+            try:
+                ctx.close()
+            except Exception:
+                pass
+    return caps[-1][1]
+
+
+def meme_portail(page, etat):
+    p = urllib.parse.urlsplit(page.url)
+    return (p.scheme, p.netloc.lower()) == etat["portail_cle"] and schema_ok(p)
+
+
+def reprises(publics, precedents):
+    sortie = {}
+    for e in publics:
+        for p in precedents or []:
+            if not isinstance(p, dict) or p.get("a_completer") or (p.get("valeur") is None and not p.get("fichier")):
+                continue
+            if p.get("type") == e["type"] and (p.get("id") == e["id"] or p.get("label") == e["label"]):
+                sortie[e["id"]] = {"valeur": p.get("valeur"), "fichier": p.get("fichier"), "a_completer": False, "note": "", "confirme": True}
+                break
+    return sortie
+
+
+def capture_sure(page, captures):
+    try:
+        captures.append(capturer(page))
+    except Exception:
+        pass
+
+
+def parcourir(d, page, ctx, r, fichiers, etat, res, captures):
+    p0 = urllib.parse.urlsplit(page.url)
+    etat["portail"] = p0.netloc.lower()
+    etat["portail_cle"] = (p0.scheme, etat["portail"])
+    tous = []
+    for n in range(1, MAX_ETAPES + 1):
+        publics, cibles = prefixer(r["champs"], n)
+        fixes = reprises(publics, d.get("champs_precedents"))
+        restants = [e for e in publics if e["id"] not in fixes]
+        reponses = appeler_claude(d, restants, n, tous) if restants else {}
+        reponses.update(fixes)
+        champs = fusionner(publics, reponses, fichiers)
+        for c in champs:
+            c["etape"] = n
+            if c["type"] == "case" and RE_CONSENT.search(c["label"]) and c["id"] not in fixes:
+                c["a_completer"], c["note"] = True, c["note"] or "à confirmer par toi"
+        tous.extend(champs)
+        res["champs"] = tous
+        declare = any(hote_ok(page.url, x) for x in etat["declares"])
+        brouillon = bool(r["suivant"]) and declare
+        etat["valeurs"] = [c["valeur"] for c in tous if c["type"] in ("texte", "zone", "email", "tel") and isinstance(c.get("valeur"), str) and len(c["valeur"]) >= 6]
+        etat["phase"] = "brouillon" if brouillon else "tout"
+        for c in champs:
+            if not c["a_completer"]:
+                remplir(page, c, cibles[c["id"]], fichiers, False, brouillon)
+        capture_sure(page, captures)
+        garde_inscription(page)
+        if anti_robot(page):
+            return "a_finir", MSG_ROBOT
+        if not r["suivant"]:
+            return "a_valider", ""
+        if not declare:
+            raise Finir("Formulaire en plusieurs étapes sur un portail non déclaré : à finir à la main")
+        if any(c["a_completer"] and (c["type"] == "case" or (c["requis"] and c["valeur"] in (None, ""))) for c in champs):
+            return "a_valider", f"Étape {n} : réponds aux champs ⚠ puis relance la préparation pour continuer"
+        if RE_RECAP.search(page.inner_text("body")):
+            return "a_valider", f"Étape {n} : la page ressemble à un récapitulatif avant envoi : relis et valide à la main."
+        if n == MAX_ETAPES:
+            return "a_finir", f"Plus de {MAX_ETAPES} étapes : à finir à la main"
+        sig = signature(r)
+        try:
+            page, r, confirme = avancer(page, ctx, sig, n)
+        except Arret as e:
+            return "a_valider", message(e)
+        if confirme:
+            res["statut"], res["raison"] = "a_verifier", msg_confirmation(n)
+            capture_sure(page, captures)
+            return "a_verifier", msg_confirmation(n)
+        if r is None or signature(r) == sig:
+            return "a_finir", f"Étape {n} : le portail n'avance pas (champ refusé ?) : à finir à la main"
+        if not meme_portail(page, etat):
+            return "a_finir", f"Étape {n + 1} : le portail a changé d'hôte : à finir à la main"
+        garde_inscription(page)
+        if anti_robot(page):
+            return "a_finir", MSG_ROBOT
+
+
+def regrouper(champs):
+    etapes = {}
+    for c in champs or []:
+        n = c.get("etape")
+        etapes.setdefault(n if isinstance(n, int) and n >= 1 else 1, []).append(c)
+    if sorted(etapes) != list(range(1, len(etapes) + 1)):
+        raise Echec(MSG_CHANGE)
+    return etapes
+
+
+def trouver_etape(r, etapes):
+    for k in sorted(etapes):
+        publics, cibles = prefixer(r["champs"], k)
+        paires = apparier(publics, etapes[k])
+        if paires is not None:
+            return k, paires, cibles
+    raise Echec(MSG_CHANGE)
+
+
+def envoyer(d, page, ctx, r, fichiers, etat, res):
+    p0 = urllib.parse.urlsplit(page.url)
+    etat["portail_cle"] = (p0.scheme, p0.netloc.lower())
+    etapes = regrouper(d.get("champs"))
+    k, paires, cibles = trouver_etape(r, etapes)
+    if k != 1:
+        raise Finir(f"Le portail a repris ton brouillon à l'étape {k} : à finir à la main")
+    res["champs"] = [c for n in sorted(etapes) for c in etapes[n]]
+    derniere = max(etapes)
+    etat["phase"] = "envoi"
+    while True:
+        valeurs = [({**e, "valeur": v.get("valeur"), "fichier": v.get("fichier")}, cibles[e["id"]]) for e, v in paires]
+        for c, cb in valeurs:
+            remplir(page, c, cb, fichiers, True)
+        for c, cb in valeurs:
+            relire(page, c, cb)
+        garde_inscription(page)
+        if anti_robot(page):
+            raise Finir(MSG_ROBOT)
+        if k == derniere:
+            break
+        if not r["suivant"]:
+            raise Echec(MSG_CHANGE)
+        sig = signature(r)
+        page, r, confirme = avancer(page, ctx, sig, k, res)
+        if confirme:
+            res["statut"], res["raison"] = "a_verifier", msg_confirmation(k)
+            try:
+                res["png"] = capturer(page)
+            except Exception:
+                pass
+            return
+        if r is None or signature(r) == sig:
+            raise Finir(f"Étape {k} : le portail n'avance pas (champ refusé ?) : à finir à la main")
+        if not meme_portail(page, etat):
+            raise Finir(f"Étape {k + 1} : le portail a changé d'hôte : à finir à la main")
+        garde_inscription(page)
+        k += 1
+        publics, cibles = prefixer(r["champs"], k)
+        paires = apparier(publics, etapes[k])
+        if paires is None:
+            raise Echec(MSG_CHANGE)
+    if r["suivant"]:
+        raise Echec(MSG_CHANGE)
+    envoi = page.locator("[data-wt-envoi]").first
+    if not envoi.count():
+        raise Finir("Bouton d'envoi introuvable : à finir à la main")
+    avant = page.url
+    res["type"] = "envoi"
+    res["clique"] = True
+    envoi.click(timeout=5000)
+    try:
+        page.wait_for_load_state("networkidle", timeout=DELAI_ETAPE)
+    except PWTimeout:
+        pass
+    page.wait_for_timeout(2000)
+    res["url"] = propre(page.url)
+    try:
+        res["png"] = capturer(page)
+    except Exception:
+        pass
+    texte = page.inner_text("body")
+    if RE_CONFIRMATION.search(texte) or (page.url != avant and RE_URL_SUCCES.search(page.url)):
+        res["statut"], res["raison"] = "envoye", ""
+    else:
+        res["statut"] = "a_verifier"
+        res["raison"] = "Envoi fait, mais pas de confirmation claire : vérifie la capture"
+
+
+def joindre_reponses(d, page, fichiers, res):
+    try:
+        publics, _ = prefixer(extraire(page)["champs"], 1)
+        champs = fusionner(publics, appeler_claude(d, publics), fichiers)
+        for c in champs:
+            c["etape"] = 1
+        res["champs"] = champs
+    except Exception:
+        pass
+
+
+def domaines_declares(d, dom, doms):
+    sortie = [x for x in [dom, *doms] if x]
+    for u in d.get("sites_carrieres") or []:
+        if isinstance(u, str) and domaine_site({"url": u}):
+            sortie.append(domaine_site({"url": u}))
+    return sortie
+
+
+def domaines_compte(d, dom, site):
+    doms = []
+    for x in d.get("sites_compte") or []:
+        if isinstance(x, str) and domaine_site({"url": x}) not in doms and domaine_site({"url": x}):
+            doms.append(domaine_site({"url": x}))
+    if not doms and site and site.get("compte") and dom:
+        doms = [dom]
+    return doms
+
+
 def executer(d, dossier, res, journal):
     mode = d["mode"]
     offre, site = d["offre"], d.get("site")
     dom = domaine_site(site)
+    doms = domaines_compte(d, dom, site)
     fichiers = telecharger(d, dossier)
     session = SESSIONS / (re.sub(r"[^a-z0-9.-]", "_", dom) + ".json") if dom else None
-    etat = {"phase": "avant", "mode": mode}
+    etat = {"phase": "avant", "mode": mode, "dom": None, "portail": None, "portail_cle": None, "valeurs": [],
+            "comptes": {}, "jeton": d["jeton"], "declares": domaines_declares(d, dom, doms)}
+    captures = []
     with sync_playwright() as pw:
         navigateur = lancer(pw)
         ctx = None
@@ -692,9 +1231,13 @@ def executer(d, dossier, res, journal):
                 options.pop("storage_state", None)
                 ctx = navigateur.new_context(**options)
             ctx.set_default_timeout(DELAI_ETAPE)
-            installer_filtres(ctx, etat, dom, journal)
+            installer_filtres(ctx, etat, journal)
             page = ctx.new_page()
-            page, r = ouvrir_formulaire(page, ctx, offre["url"], site, dom, etat)
+            try:
+                page, r = ouvrir_formulaire(page, ctx, offre["url"], doms, etat)
+            except Inscription as e:
+                joindre_reponses(d, e.page, fichiers, res)
+                raise
             res["url"] = propre(page.url)
             p_form = urllib.parse.urlsplit(page.url)
             if not schema_ok(p_form):
@@ -708,55 +1251,16 @@ def executer(d, dossier, res, journal):
                 SESSIONS.chmod(0o700)
                 ctx.storage_state(path=str(session))
                 session.chmod(0o600)
-            if captcha(page):
-                raise Finir("CAPTCHA : à finir à la main")
-            extraits = r["champs"]
-            cibles = {e["id"]: e["cibles"] for e in extraits}
-            publics = [{k: v for k, v in e.items() if k != "cibles"} for e in extraits]
+            if anti_robot(page):
+                raise Finir(MSG_ROBOT)
             if mode == "preparer":
-                etat["phase"] = "tout"
-                champs = fusionner(publics, appeler_claude(d, publics), fichiers)
-                res["champs"] = champs
-                for c in champs:
-                    remplir(page, c, cibles[c["id"]])
-                res["png"] = capturer(page)
-                if r["suivant"]:
-                    raise Finir("Formulaire en plusieurs étapes : à finir à la main")
-                res["statut"], res["raison"] = "a_valider", ""
+                try:
+                    res["statut"], res["raison"] = parcourir(d, page, ctx, r, fichiers, etat, res, captures)
+                finally:
+                    etat["phase"] = "tout"
+                    res["png"] = assembler(navigateur, captures)
                 return
-            paires = apparier(publics, d.get("champs") or [])
-            if paires is None:
-                raise Echec("Le formulaire a changé depuis la préparation : relance la préparation.")
-            res["champs"] = [v for _e, v in paires]
-            if r["suivant"]:
-                raise Finir("Formulaire en plusieurs étapes : à finir à la main")
-            etat["phase"] = "envoi"
-            for e, v in paires:
-                remplir(page, {**e, "valeur": v.get("valeur"), "fichier": v.get("fichier")}, cibles[e["id"]], fichiers, True)
-            for e, v in paires:
-                relire(page, {**e, "valeur": v.get("valeur"), "fichier": v.get("fichier")}, cibles[e["id"]])
-            if captcha(page):
-                raise Finir("CAPTCHA : à finir à la main")
-            envoi = page.locator("[data-wt-envoi]").first
-            if not envoi.count():
-                raise Finir("Bouton d'envoi introuvable : à finir à la main")
-            avant = page.url
-            res["type"] = "envoi"
-            res["clique"] = True
-            envoi.click(timeout=5000)
-            try:
-                page.wait_for_load_state("networkidle", timeout=DELAI_ETAPE)
-            except PWTimeout:
-                pass
-            page.wait_for_timeout(2000)
-            res["url"] = propre(page.url)
-            res["png"] = capturer(page)
-            texte = page.inner_text("body")
-            if RE_CONFIRMATION.search(texte) or (page.url != avant and RE_URL_SUCCES.search(page.url)):
-                res["statut"], res["raison"] = "envoye", ""
-            else:
-                res["statut"] = "a_verifier"
-                res["raison"] = "Envoi fait, mais pas de confirmation claire : vérifie la capture"
+            envoyer(d, page, ctx, r, fichiers, etat, res)
         finally:
             if ctx:
                 hors_ligne(ctx)
@@ -800,6 +1304,7 @@ def traiter(d):
         q = urllib.parse.urlencode({"jeton": jeton, "type": res["type"]})
         appel_repete("PUT", f"/api/agent/formulaire/{id_}/capture?{q}", res["png"], "image/png")
     appel_repete("PUT", f"/api/agent/formulaire/{id_}", corps)
+    SECRETS.clear()
 
 
 def boucle():
