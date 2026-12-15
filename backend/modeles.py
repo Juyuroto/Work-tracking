@@ -268,6 +268,7 @@ class ChampAgent(BaseModel):
     fichier: Optional[Literal["cv", "lettre"]] = None
     a_completer: bool = False
     note: texte(500) = ""
+    etape: Annotated[int, Field(ge=1, le=20)] = 1
 
 
 class AgentFormulaireEntree(BaseModel):

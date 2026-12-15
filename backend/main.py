@@ -998,10 +998,17 @@ def supprimer_formulaires(identifiants: Optional[list]) -> None:
         effacer_captures(identifiant)
 
 
+def champs_avec_etape(champs: list) -> list:
+    return [{**c, "etape": c.get("etape", 1)} for c in champs]
+
+
 def vue_formulaire(entree: Optional[dict]) -> dict:
     if not entree:
         return {"statut": "aucun"}
-    return {c: v for c, v in entree.items() if c not in FORMULAIRE_INTERNE}
+    vue = {c: v for c, v in entree.items() if c not in FORMULAIRE_INTERNE}
+    if "champs" in vue:
+        vue["champs"] = champs_avec_etape(vue["champs"])
+    return vue
 
 
 def expirer_formulaires_orphelins() -> None:
@@ -1186,6 +1193,7 @@ def prendre_demande_formulaire():
     profil = stockage.lire("profil.json")
     parametres = stockage.lire("parametres.json")
 
+    sites_compte = [s["url"] for s in parametres["sites_carrieres"] if s.get("active") and s.get("compte")]
     disparues = []
 
     def action(formulaires):
@@ -1217,7 +1225,8 @@ def prendre_demande_formulaire():
                 "cv": lettre.get("cv", ""),
                 "fichiers": {"cv": f"/api/offres/{identifiant}/cv.pdf?repli=1", "lettre": f"/api/offres/{identifiant}/lettre.pdf?repli=1"},
                 "url": entree["url"],
-                "champs": entree["champs"] if envoi else [],
+                "champs": champs_avec_etape(entree["champs"]) if envoi else [],
+                "sites_compte": sites_compte,
             }
         return {"demandee": False}
 
