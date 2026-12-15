@@ -497,12 +497,19 @@ def mesurer_gabarit(lignes: list[dict], largeur: float, entete_geree: bool = Fal
     adresse = next((l for l in avant if compact(l["texte"]).startswith("ADRESSE")), None)
     bloc = [l for l in (entreprise, adresse) if l is not None]
     haut = min(l["y"] for l in bloc) - 0.5 if bloc else salutation["y"] + 8 * taille
-    if not entete_geree and any(salutation["y"] < l["y"] < haut and l["x"] >= gauche - 2 and all(l is not b for b in bloc) for l in avant):
+    debut_objet = next((n for n, l in enumerate(avant) if re.match(r"objet\b", sans_accents(l["texte"]).strip().lower()) and l["x"] >= gauche - 2), None)
+    objet = [] if entete_geree or debut_objet is None else [avant[debut_objet]]
+    for l in avant[debut_objet + 1:] if objet else []:
+        if all(l is not b for b in bloc) and 0 < objet[-1]["y"] - l["y"] <= 1.5 * interligne and abs(l["x"] - objet[0]["x"]) <= 2:
+            objet.append(l)
+        else:
+            break
+    if not entete_geree and any(salutation["y"] < l["y"] < haut and l["x"] >= gauche - 2 and all(l is not b for b in bloc) and all(l is not o for o in objet) for l in avant):
         return None
     return {
         "salutation": salutation, "corps": corps, "gauche": gauche, "droite": droite, "taille": taille, "tc": tc,
         "interligne": interligne, "paragraphe": mesurer_paragraphe(ecarts, interligne),
-        "limite": corps[-1]["y"] + 0.75 * interligne, "entreprise": entreprise, "adresse": adresse,
+        "limite": corps[-1]["y"] + 0.75 * interligne, "entreprise": entreprise, "adresse": adresse, "objet": objet,
     }
 
 
@@ -523,6 +530,13 @@ def blocs_de_lettre(texte: str) -> list[tuple[str, list[str] | str]] | None:
                 blocs.append(("paragraphe", " ".join(groupe)))
             groupe = []
     return blocs
+
+
+def objet_de_lettre(texte: str) -> str | None:
+    for l in entete_de_lettre(texte):
+        if re.match(r"objet\s*:", sans_accents(l).lower()):
+            return re.sub(r"\s+", " ", l)
+    return None
 
 
 def entete_de_lettre(texte: str) -> list[str]:
@@ -605,7 +619,7 @@ def dessiner_ligne_unique(pdf: FPDF, hauteur_page: float, ligne_origine: dict, t
     return True
 
 
-def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entreprise: str, lieu: str, taille: float, entete: list | None = None) -> bytes | None:
+def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entreprise: str, lieu: str, taille: float, entete: list | None = None, objet: str | None = None) -> bytes | None:
     pdf = FPDF(unit="pt", format=(largeur, hauteur))
     pdf.core_fonts_encoding = "cp1252"
     pdf.set_margins(g["gauche"], 0, largeur - g["droite"])
@@ -633,6 +647,15 @@ def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entrepri
             return None
     pdf.set_text_color(0, 0, 0)
     pdf.set_char_spacing(g["tc"] * echelle)
+    if g["objet"]:
+        etiquette, _, reste = (objet or "").partition(":")
+        pdf.set_xy(g["objet"][0]["x"], hauteur - g["objet"][0]["y"] - 0.5 * pas - 0.3 * taille)
+        pdf.set_font("Helvetica", "B", taille)
+        pdf.write(pas, compatible(etiquette + ":"))
+        pdf.set_font("Helvetica", "", taille)
+        pdf.write(pas, compatible(reste))
+        if pdf.get_y() + pas > hauteur - g["salutation"]["y"] - 0.5 * pas - 0.3 * taille - 0.5 * pas:
+            return None
     pdf.set_y(hauteur - g["salutation"]["y"] - 0.5 * pas - 0.3 * taille)
     for genre, contenu in blocs:
         pdf.set_font("Helvetica", "B" if genre == "gras" else "", taille)
@@ -684,10 +707,13 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
     gabarit = mesurer_gabarit(lignes, largeur, entete is not None)
     if gabarit is None:
         return None
+    objet = objet_de_lettre(texte)
+    if gabarit["objet"] and objet is None:
+        return None
     taille = gabarit["taille"]
     resultat = None
     while resultat is None and taille >= min(TAILLE_MIN, gabarit["taille"]):
-        resultat = superposition(largeur, hauteur, gabarit, blocs, entreprise, lieu, taille, entete)
+        resultat = superposition(largeur, hauteur, gabarit, blocs, entreprise, lieu, taille, entete, objet)
         taille -= 0.25
     if resultat is None:
         return None
@@ -695,15 +721,16 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
     cibles = list(gabarit["corps"])
     cibles += [gabarit[c] for c in ("entreprise", "adresse") if gabarit[c] is not None]
     cibles += [l for l, _ in entete or []]
+    cibles += gabarit["objet"]
     retires = [s for l in cibles for s in l["segments"]]
     for s in retires:
         retirer.setdefault(id(s["flux"]), set()).add(s["i"])
     for flux in [contenu] + [f for _, f in formes.values()]:
         if id(flux) in retirer:
             retirer_operations(flux, retirer[id(flux)])
-    for objet, flux in formes.values():
+    for forme, flux in formes.values():
         if id(flux) in retirer:
-            objet.set_data(flux.get_data())
+            forme.set_data(flux.get_data())
     page.replace_contents(contenu)
     tampon = io.BytesIO()
     ecrivain.write(tampon)
@@ -714,7 +741,7 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
             return None
     avant = " " + " ".join(mots(normaliser_espacement(PdfReader(io.BytesIO(modele)).pages[0].extract_text()))) + " "
     retire = " " + " ".join(" ".join(mots(l["texte"])) for l in cibles if mots(l["texte"])) + " "
-    for l, _ in entete or []:
+    for l in [l for l, _ in entete or []] + gabarit["objet"]:
         phrase = " " + " ".join(mots(l["texte"])) + " "
         if 0 < len(mots(l["texte"])) < 6 and occurrences(restant, phrase) > occurrences(avant, phrase) - occurrences(retire, phrase):
             return None
