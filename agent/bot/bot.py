@@ -48,6 +48,7 @@ BOUTONS = {
     "ecarter": ("Pas pour moi", discord.ButtonStyle.secondary),
     "envoyer": ("Envoyer", discord.ButtonStyle.success),
     "envoyer_formulaire": ("Envoyer le formulaire", discord.ButtonStyle.success),
+    "preparer_formulaire": ("Préparer le formulaire", discord.ButtonStyle.primary),
     "pas_maintenant": ("Pas maintenant", discord.ButtonStyle.secondary),
     "annuler_modif": ("Annuler la modif", discord.ButtonStyle.danger),
     "lancer": ("Lancer", discord.ButtonStyle.success),
@@ -469,6 +470,8 @@ class Bot(discord.Client):
                 await interaction.message.edit(view=None)
                 await interaction.followup.send("Ancienne lettre remise.")
                 await self.poster_apercu(offre_id)
+            elif action == "preparer_formulaire":
+                await self.preparer_formulaire(interaction, offre_id)
             elif action in ("envoyer", "envoyer_formulaire"):
                 await self.envoyer(interaction, action, offre_id)
         except ErreurApi as e:
@@ -476,6 +479,23 @@ class Bot(discord.Client):
         except Exception as e:
             log.warning("clic %s : %s", action, raison(e))
             await interaction.followup.send("Une erreur est survenue, réessaie.")
+
+    async def preparer_formulaire(self, interaction, offre_id: str):
+        suivie = self.etat.d["suivies"].get(offre_id)
+        if suivie is None or suivie.get("phase") != "apercu" or interaction.message.id != suivie["msg"]:
+            await interaction.response.edit_message(view=None)
+            await interaction.followup.send("Cet aperçu n'est plus à jour : utilise le dernier.")
+            return
+        suivie["phase"] = "prep"
+        self.etat.sauver()
+        await interaction.response.edit_message(view=None)
+        try:
+            await self.appel("POST", f"/api/offres/{offre_id}/formulaire/preparer")
+        except Exception:
+            suivie["phase"] = "apercu"
+            self.etat.sauver()
+            raise
+        await interaction.followup.send("Je prépare le formulaire, je te préviens quand il est prêt.")
 
     async def envoyer(self, interaction, action: str, offre_id: str):
         suivie = self.etat.d["suivies"].get(offre_id)
@@ -621,8 +641,16 @@ class Bot(discord.Client):
                 pieds.append("La lettre n'est pas prête : l'envoi est impossible pour l'instant.")
         else:
             embed = discord.Embed(title=couper(f"Candidature : {titre}", 256), url=lien_offre or None, colour=BLEU)
-            embed.description = f"Pas d'adresse mail ni de formulaire connu : ta lettre est prête, postule ici : {lien_offre or 'sur le site de l’offre'}"
-            resultat.update(signature=json.dumps([offre["url"], lettre.get("maj_le")]))
+            lien = lien_offre or "sur le site de l’offre"
+            if statut in ("a_preparer", "en_preparation"):
+                embed.description = f"Pas d'adresse mail : je prépare le formulaire sur le site, je te le montre dès qu'il est prêt.\n{lien}"
+            elif statut == "erreur":
+                embed.description = f"La préparation du formulaire a échoué : {couper(formulaire.get('raison') or formulaire.get('note') or 'raison inconnue', 500)}\n{lien}"
+            else:
+                embed.description = f"Pas d'adresse mail ni de formulaire connu : ta lettre est prête, postule ici : {lien}"
+                if statut in (None, "aucun", "annule"):
+                    resultat["boutons"].insert(0, "preparer_formulaire")
+            resultat.update(signature=json.dumps([offre["url"], lettre.get("maj_le"), statut]))
         if offre_id in self.etat.d.get("anciennes", {}):
             embed.add_field(name="Lettre modifiée par le bot", value="Tu peux revenir à l'ancienne version.", inline=False)
             resultat["boutons"].insert(len(resultat["boutons"]) - 1, "annuler_modif")
