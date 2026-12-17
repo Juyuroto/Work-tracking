@@ -1,0 +1,65 @@
+.demarches-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.demarches-panel__liste {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.demarches-panel__case {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.demarches-panel__case input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.1rem;
+  accent-color: var(--color-accent);
+}
+
+.demarches-panel__case input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.demarches-panel__erreur {
+  color: var(--color-danger);
+}
+
+.demarches-calcul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-divider);
+}
+
+.demarches-calcul__titre {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.demarches-calcul__ligne {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.demarches-calcul__resultat {
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-accent-soft);
+}
+
+.demarches-calcul__mention a {
+  color: var(--color-accent);
+}

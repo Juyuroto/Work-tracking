@@ -5,6 +5,8 @@ import Card from '../components/Card'
 import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import DocumentsPanel from '../components/candidature/DocumentsPanel'
+import DemarchesPanel from '../components/candidature/DemarchesPanel'
+import EntretiensPanel from '../components/candidature/EntretiensPanel'
 import EnvoiPanel from '../components/candidature/EnvoiPanel'
 import FormulairePanel from '../components/candidature/FormulairePanel'
 import LettreLive from '../components/candidature/LettreLive'
@@ -136,6 +138,7 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
   const [erreur, setErreur] = useState('')
   const [lettre, setLettre] = useState(null)
   const [erreurLettre, setErreurLettre] = useState('')
+  const [candidature, setCandidature] = useState(null)
   const [changer, setChanger] = useState(false)
   const titreRef = useRef(null)
 
@@ -189,6 +192,17 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
   }, [offreId, offrePresente, chargerLettre])
 
   useEffect(() => {
+    setCandidature(null)
+    if (!offrePresente) return undefined
+    const controle = new AbortController()
+    api
+      .fetchCandidature(offreId, controle.signal)
+      .then(setCandidature)
+      .catch(() => {})
+    return () => controle.abort()
+  }, [offreId, offrePresente])
+
+  useEffect(() => {
     if (!enCours) return undefined
     const controle = new AbortController()
     const minuteur = setInterval(() => {
@@ -205,8 +219,14 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
 
   const recharger = useCallback(() => {
     api.fetchOffres().then(setOffres).catch(() => {})
+    api.fetchCandidature(offreId).then(setCandidature).catch(() => {})
     chargerLettre(offreId)
   }, [chargerLettre, offreId])
+
+  const rechargerSuivi = useCallback(() => {
+    api.fetchOffres().then(setOffres).catch(() => {})
+    api.fetchCandidature(offreId).then(setCandidature).catch(() => {})
+  }, [offreId])
 
   const choisir = (id) => {
     setChanger(false)
@@ -278,6 +298,18 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
               </aside>
             )}
           </div>
+        )}
+        {offrePresente && lettre && (
+          <EntretiensPanel
+            key={`entretiens-${offre.id}`}
+            offre={offre}
+            candidature={candidature}
+            envoyee={Boolean(lettre.envoyee_le)}
+            onChange={rechargerSuivi}
+          />
+        )}
+        {offrePresente && offre.statut === 'acceptee' && (
+          <DemarchesPanel key={`demarches-${offre.id}`} offre={offre} candidature={candidature} onCandidature={setCandidature} />
         )}
       </>
     )

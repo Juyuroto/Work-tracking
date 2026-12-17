@@ -32,3 +32,12 @@ export const remplirOffre = (modele, offre, nom) => {
   const sansType = repete ? modele.replace(/\{Type\}\s*[–—-]?\s*(?=\{poste\})/g, '') : modele
   return appliquer(sansType, valeurs).trim()
 }
+
+export const MODELE_SPONTANEE_OBJET = 'Candidature spontanée – {Type}'
+export const MODELE_SPONTANEE_CORPS = [
+  'Bonjour,',
+  'Dans le cadre de ma recherche {de_type}, je me permets de vous adresser une candidature spontanée au sein de {entreprise}.',
+  'Vous trouverez ci-joint mon CV ainsi que ma lettre de motivation.',
+  'Je reste à votre disposition pour échanger à ce sujet.',
+  'Cordialement,\n{nom}',
+].join('\n\n')

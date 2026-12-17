@@ -1,0 +1,119 @@
+.entretiens-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.entretiens-panel__entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.entretiens-panel__liste {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.entretiens-panel__discret {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.entretien-carte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius-card);
+}
+
+.entretien-carte__entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.entretien-carte__date {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  text-transform: capitalize;
+}
+
+.entretien-carte__actions,
+.entretien-carte__boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.entretien-carte__notes {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.entretien-fiche {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.entretien-fiche > .etat-tache,
+.entretien-fiche__sections {
+  align-self: stretch;
+}
+
+.entretien-fiche__section {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-divider);
+}
+
+.entretien-fiche__section summary {
+  min-height: 24px;
+  color: var(--color-accent);
+  cursor: pointer;
+  font-weight: var(--font-weight-bold);
+}
+
+.entretien-fiche__section summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.entretien-fiche__section p,
+.entretien-fiche__liste {
+  margin-top: var(--space-2);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.entretien-fiche__liste {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-4);
+}
+
+.entretien-fiche__piste {
+  display: block;
+}
+
+.entretien-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.entretien-form__ligne {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.entretien-form__erreur {
+  color: var(--color-danger);
+}

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node src/utils/diff.check.js && node src/utils/modeles.check.js && node src/utils/suivi.check.js && node src/utils/infosCandidat.check.js && ../backend/.venv/bin/python ../backend/documents.check.py"
+    "test": "node src/utils/diff.check.js && node src/utils/modeles.check.js && node src/utils/suivi.check.js && node src/utils/infosCandidat.check.js && node src/utils/entreprises.check.js && node src/utils/offres.check.js && node src/utils/reseau.check.js && node src/utils/remuneration.check.js && ../backend/.venv/bin/python ../backend/documents.check.py"
   },
   "dependencies": {
     "react": "^19.3.1",

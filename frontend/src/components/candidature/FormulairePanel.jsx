@@ -144,6 +144,8 @@ export default function FormulairePanel({ offre }) {
   const [erreur, setErreur] = useState('')
   const [occupe, setOccupe] = useState(false)
   const [confirmer, setConfirmer] = useState(false)
+  const [refus, setRefus] = useState('')
+  const [forcer, setForcer] = useState(false)
   const [agrandir, setAgrandir] = useState(false)
   const [sauvegarde, setSauvegarde] = useState('')
   const timer = useRef(null)
@@ -171,6 +173,8 @@ export default function FormulairePanel({ offre }) {
     setData(null)
     setSaisie({})
     setErreur('')
+    setRefus('')
+    setForcer(false)
     setSauvegarde('')
     charger()
   }, [charger])
@@ -244,18 +248,23 @@ export default function FormulairePanel({ offre }) {
   }
 
   const valider = async () => {
+    const avecForce = forcer
     setConfirmer(false)
+    setForcer(false)
     setOccupe(true)
     setErreur('')
+    setRefus('')
     try {
       if (!(await sauver())) {
         setErreur("Les modifications n'ont pas pu être enregistrées : réessaie avant de valider.")
         return
       }
-      await api.validerFormulaire(id, derniereMaj.current)
+      await api.validerFormulaire(id, derniereMaj.current, avecForce)
       await charger()
     } catch (e) {
-      if (e.status === 409) {
+      if (e.status === 409 && e.message.startsWith('Contrôle')) {
+        setRefus(e.message)
+      } else if (e.status === 409) {
         setSaisie({})
         await charger()
         setErreur('Le formulaire a changé : relis-le avant de valider.')
@@ -376,6 +385,18 @@ export default function FormulairePanel({ offre }) {
           <Button type="submit" icon="envoyer" disabled={manquants.length > 0 || occupe}>
             Valider et envoyer
           </Button>
+          {refus && (
+            <Button
+              variant="secondary"
+              disabled={occupe}
+              onClick={() => {
+                setForcer(true)
+                setConfirmer(true)
+              }}
+            >
+              Envoyer quand même
+            </Button>
+          )}
         </form>
         <div className="formulaire-panel__actions">
           <Button variant="secondary" small disabled={occupe} onClick={() => lancer(() => api.preparerFormulaire(id))}>
@@ -492,7 +513,10 @@ export default function FormulairePanel({ offre }) {
           text={`Claude va remplir et envoyer ce formulaire sur ${site}. Continuer ?`}
           confirmLabel="Valider et envoyer"
           danger={false}
-          onCancel={() => setConfirmer(false)}
+          onCancel={() => {
+            setConfirmer(false)
+            setForcer(false)
+          }}
           onConfirm={valider}
         />
       )}

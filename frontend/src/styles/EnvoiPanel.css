@@ -541,3 +541,15 @@
   color: var(--color-accent);
   text-decoration: underline;
 }
+
+.envoi-panel__outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.envoi-panel__outils .envoi-panel__modeles {
+  align-self: auto;
+}

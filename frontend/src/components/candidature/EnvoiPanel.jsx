@@ -4,10 +4,13 @@ import Card from '../Card'
 import ConfirmDialog from '../ConfirmDialog'
 import Dialog from '../Dialog'
 import Field from '../Field'
+import EtatTache from '../EtatTache'
 import Icon from '../Icon'
 import { api, fichiers } from '../../services/api'
 import { dateRelative } from '../../utils/format'
-import { remplirOffre } from '../../utils/modeles'
+import { MODELE_SPONTANEE_CORPS, MODELE_SPONTANEE_OBJET, remplirOffre } from '../../utils/modeles'
+import useTache from '../../utils/useTache'
+import ControlePanel, { bloquants, controleAJour, useControle } from './ControlePanel'
 import Historique from './Historique'
 import Reponses from './Reponses'
 import '../../styles/EnvoiPanel.css'
@@ -103,6 +106,16 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const [brouillon, setBrouillon] = useState({ etat: 'repos' })
   const [vuesEnCours, setVuesEnCours] = useState(false)
   const [parametres, setParametres] = useState(null)
+  const [mailRecu, setMailRecu] = useState(null)
+  const [confirmerMail, setConfirmerMail] = useState(false)
+  const [refus, setRefus] = useState(false)
+  const [forcer, setForcer] = useState(false)
+  const suiviControle = useControle(offre.id)
+  const geste = useRef(0)
+  const mailDemande = useRef(false)
+  const mailBase = useRef(null)
+  const attente = useRef(null)
+  const [propositionMail, setPropositionMail] = useState(null)
   const timer = useRef(null)
   const enAttente = useRef(false)
   const courant = useRef(null)
@@ -114,6 +127,13 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
     setCandidature(null)
     setModeRelance(false)
     setBrouillon({ etat: 'repos' })
+    setMailRecu(null)
+    geste.current++
+    mailDemande.current = false
+    attente.current = null
+    setPropositionMail(null)
+    setRefus(false)
+    setForcer(false)
   }
 
   const { meme, autres } = contactsClasses(contacts, offre.entreprise)
@@ -125,12 +145,13 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const a = saisie.a ?? aDefaut
   const origineAdresse = a === aDefaut && aDefaut ? (adresseOffre ? "Adresse trouvée dans l'offre" : 'Adresse prise dans tes contacts') : undefined
   const adresseManquante = !aDefaut && !EMAIL_VALIDE.test(a.trim())
-  const modeleObjet = modeleOu(parametres?.mail_objet, MODELE_OBJET)
-  const modeleCorps = modeleOu(parametres?.mail_corps, MODELE_CORPS)
+  const modeleObjet = offre.spontanee ? MODELE_SPONTANEE_OBJET : modeleOu(parametres?.mail_objet, MODELE_OBJET)
+  const modeleCorps = offre.spontanee ? MODELE_SPONTANEE_CORPS : modeleOu(parametres?.mail_corps, MODELE_CORPS)
   const modeleRelance = modeleOu(parametres?.mail_relance, MODELE_RELANCE)
   const relancesMax = Number.isInteger(parametres?.relances_max) ? parametres.relances_max : RELANCES_PAR_DEFAUT
-  const objet = saisie.objet ?? remplir(modeleObjet, offre, profil).slice(0, OBJET_MAX)
-  const corps = saisie.corps ?? remplir(modeleCorps, offre, profil)
+  const mailClaude = mailRecu ?? lettre?.mail
+  const objet = saisie.objet ?? mailClaude?.objet?.slice(0, OBJET_MAX) ?? remplir(modeleObjet, offre, profil).slice(0, OBJET_MAX)
+  const corps = saisie.corps ?? mailClaude?.corps ?? remplir(modeleCorps, offre, profil)
 
   const expediteur = profil?.expediteur
   const lettrePrete = lettre?.statut === 'prete' && Boolean(lettre.lettre?.trim())
@@ -138,6 +159,38 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const cvOrigineDispo = Boolean(profil?.cv_pdf)
   const cvChoisi = saisie.cv && (saisie.cv === 'adapte' ? cvAdapteDispo : cvOrigineDispo) ? saisie.cv : null
   const cv = cvChoisi ?? (cvAdapteDispo ? 'adapte' : cvOrigineDispo ? 'origine' : null)
+
+  const appliquerMail = (m) => {
+    setPropositionMail(null)
+    maj({ objet: m.objet.slice(0, OBJET_MAX), corps: m.corps })
+  }
+
+  const mail = useTache('mail', offre.id, async (fin) => {
+    const voulu = mailDemande.current
+    mailDemande.current = false
+    if (fin.statut !== 'ok') return
+    try {
+      const l = await api.fetchLettre(offre.id)
+      if (!l?.mail) return
+      setMailRecu(l.mail)
+      if (!voulu) return
+      const base = mailBase.current
+      if (base && courant.current.objet === base.objet && courant.current.corps === base.corps) appliquerMail(l.mail)
+      else setPropositionMail(l.mail)
+    } catch {
+      setErreur('Le mail est prêt mais impossible de le charger : recharge la page.')
+    }
+  })
+
+  const statutLettre = lettre?.statut
+  const rechargerMail = mail.recharger
+  useEffect(() => {
+    if (statutLettre === 'prete') rechargerMail()
+    else {
+      setMailRecu(null)
+      setPropositionMail(null)
+    }
+  }, [statutLettre, offre.id, rechargerMail])
 
   const version = lettre?.maj_le ? `?v=${encodeURIComponent(lettre.maj_le)}` : ''
   const urlLettre = `${fichiers.lettrePdf(offre.id)}${version}`
@@ -154,7 +207,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const afficherRappel = Boolean(candidature?.a_relancer) && !reponseHumaine && relancesFaites < relancesMax && !relance
 
   useEffect(() => {
-    courant.current = { offreId: offre.id, a, objet, corps, cv }
+    courant.current = { offreId: offre.id, a, objet, corps, cv, lettreMajLe: lettre?.maj_le }
   })
 
   const sauver = useCallback(() => {
@@ -258,9 +311,53 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
     }
   }
 
-  const demander = (e) => {
+  const demandeControle = { a: a.trim(), objet: objet.trim(), corps: corps.trim(), cv }
+  const controle = suiviControle.controle
+  const aJour = controleAJour(controle, demandeControle, lettre?.maj_le)
+  const blocages = aJour ? bloquants(controle) : []
+  const controleEchoue = aJour && controle.statut === 'erreur'
+  const aControler = !relance && !(aJour && controle.statut === 'ok' && blocages.length === 0)
+  const peutForcer = refus || (!relance && (blocages.length > 0 || controleEchoue || suiviControle.occupe))
+  const libelleForcer = blocages.length > 0 || refus ? 'Envoyer quand même' : 'Envoyer sans contrôle'
+
+  const demander = async (e) => {
     e.preventDefault()
-    if (!manques.length) setPhase('confirmation')
+    if (manques.length || suiviControle.occupe) return
+    setErreur('')
+    setRefus(false)
+    setForcer(false)
+    if (!aControler) {
+      setPhase('confirmation')
+      return
+    }
+    const clic = geste.current
+    if (await suiviControle.controler(demandeControle)) attente.current = clic
+  }
+
+  const etatControle = controle?.statut
+  const tacheControle = suiviControle.tache?.statut
+  useEffect(() => {
+    if (attente.current === null || suiviControle.occupe) return
+    const termine = etatControle === 'ok' || etatControle === 'erreur' || tacheControle === 'erreur'
+    if (!termine) return
+    const ouvrir = attente.current === geste.current && etatControle === 'ok' && aJour && blocages.length === 0
+    attente.current = null
+    if (ouvrir) setPhase('confirmation')
+  })
+
+  const forcerEnvoi = () => {
+    geste.current++
+    setErreur('')
+    setForcer(blocages.length > 0 || refus)
+    setPhase('confirmation')
+  }
+
+  const demanderMail = async () => {
+    setConfirmerMail(false)
+    mailDemande.current = true
+    mailBase.current = { objet, corps }
+    setPropositionMail(null)
+    if (!(await mail.lancer(() => api.demanderMail(offre.id)))) mailDemande.current = false
   }
 
   const envoyer = async () => {
@@ -273,10 +370,12 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
       const resultat = await api.envoyerCandidature(offre.id, {
         a: a.trim(),
         objet: objet.trim(),
-        corps,
+        corps: corps.trim(),
         cv,
         ...(relance && { relance: true }),
+        ...(forcer && { forcer: true }),
       })
+      setForcer(false)
       setSucces({ ...resultat, offreId: offre.id })
       setModeRelance(false)
       setBrouillon({ etat: 'repos' })
@@ -284,6 +383,8 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
       setPhase('repos')
       onEnvoye?.(resultat)
     } catch (e) {
+      if (e.status === 409 && e.message.startsWith('Contrôle')) setRefus(true)
+      setForcer(false)
       setErreur(e.message || "L'envoi a échoué. Réessayez dans un instant.")
       setPhase('repos')
     }
@@ -413,9 +514,34 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
               ))}
             </datalist>
 
-            <a className="envoi-panel__modeles" href="#/parametres">
-              Modifier les modèles
-            </a>
+            <div className="envoi-panel__outils">
+              {lettrePrete && !relance && (
+                <Button
+                  variant="tertiary"
+                  small
+                  icon="etincelle"
+                  disabled={mail.active}
+                  onClick={() => (saisie.objet !== undefined || saisie.corps !== undefined ? setConfirmerMail(true) : demanderMail())}
+                >
+                  Réécrire avec Claude
+                </Button>
+              )}
+              {propositionMail && (
+                <Button variant="tertiary" small onClick={() => appliquerMail(propositionMail)}>
+                  Utiliser le mail de Claude
+                </Button>
+              )}
+              <a className="envoi-panel__modeles" href="#/parametres">
+                Modifier les modèles
+              </a>
+            </div>
+            <EtatTache
+              tache={mail.tache}
+              erreur={mail.erreur}
+              libelle="Claude écrit le mail…"
+              onAnnuler={mail.annuler}
+              onReessayer={demanderMail}
+            />
             <Field label="Objet" required maxLength={OBJET_MAX} value={objet} onChange={modifier('objet')} />
             <Field
               label="Message"
@@ -471,6 +597,19 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
             </p>
           )}
 
+          {!relance && (
+            <ControlePanel
+              controle={controle}
+              aJour={aJour}
+              occupe={suiviControle.occupe}
+              erreur={suiviControle.erreur}
+              desactive={manques.length > 0}
+              tache={suiviControle.tache}
+              onAnnuler={suiviControle.annuler}
+              onControler={() => suiviControle.controler(demandeControle)}
+            />
+          )}
+
           <p className="envoi-panel__brouillon" aria-live="polite">
             {brouillon.etat === 'envoi' && 'Enregistrement…'}
             {brouillon.etat === 'ok' && `Brouillon enregistré à ${brouillon.heure}`}
@@ -481,12 +620,28 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
             type="submit"
             icon="envoyer"
             className={`envoi-panel__envoyer${enCours ? ' envoi-panel__envoyer--envoi' : ''}`}
-            disabled={manques.length > 0 || enCours}
+            disabled={manques.length > 0 || enCours || suiviControle.occupe}
           >
-            {enCours ? 'Envoi…' : libelleBouton}
+            {enCours ? 'Envoi…' : aControler ? 'Contrôler et envoyer' : libelleBouton}
           </Button>
+          {peutForcer && (
+            <Button variant="secondary" className="envoi-panel__envoyer" disabled={manques.length > 0 || enCours} onClick={forcerEnvoi}>
+              {libelleForcer}
+            </Button>
+          )}
         </form>
       </div>
+
+      {confirmerMail && (
+        <ConfirmDialog
+          title="Réécrire le mail ?"
+          text="Ton objet et ton message seront remplacés par le texte de Claude."
+          confirmLabel="Réécrire"
+          danger={false}
+          onCancel={() => setConfirmerMail(false)}
+          onConfirm={demanderMail}
+        />
+      )}
 
       {phase === 'confirmation' && (
         <ConfirmDialog
