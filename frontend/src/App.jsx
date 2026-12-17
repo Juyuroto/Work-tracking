@@ -10,11 +10,11 @@ import './styles/App.css'
 
 const ENTREES = [
   { route: 'offres', libelle: 'Offres', icone: 'offres', Page: OffresPage },
-  { route: 'entreprises', libelle: 'Entreprises', icone: 'entreprise', Page: EntreprisesPage },
+  { route: 'entreprises', libelle: 'Entreprises', court: 'Sociétés', icone: 'entreprise', Page: EntreprisesPage },
   { route: 'suivi', libelle: 'Suivi', icone: 'envoyer', Page: SuiviPage },
   { route: 'contacts', libelle: 'Contacts', icone: 'contacts', Page: ContactsPage },
-  { route: 'candidature', libelle: 'Candidature', icone: 'lettre', Page: CandidaturePage },
-  { route: 'parametres', libelle: 'Paramètres', icone: 'reglages', Page: ParametresPage },
+  { route: 'candidature', libelle: 'Candidature', court: 'Postuler', icone: 'lettre', Page: CandidaturePage },
+  { route: 'parametres', libelle: 'Paramètres', court: 'Réglages', icone: 'reglages', Page: ParametresPage },
 ]
 
 const lireRoute = () => {

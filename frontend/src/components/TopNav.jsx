@@ -56,7 +56,7 @@ export default function TopNav({ entrees, active, filtre, onFiltre }) {
         </form>
         <ActiviteClaude />
         <nav className="topnav__nav" aria-label="Navigation principale">
-          {entrees.map(({ route, libelle, icone }) => (
+          {entrees.map(({ route, libelle, court, icone }) => (
             <a
               key={route}
               className="topnav__link"
@@ -72,7 +72,14 @@ export default function TopNav({ entrees, active, filtre, onFiltre }) {
                   </span>
                 )}
               </span>
-              <span>{libelle}</span>
+              {court ? (
+                <>
+                  <span className="topnav__long">{libelle}</span>
+                  <span className="topnav__court">{court}</span>
+                </>
+              ) : (
+                <span>{libelle}</span>
+              )}
             </a>
           ))}
         </nav>

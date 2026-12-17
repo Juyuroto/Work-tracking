@@ -114,7 +114,17 @@
   text-align: center;
 }
 
+@media (min-width: 480px) {
+  .topnav__court {
+    display: none;
+  }
+}
+
 @media (max-width: 479px) {
+  .topnav__long {
+    display: none;
+  }
+
   .topnav__link {
     font-size: 0.65rem;
   }
