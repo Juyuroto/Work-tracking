@@ -29,7 +29,7 @@ trap 'kill "${pid:-}" 2>/dev/null || true; echec "Passe interrompue."' TERM INT
 recherche=$(curl -fsS -m 15 "$WT_URL/api/recherche" | jq -c '{domaine, type, lieux, mots_cles}') ||
   { echo "API injoignable sur $WT_URL" >&2; exit 1; }
 jq -e '.domaine | test("\\S")' >/dev/null <<<"$recherche" || echec "Aucun domaine renseigné dans l'app."
-connues=$(curl -fsS -m 30 "$WT_URL/api/offres" | jq -c '[.[:300][].url]') || echec "Lecture des offres impossible."
+connues=$(curl -fsS -m 30 "$WT_URL/api/offres" | jq -c '[.[:300][] | .url, (.autres_liens // [])[].url]') || echec "Lecture des offres impossible."
 
 FILTRE_PARAMETRES='{
   sources: ([(.sources // [
