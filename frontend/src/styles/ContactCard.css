@@ -59,7 +59,7 @@
   gap: var(--space-1);
   align-content: center;
   width: 100%;
-  height: calc(var(--control-height) + var(--space-3) * 2);
+  min-height: calc(var(--control-height) + var(--space-3) * 2);
   margin-top: auto;
   padding: var(--space-3);
   flex: none;
@@ -95,4 +95,9 @@
 
 .contact-card__bandeau--c7 {
   --bandeau: var(--avatar-7-bg);
+}
+
+.contact-card__offres {
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
 }

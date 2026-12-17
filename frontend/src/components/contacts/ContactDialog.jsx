@@ -7,7 +7,7 @@ import { api } from '../../services/api'
 import { estUrlWeb } from './liens'
 import '../../styles/ContactDialog.css'
 
-const VIDE = { nom: '', entreprise: '', poste: '', email: '', telephone: '', linkedin: '', notes: '' }
+const VIDE = { nom: '', entreprise: '', poste: '', email: '', telephone: '', linkedin: '', notes: '', dernier_echange_le: '', relance_le: '' }
 const FORMAT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function valider(valeurs) {
@@ -22,7 +22,9 @@ function valider(valeurs) {
 
 export default function ContactDialog({ contact, onClose, onSaved, onDeleted }) {
   const edition = Boolean(contact)
-  const [valeurs, setValeurs] = useState(() => (edition ? { ...VIDE, ...contact } : VIDE))
+  const [valeurs, setValeurs] = useState(() =>
+    edition ? Object.fromEntries(Object.keys(VIDE).map((k) => [k, contact[k] ?? ''])) : VIDE,
+  )
   const [erreurs, setErreurs] = useState({})
   const [erreurServeur, setErreurServeur] = useState('')
   const [envoi, setEnvoi] = useState(false)
@@ -42,6 +44,8 @@ export default function ContactDialog({ contact, onClose, onSaved, onDeleted }) 
     setErreurServeur('')
     if (Object.keys(trouvees).length) return
     const donnees = Object.fromEntries(Object.keys(VIDE).map((k) => [k, valeurs[k].trim()]))
+    donnees.dernier_echange_le ||= null
+    donnees.relance_le ||= null
     setEnvoi(true)
     try {
       const resultat = edition ? await api.updateContact(contact.id, donnees) : await api.createContact(donnees)
@@ -98,6 +102,8 @@ export default function ContactDialog({ contact, onClose, onSaved, onDeleted }) 
           <Field label="Téléphone" type="tel" autoComplete="off" {...champ('telephone')} />
           <Field label="Profil LinkedIn" type="url" hint="https://…" autoComplete="off" {...champ('linkedin')} />
           <Field label="Notes" as="textarea" rows={4} {...champ('notes')} />
+          <Field label="Dernier échange" type="date" {...champ('dernier_echange_le')} />
+          <Field label="Me le rappeler le" type="date" {...champ('relance_le')} />
         </form>
       </Dialog>
       {confirmation && (

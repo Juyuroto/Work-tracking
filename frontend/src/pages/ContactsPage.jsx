@@ -4,8 +4,12 @@ import Card from '../components/Card'
 import EmptyState from '../components/EmptyState'
 import ContactCard from '../components/contacts/ContactCard'
 import ContactDialog from '../components/contacts/ContactDialog'
+import ARecontacterCard from '../components/contacts/ARecontacterCard'
+import EvenementsCard from '../components/contacts/EvenementsCard'
+import MessageDialog from '../components/contacts/MessageDialog'
 import ReseauCard from '../components/contacts/ReseauCard'
 import { api } from '../services/api'
+import { ajouterJours, aRecontacter, aujourdhui, donneesContact, offresDeEntreprise } from '../utils/reseau'
 import '../styles/ContactsPage.css'
 
 const normaliser = (texte) =>
@@ -15,6 +19,7 @@ const trier = (liste) => [...liste].sort((a, b) => a.nom.localeCompare(b.nom, 'f
 
 export default function ContactsPage({ filtre = '' }) {
   const [contacts, setContacts] = useState([])
+  const [offres, setOffres] = useState([])
   const [etat, setEtat] = useState('chargement')
   const [erreur, setErreur] = useState('')
   const [entreprise, setEntreprise] = useState(null)
@@ -42,6 +47,15 @@ export default function ContactsPage({ filtre = '' }) {
     charger(controle.signal)
     return () => controle.abort()
   }, [charger])
+
+  useEffect(() => {
+    const controle = new AbortController()
+    api
+      .fetchOffres(controle.signal)
+      .then((liste) => setOffres(liste.filter((o) => o.statut !== 'ecartee')))
+      .catch(() => {})
+    return () => controle.abort()
+  }, [])
 
   const entreprises = useMemo(() => {
     const comptes = new Map()
@@ -74,6 +88,23 @@ export default function ContactsPage({ filtre = '' }) {
     setDialogue(null)
     requestAnimationFrame(() => titreRef.current?.focus())
   }
+
+  const majSuivi = async (contact, modifs) => {
+    try {
+      const maj = await api.updateContact(contact.id, donneesContact(contact, modifs))
+      setContacts((liste) => liste.map((c) => (c.id === maj.id ? maj : c)))
+    } catch (err) {
+      setMessage(err.message)
+    }
+  }
+
+  const fait = (c) => majSuivi(c, { dernier_echange_le: aujourdhui(), relance_le: null })
+  const plusTard = (c) => majSuivi(c, { relance_le: ajouterJours(aujourdhui(), 7) })
+  const recharger = useCallback(() => {
+    api.fetchContacts().then(setContacts).catch(() => {})
+  }, [])
+  const aRelancer = useMemo(() => aRecontacter(contacts, aujourdhui()), [contacts])
+  const contactMessage = dialogue?.messageId ? contacts.find((c) => c.id === dialogue.messageId) : null
 
   const ajouter = () => setDialogue({ contact: null })
 
@@ -111,7 +142,13 @@ export default function ContactsPage({ filtre = '' }) {
     centre = (
       <ul className="liste-reset contacts-page__grille" aria-label="Contacts">
         {visibles.map((contact) => (
-          <ContactCard key={contact.id} contact={contact} onModifier={(c) => setDialogue({ contact: c })} />
+          <ContactCard
+            key={contact.id}
+            contact={contact}
+            offres={offresDeEntreprise(contact.entreprise, offres)}
+            onModifier={(c) => setDialogue({ contact: c })}
+            onEcrire={(c) => setDialogue({ messageId: c.id })}
+          />
         ))}
       </ul>
     )
@@ -125,6 +162,7 @@ export default function ContactsPage({ filtre = '' }) {
       <p className="visually-hidden" role="status" aria-live="polite">
         {message}
       </p>
+      <div className="contacts-page__centre">{centre}</div>
       <aside className="contacts-page__reseau" aria-label="Mon réseau">
         <ReseauCard
           total={contacts.length}
@@ -133,9 +171,18 @@ export default function ContactsPage({ filtre = '' }) {
           onSelection={setEntreprise}
           onAjouter={ajouter}
         />
+        <ARecontacterCard
+          contacts={aRelancer}
+          onEcrire={(c) => setDialogue({ messageId: c.id })}
+          onFait={fait}
+          onPlusTard={plusTard}
+        />
+        <EvenementsCard />
       </aside>
-      <div className="contacts-page__centre">{centre}</div>
-      {dialogue && (
+      {contactMessage && (
+        <MessageDialog contact={contactMessage} offres={offres} onClose={() => setDialogue(null)} onFini={recharger} />
+      )}
+      {dialogue?.contact !== undefined && (
         <ContactDialog
           contact={dialogue.contact}
           onClose={() => setDialogue(null)}
