@@ -1,4 +1,3 @@
-import ipaddress
 import re
 from datetime import date, datetime
 from typing import Annotated, Any, Literal, Optional, Union
@@ -12,7 +11,7 @@ TypeOffre = Literal["stage", "alternance"]
 Teletravail = Literal["", "non", "partiel", "total"]
 Statut = Literal["nouvelle", "enregistree", "postulee", "entretien", "refusee", "acceptee", "ecartee", "reponse"]
 
-EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL = re.compile(r"^[^@\s?&#%,;<>]+@[^@\s?&#%,;<>]+\.[^@\s?&#%,;<>]+$")
 
 
 def texte(maximum: int, vide_ok: bool = True):
@@ -48,6 +47,29 @@ def normaliser_url(url: str) -> str:
 Url = Annotated[texte(2000, False), AfterValidator(verifier_url)]
 
 
+HOTES_PRIVES = (".local", ".localhost", ".internal", ".lan", ".home", ".home.arpa")
+
+
+def hote_public(valeur: str) -> bool:
+    try:
+        if len(valeur) > 2000:
+            return False
+        hote = (urlsplit(valeur).hostname or "").lower()
+    except ValueError:
+        return False
+    etiquettes = hote.split(".")
+    return (
+        len(etiquettes) >= 2 and all(etiquettes) and etiquettes[-1][0].isalpha()
+        and not hote.endswith(HOTES_PRIVES)
+    )
+
+
+def verifier_hote_public(valeur: str) -> str:
+    if not hote_public(valeur):
+        raise ValueError("l'adresse doit pointer vers un site public")
+    return valeur
+
+
 class OffreBase(BaseModel):
     url: Url
     titre: texte(300, False)
@@ -66,6 +88,7 @@ class OffreManuelle(OffreBase):
 
 
 class OffreAgent(OffreBase):
+    url: Annotated[Url, AfterValidator(verifier_hote_public)]
     email: texte(254) = ""
 
     @field_validator("email", mode="after")
@@ -312,16 +335,6 @@ class AgentFormulaireEntree(BaseModel):
         return valeur
 
 
-def verifier_hote_public(valeur: str) -> str:
-    hote = (urlsplit(valeur).hostname or "").lower()
-    try:
-        ipaddress.ip_address(hote)
-    except ValueError:
-        if "." in hote and not hote.endswith((".", ".local", ".localhost", ".internal")):
-            return valeur
-    raise ValueError("l'adresse doit pointer vers un site public")
-
-
 class DepuisLienEntree(BaseModel):
     url: Annotated[Url, AfterValidator(verifier_hote_public)]
 
@@ -360,7 +373,6 @@ class MessageEntree(BaseModel):
 
 
 LIEU = re.compile(r"^(?:\d{2}|2[AB]|97\d|\d{5})$")
-TAILLES = ("1-9", "10-49", "50-249", "250+")
 
 
 def verifier_lieu(valeur: str) -> str:
@@ -438,13 +450,13 @@ def tolerante(modele, nombre: int):
 
 def url_ou_vide(valeur):
     try:
-        return valeur.strip() if isinstance(valeur, str) and verifier_url(valeur.strip()) else ""
+        return valeur.strip() if isinstance(valeur, str) and len(valeur.strip()) <= 2000 and verifier_url(valeur.strip()) else ""
     except ValueError:
         return ""
 
 
 def email_ou_vide(valeur):
-    return valeur.strip() if isinstance(valeur, str) and EMAIL.match(valeur.strip()) else ""
+    return valeur.strip() if isinstance(valeur, str) and len(valeur.strip()) <= 254 and EMAIL.match(valeur.strip()) else ""
 
 
 def date_ou_none(valeur):

@@ -23,6 +23,8 @@ appliques = []
 
 
 def contexte(tache):
+    if tache["cible"] == "plante":
+        raise KeyError("boum")
     if tache["cible"] == "refus":
         raise HTTPException(status_code=422, detail="Contexte impossible")
     return {"cible": tache["cible"]}
@@ -107,6 +109,22 @@ for i in range(250):
     taches.demander("eco", f"x{i}")
     taches.annuler_tache(attendre("eco", f"x{i}")["id"])
 assert len([t for t in stockage.lire("taches.json") if t["statut"] not in taches.ACTIVES]) <= taches.FINIES_MAX
+
+taches.demander("eco", "plante")
+taches.demander("eco", "apres")
+assert taches.prendre()["contexte"] == {"cible": "apres"}
+assert attendre("eco", "plante")["erreur"] == "Préparation impossible"
+
+main.DERNIER_APPEL["taches"] = None
+taches.tache_toujours_active("inconnue", "x")
+assert main.DERNIER_APPEL["taches"] is not None
+
+taches.LONGUES = ("eco_long",)
+taches.declarer("eco_long", contexte, Eco, appliquer)
+taches.demander("eco_long", "l")
+taches.demander("eco", "courte")
+assert taches.prendre_demande_tache()["type"] == "eco"
+assert taches.prendre_demande_tache()["type"] == "eco_long"
 
 resultat = NoteResultat.model_validate({"notes": [
     {"offre_id": "a", "note": 4, "pourquoi": "x" * 5000, "points_forts": ["ok", 3], "blocages": []},

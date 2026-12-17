@@ -18,6 +18,7 @@ router = APIRouter()
 ACTIVES = ("demandee", "en_cours")
 DELAI_INTERROMPUE = timedelta(minutes=15)
 FINIES_MAX = 200
+LONGUES = ("note", "verification", "entreprises", "evenements", "entretien")
 MODELES_IA = {"verification": "haiku", "annonce": "haiku", "note": "sonnet"}
 
 types: dict = {}
@@ -132,7 +133,7 @@ def reserver(identifiant: str) -> Optional[str]:
 
 
 def prendre() -> Optional[dict]:
-    for tache in sorted((t for t in stockage.lire("taches.json") if t["statut"] == "demandee"), key=lambda t: t["demandee_le"]):
+    for tache in sorted((t for t in stockage.lire("taches.json") if t["statut"] == "demandee"), key=lambda t: (t["type"] in LONGUES, t["demandee_le"])):
         declaration = types.get(tache["type"])
         if declaration is None:
             terminer(tache["id"], "erreur", "Type de tâche inconnu")
@@ -141,6 +142,10 @@ def prendre() -> Optional[dict]:
             contexte = declaration["contexte"](tache)
         except HTTPException as e:
             terminer(tache["id"], "erreur", str(e.detail))
+            continue
+        except Exception:
+            journal.exception("Préparation en échec : %s", tache["type"])
+            terminer(tache["id"], "erreur", "Préparation impossible")
             continue
         jeton = reserver(tache["id"])
         if jeton:
@@ -201,6 +206,7 @@ def tache_active(identifiant: str, jeton: str) -> Optional[dict]:
 
 @router.get("/api/agent/tache/{identifiant}")
 def tache_toujours_active(identifiant: str, jeton: str = ""):
+    signaler("taches")
     actif = tache_active(identifiant, jeton) is not None
     if actif:
         def battement(taches):
