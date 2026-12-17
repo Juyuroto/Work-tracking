@@ -7,7 +7,7 @@
 - `corps` : 90 à 140 mots, texte brut, paragraphes séparés par une ligne vide :
   1. « Bonjour, » ;
   2. ce que le candidat cherche et pour quelle offre, avec les dates si la lettre les donne ;
-  3. deux phrases sur ce qu'il a déjà fait qui colle aux missions, tirées de la lettre, des compétences ou des projets ;
+  3. une ou deux phrases sur ce qu'il a déjà fait qui répond le mieux à une mission précise de l'offre ; la lettre donne déjà le détail, ne décris pas de nouveau toute son installation ;
   4. le CV et la lettre sont joints, et il est disponible pour en parler ;
   5. « Cordialement, » puis le nom.
 - Ne recopie pas une phrase entière de la lettre. Pas de superlatif, pas de « je me permets de ».
