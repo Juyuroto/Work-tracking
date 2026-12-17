@@ -24,11 +24,11 @@ Variables facultatives, dans un `.env` à côté de `docker-compose.yml` :
 
 Avec Gmail (`SMTP_HOST=smtp.gmail.com`), le backend lit aussi la boîte en IMAP (`imap.gmail.com`, lecture seule, même mot de passe d'application) toutes les 10 minutes par défaut. Il ne regarde que les réponses aux candidatures envoyées par l'app : même fil (Message-ID) ou même adresse que le destinataire. Une relance est proposée 7 jours après un envoi sans réponse, avec 2 relances maximum. Ces réglages, les sources de la veille, les sites exclus et les modèles de mail se modifient dans la page Paramètres (`parametres.json`).
 
-Mise à jour : `git pull && docker compose up -d --build`.
+Mise à jour : `git pull && docker compose up -d --build`, puis `systemctl restart stage-hunt-lettre stage-hunt-taches stage-hunt-formulaire stage-hunt-bot` pour les services installés.
 
 ## Données
 
-Elles sont dans le volume Docker `worktracking_data` (`offres.json`, `contacts.json`, `recherche.json`, `profil.json` pour le modèle de lettre et le texte du CV, `lettres.json` pour les lettres adaptées, `candidatures.json` pour les brouillons, les envois et les réponses reçues, `formulaires.json` et `formulaire-*.png` pour les formulaires des sites carrières et leurs captures, `cv.pdf` et `lettre.pdf` pour les documents d'origine).
+Elles sont dans le volume Docker `worktracking_data` (`offres.json`, `contacts.json`, `recherche.json`, `profil.json` pour le modèle de lettre et le texte du CV, `lettres.json` pour les lettres adaptées, `candidatures.json` pour les brouillons, les envois et les réponses reçues, `formulaires.json` et `formulaire-*.png` pour les formulaires des sites carrières et leurs captures, `taches.json` pour les petites tâches de Claude, `controles.json` pour les contrôles avant envoi, `entreprises.json` et `evenements.json` pour les entreprises et les forums trouvés, `cv.pdf` et `lettre.pdf` pour les documents d'origine).
 
 Sauvegarde :
 
@@ -38,12 +38,15 @@ docker run --rm -v worktracking_data:/data -v "$PWD":/backup alpine tar czf /bac
 
 ## Agent de veille
 
-L'agent (`agent/`) tourne sur la même machine que l'app, avec Claude Code connecté sous l'utilisateur `claude`. Il lit la recherche (domaine, type, lieux, mots-clés) saisie dans l'app, cherche les offres sur le web avec WebSearch et WebFetch seulement, puis les envoie à l'API (`/api/agent/passe`). Les doublons sont ignorés.
+L'agent (`agent/`) tourne sur la même machine que l'app, avec Claude Code connecté sous l'utilisateur `claude`. Il lit la recherche (domaine, type, lieux, mots-clés) saisie dans l'app, cherche les offres sur le web avec WebSearch et WebFetch seulement, puis les envoie à l'API (`/api/agent/passe`). Les doublons sont ignorés, et une offre déjà connue sous un autre lien est regroupée avec la première.
 
 - `poll.sh` : lancé toutes les 2 min par `stage-hunt-poll.timer`. Il lance une passe si « Lancer une recherche » a été cliqué, ou si la dernière passe date de plus que la fréquence choisie dans « Ma recherche » (8 h par défaut, « Jamais » = seulement à la demande).
 - `run.sh` : une passe. Pendant qu'elle tourne, il vérifie toutes les 10 s si « Annuler » a été cliqué dans l'app, et arrête alors Claude.
 - `CLAUDE.md` : les consignes de l'agent.
 - `lettre.sh` : tourne en continu via `stage-hunt-lettre.service`. Toutes les 3 s, il regarde si une lettre est demandée dans l'app, lance Claude sans aucun outil avec les consignes de `lettre.md` et renvoie le texte à l'API au fil de l'écriture (`/api/agent/lettre/...`). Une nouvelle demande pour la même offre arrête la rédaction en cours. Le modèle (Sonnet ou Opus) se choisit dans Paramètres ; `LETTRE_MODELE` du service sert de repli.
+- `taches.sh` : tourne en continu via `stage-hunt-taches.service`. Toutes les 3 s, il prend la prochaine petite tâche de l'app, lance Claude avec la consigne `taches/<type>.md` et le format de réponse `taches/<type>.json`, puis renvoie le résultat à l'API (`/api/agent/tache/...`). Types : `note`, `controle`, `mail` et `message` (aucun outil), `annonce` et `verification` (WebFetch), `entreprises`, `entretien` et `evenements` (WebSearch et WebFetch). `TACHE_DELAI_MAX` (600 s par défaut) limite la durée d'une tâche.
+
+Trois tâches partent toutes seules et se coupent dans Paramètres → Claude : noter les nouvelles offres, vérifier si elles sont encore ouvertes (tous les 3 jours), écrire le mail quand une lettre est prête. Elles consomment l'abonnement Claude du serveur comme les lettres.
 
 Prérequis : `claude`, `jq`, `curl`, `flock`, `timeout`, `mkfifo`, et le dépôt accessible en `/opt/worktracking`.
 
@@ -52,12 +55,16 @@ Installation (en root) :
 ```sh
 cp /opt/worktracking/agent/systemd/* /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now stage-hunt-poll.timer stage-hunt-lettre.service
+systemctl enable --now stage-hunt-poll.timer stage-hunt-lettre.service stage-hunt-taches.service
 ```
 
-Test d'une passe : `sudo -u claude /opt/worktracking/agent/run.sh`. Journal : `journalctl -u stage-hunt-poll` (veille) et `journalctl -u stage-hunt-lettre` (lettres).
+Test d'une passe : `sudo -u claude /opt/worktracking/agent/run.sh`. Journal : `journalctl -u stage-hunt-poll` (veille), `journalctl -u stage-hunt-lettre` (lettres) et `journalctl -u stage-hunt-taches` (petites tâches).
 
-Si `API_PORT` change, ajouter `Environment=WT_URL=http://127.0.0.1:<port>` à `stage-hunt-poll.service`, `stage-hunt-lettre.service`, `stage-hunt-formulaire.service` et `stage-hunt-bot.service`.
+Si `API_PORT` change, ajouter `Environment=WT_URL=http://127.0.0.1:<port>` à `stage-hunt-poll.service`, `stage-hunt-lettre.service`, `stage-hunt-taches.service`, `stage-hunt-formulaire.service` et `stage-hunt-bot.service`.
+
+## Entreprises
+
+La page Entreprises interroge l'annuaire public `recherche-entreprises.api.gouv.fr` (gratuit, sans clé) depuis le backend : le serveur doit pouvoir le joindre en HTTPS. L'annuaire ne donne ni site ni adresse mail : c'est Claude qui les cherche, pour les entreprises choisies.
 
 ## Formulaires des sites carrières
 

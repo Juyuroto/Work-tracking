@@ -20,10 +20,16 @@
 ## En bref
 
 - **Veille automatique** : Claude parcourt les sites d'emploi de ton choix toutes les quelques heures et dépose les nouvelles offres dans l'app.
+- **Offres notées** : chaque offre reçoit une note de 1 à 5 selon ton CV, avec ce qui colle et ce qui bloque. Les doublons sont regroupés et les offres expirées signalées. Tu peux aussi coller le lien d'une annonce.
+- **Candidatures spontanées** : l'app trouve des entreprises dans l'annuaire public, par secteur, lieu et taille, et Claude cherche leur site et leur adresse de contact.
 - **Lettre et CV sur mesure** : pour chaque offre, Claude réécrit ta lettre et ton CV directement sur tes PDF d'origine. Ton design est conservé.
 - **Envoi en un clic** : un mail prêt à partir depuis ton adresse, avec la lettre et le CV adaptés en pièces jointes.
+- **Contrôle avant envoi** : repères oubliés, mauvais nom d'entreprise, fautes : tout est relu avant de partir.
 - **Suivi des réponses** : l'app lit ta boîte Gmail en lecture seule, repère les réponses et te propose les relances.
-- **Contacts** : tes contacts en entreprise, à côté de tes offres.
+- **Entretiens** : date, lien, export vers ton agenda et fiche de préparation écrite par Claude.
+- **Réseau** : tes contacts reliés aux offres de leur entreprise, des rappels, des messages prêts à copier, et les forums et job datings à venir.
+- **Tableau de bord** : objectif de la semaine, taux de réponse, et ce qui marche le mieux.
+- **Après un oui** : les démarches à cocher (convention ou contrat) et le minimum légal de rémunération.
 - **Tout se règle dans l'app** : sources, sites exclus, relances, modèles de mail, modèle de Claude.
 
 ## Exemple : la semaine de Léa
