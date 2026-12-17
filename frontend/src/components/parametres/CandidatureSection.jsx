@@ -1,3 +1,4 @@
+import ChampDate from './ChampDate'
 import ChampNombre from './ChampNombre'
 import ModeleMail from './ModeleMail'
 import SectionParametres from './SectionParametres'
@@ -34,6 +35,20 @@ export default function CandidatureSection({ parametres, etat, sauver }) {
           min={0}
           max={5}
           onSave={enregistrer('relances_max')}
+        />
+        <ChampNombre
+          label="Objectif par semaine"
+          hint="Nombre de candidatures à envoyer chaque semaine."
+          valeur={parametres.objectif_semaine}
+          min={0}
+          max={50}
+          onSave={enregistrer('objectif_semaine')}
+        />
+        <ChampDate
+          label="Début visé"
+          hint="Date de début de stage ou d’alternance souhaitée."
+          valeur={parametres.debut_vise ?? ''}
+          onSave={enregistrer('debut_vise')}
         />
       </div>
       <div className="candidature__modeles">

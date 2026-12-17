@@ -28,7 +28,7 @@ export default function RemiseAZeroSection() {
       id="remise"
       titre="Remise à zéro"
       icone="poubelle"
-      description="Efface toutes les offres, les lettres et CV adaptés, les brouillons, l’historique des envois et les réponses. Ton CV, ta lettre d’origine, tes contacts, tes critères de recherche et ces réglages sont gardés."
+      description="Efface toutes les offres, les lettres et CV adaptés, les brouillons, l’historique des envois, les réponses, les entreprises et les événements trouvés. Ton CV, ta lettre d’origine, tes contacts, tes critères de recherche et ces réglages sont gardés."
       className="section-parametres--danger"
     >
       <div>

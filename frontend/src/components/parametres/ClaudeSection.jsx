@@ -1,4 +1,5 @@
 import Icon from '../Icon'
+import Interrupteur from './Interrupteur'
 import SectionParametres from './SectionParametres'
 import '../../styles/ClaudeSection.css'
 
@@ -7,13 +8,19 @@ const MODELES = [
   { valeur: 'opus', nom: 'Opus', description: 'Plus soigné, plus lent' },
 ]
 
+const OPTIONS = [
+  { cle: 'note_auto', libelle: 'Noter les offres' },
+  { cle: 'verification_auto', libelle: 'Vérifier les offres expirées' },
+  { cle: 'mail_claude', libelle: 'Mail écrit par Claude' },
+]
+
 export default function ClaudeSection({ parametres, etat, sauver }) {
   return (
     <SectionParametres
       id="claude"
       titre="Claude"
       icone="etincelle"
-      description="Le modèle qui écrit tes lettres de motivation."
+      description="Le modèle qui écrit tes lettres de motivation, et ce que Claude fait tout seul."
       etat={etat}
     >
       <fieldset className="claude__choix">
@@ -38,6 +45,17 @@ export default function ClaudeSection({ parametres, etat, sauver }) {
           ))}
         </div>
       </fieldset>
+      <div className="claude__options">
+        {OPTIONS.map(({ cle, libelle }) => (
+          <Interrupteur
+            key={cle}
+            actif={Boolean(parametres[cle])}
+            onChange={(valeur) => sauver('claude', { [cle]: valeur }).catch(() => {})}
+          >
+            {libelle}
+          </Interrupteur>
+        ))}
+      </div>
     </SectionParametres>
   )
 }
