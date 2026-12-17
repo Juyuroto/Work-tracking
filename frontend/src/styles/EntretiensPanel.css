@@ -41,7 +41,6 @@
 .entretien-carte__date {
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
-  text-transform: capitalize;
 }
 
 .entretien-carte__actions,
@@ -116,4 +115,8 @@
 
 .entretien-form__erreur {
   color: var(--color-danger);
+}
+
+.entretien-carte__date::first-letter {
+  text-transform: uppercase;
 }

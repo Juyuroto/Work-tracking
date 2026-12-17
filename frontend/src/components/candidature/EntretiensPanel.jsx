@@ -14,8 +14,8 @@ function dateLisible(iso) {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const jour = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
-  const minutes = d.getMinutes() ? ` ${String(d.getMinutes()).padStart(2, '0')}` : ''
-  return `${jour} à ${d.getHours()} h${minutes}`
+  const minutes = d.getMinutes() ? `\u00a0${String(d.getMinutes()).padStart(2, '0')}` : ''
+  return `${jour} à ${d.getHours()}\u00a0h${minutes}`
 }
 
 function Carte({ offreId, entretien, onModifier, onSupprimer, onChange }) {

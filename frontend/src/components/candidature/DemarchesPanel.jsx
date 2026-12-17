@@ -115,7 +115,7 @@ export default function DemarchesPanel({ offre, candidature, onCandidature }) {
         Après le oui
       </h2>
       <p className="texte-secondaire">
-        {faites.length} sur {liste.length} faites
+        {liste.filter(([cle]) => faites.includes(cle)).length} sur {liste.length} faites
       </p>
       <ul className="liste-reset demarches-panel__liste">
         {liste.map(([cle, libelle]) => (

@@ -59,7 +59,7 @@ function OffreResume({ offre, onChanger }) {
         <div className="candidature-offre__actions">
           {lienValide && (
             <Button variant="secondary" small href={offre.url} externe icon="externe">
-              Voir l'annonce
+              {offre.spontanee ? "Voir l'entreprise" : "Voir l'annonce"}
             </Button>
           )}
           <Button variant="tertiary" small onClick={onChanger}>
@@ -254,6 +254,17 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
     )
   }
 
+  const entretiensEnHaut = offre?.statut === 'entretien' || (candidature?.entretiens?.length ?? 0) > 0
+  const panneauEntretiens = offre && lettre && (
+    <EntretiensPanel
+      key={`entretiens-${offre.id}`}
+      offre={offre}
+      candidature={candidature}
+      envoyee={Boolean(lettre.envoyee_le)}
+      onChange={rechargerSuivi}
+    />
+  )
+
   let centre
   if (!offres.length) {
     centre = (
@@ -275,6 +286,10 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
         ) : (
           <ChoixOffre offres={offres} courante={offreId} filtre={filtre} onChoisir={choisir} />
         )}
+        {offrePresente && offre.statut === 'acceptee' && (
+          <DemarchesPanel key={`demarches-${offre.id}`} offre={offre} candidature={candidature} onCandidature={setCandidature} />
+        )}
+        {offrePresente && lettre && entretiensEnHaut && panneauEntretiens}
         {offrePresente && (
           <div className="candidature-page__atelier">
             <div className="candidature-page__lettre">
@@ -294,23 +309,12 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
             {lettre && (
               <aside className="candidature-page__envoi" aria-label="Envoi de la candidature">
                 <EnvoiPanel offre={offre} lettre={lettre} profil={profil} contacts={contacts} onEnvoye={recharger} />
-                <FormulairePanel key={offre.id} offre={offre} />
+                {!offre.spontanee && <FormulairePanel key={offre.id} offre={offre} />}
               </aside>
             )}
           </div>
         )}
-        {offrePresente && lettre && (
-          <EntretiensPanel
-            key={`entretiens-${offre.id}`}
-            offre={offre}
-            candidature={candidature}
-            envoyee={Boolean(lettre.envoyee_le)}
-            onChange={rechargerSuivi}
-          />
-        )}
-        {offrePresente && offre.statut === 'acceptee' && (
-          <DemarchesPanel key={`demarches-${offre.id}`} offre={offre} candidature={candidature} onCandidature={setCandidature} />
-        )}
+        {offrePresente && lettre && !entretiensEnHaut && panneauEntretiens}
       </>
     )
   }
