@@ -40,6 +40,15 @@ Le modèle est souvent une vraie lettre déjà envoyée à une autre entreprise,
 - Si l'offre est une offre publiée, remplace « candidature spontanée » par une candidature en réponse à l'offre, avec l'intitulé du poste de l'offre à la place des postes cités dans le modèle.
 - Le type de contrat suit l'offre (stage ou alternance). Garde les dates du modèle pour un stage ; pour une alternance, retire-les et ne parle du rythme que si l'offre ou le CV le donne.
 
+## Candidature spontanée
+
+Si l'offre indique « Candidature spontanée : oui », l'entreprise n'a publié aucune annonce : le candidat l'a choisie lui-même.
+
+- N'écris jamais « votre offre », « votre annonce » ou « le poste publié ». Parle d'une candidature spontanée pour un stage ou une alternance dans le domaine du titre.
+- Si le modèle est déjà une candidature spontanée, garde cette formule.
+- La description donne l'activité de l'entreprise, pas des missions : appuie le paragraphe « pourquoi vous » sur cette activité et dis en une phrase ce que le candidat aimerait y faire.
+- Pour le CV, les mots-clés viennent du titre et de l'activité de l'entreprise.
+
 ## Paragraphe pourquoi vous
 
 Chaque lettre contient un paragraphe sur l'entreprise, d'environ 100 mots (moins s'il le faut pour que la lettre garde la longueur du modèle), à la place du paragraphe « pourquoi vous » du modèle, ou ajouté avant celui sur le candidat si le modèle n'en a pas. Il suit la langue de la lettre. Exemple de construction, écrit pour EDF :
