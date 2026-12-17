@@ -923,6 +923,8 @@ def prendre_demande_lettre():
                 "modele_ia": modele_ia,
                 "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "teletravail", "description", "url", "notes", "spontanee")},
                 "competences": infos.get("competences", ""),
+                "disponibilite": infos.get("disponibilite", ""),
+                "duree": infos.get("duree", ""),
                 "projets": infos.get("projets", ""),
                 "lettre_modele": entree["lettre_modele"],
                 "cv_modele": "\n".join(f"B{n}: {t}" for n, t in enumerate(textes, 1)) if textes else entree["cv_modele"],

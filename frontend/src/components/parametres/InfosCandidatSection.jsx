@@ -93,7 +93,7 @@ export default function InfosCandidatSection({ parametres, etat, sauver }) {
       id="infos"
       titre="Mes infos de candidature"
       icone="contacts"
-      description="Claude s’en sert pour remplir les formulaires. Ton nom vient de ton profil, dans la page Candidature."
+      description="Claude s’en sert pour remplir les formulaires. Tes dates de stage (disponibilité et durée) sont aussi reprises dans la lettre, le mail et le CV adapté. Ton nom vient de ton profil, dans la page Candidature."
       etat={etat}
     >
       <div className="infos-candidat__grille">
@@ -124,7 +124,7 @@ export default function InfosCandidatSection({ parametres, etat, sauver }) {
           normaliser={normaliserDuree}
           label="Durée souhaitée"
           unite="mois"
-          hint="Entre 1 et 36 mois."
+          hint="Entre 1 et 36 mois. Avec la date de disponibilité, donne la période écrite dans ta lettre."
           placeholder="6"
         />
         <ChoixInfo cle="permis" label="Permis de conduire" options={OPTIONS_PERMIS} valeur={infos.permis} onSave={enregistrer} />

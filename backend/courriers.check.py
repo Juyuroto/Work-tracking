@@ -39,7 +39,9 @@ assert code(courriers.demander_mail, "inconnue") == 404
 jeton = "j1"
 stockage.modifier("lettres.json", lambda l: l.update(o1={"statut": "demandee", "jeton": jeton, "lettre": "", "cv": "", "lettre_modele": "m", "cv_modele": "c", "demandee_le": "2026-12-17T10:00:00+00:00", "maj_le": main.maintenant()}))
 
+stockage.modifier("parametres.json", lambda p: p["infos_candidat"].update(disponibilite="à partir de mars 2027", duree="4 mois"))
 demande = main.prendre_demande_lettre()
+assert demande["disponibilite"] == "à partir de mars 2027" and demande["duree"] == "4 mois"
 assert demande["offre"]["spontanee"] is True
 main.enregistrer_lettre_agent("o1", AgentLettreEntree(jeton=demande["jeton"], brut="=== LETTRE ===\nBonjour Acme, je candidate.\n=== CV ===\n# Camille Test", statut="prete"))
 assert attendre("mail", "o1")["statut"] == "demandee"
