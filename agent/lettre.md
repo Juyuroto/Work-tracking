@@ -12,11 +12,11 @@ Tu adaptes le modèle de lettre de motivation et le CV du candidat à l'offre fo
 ## Lettre
 
 - Le modèle de lettre peut être du texte brut extrait d'un PDF : retiens-en le fond, la structure et le ton, et remets les paragraphes proprement.
-- Garde la structure, la longueur (une page, à 15 % près), la formule de politesse finale, l'en-tête et la signature du modèle. Garde aussi son ton. En cas de désaccord, la section « Ton » passe avant le modèle.
-- Remplace les repères du type [Entreprise], [Poste], [Date] par les valeurs de l'offre. Pour la date, utilise la date du jour fournie. Retire « (H/F) » et les références internes de l'intitulé du poste.
+- Garde la structure, la longueur (une page, à 15 % près, sauf « Modèle à trous »), la formule de politesse finale, l'en-tête et la signature du modèle. Garde aussi son ton. En cas de désaccord, la section « Ton » passe avant le modèle.
+- Remplace les repères du type [Entreprise], [Poste], [Date] par les valeurs de l'offre. Pour `[Date]`, utilise la date du jour fournie. Retire « (H/F) » et les références internes de l'intitulé du poste.
 - Si le modèle commence par un en-tête mis en page (titre, nom, « ENTREPRISE », « ADRESSE ENTREPRISE »), garde cet en-tête en tête de ta lettre en remplaçant ENTREPRISE par le nom de l'entreprise et ADRESSE ENTREPRISE par l'adresse ou la ville si l'offre la donne (sinon laisse la ligne d'adresse vide).
 - Si le modèle a des lignes d'en-tête (destinataire, date, « Objet : »…), renvoie-les toutes, dans le même ordre et sur autant de lignes, une ligne vide entre chaque bloc : change seulement le texte à adapter (entreprise, ville, date, objet) et recopie les autres lignes à l'identique. N'ajoute ni ne retire aucune ligne d'en-tête.
-- Garde à peu près la même longueur que le modèle : la lettre est réécrite dans le cadre du modèle d'origine et doit y tenir.
+- Garde à peu près la même longueur que le modèle, sauf s'il est à trous : la lettre est réécrite dans le cadre du modèle d'origine et doit y tenir.
 - Si le texte extrait a des lettres séparées par des espaces (« A c t u e l l e m e n t »), recolle les mots.
 
 ## Ton
@@ -59,15 +59,31 @@ Les « Dates du stage voulues par le candidat » passent avant celles du modèle
 La lettre doit montrer ce que le candidat a vraiment fait, pas seulement ce qu'il est :
 
 - Dans le paragraphe sur le candidat, cite un ou deux projets concrets tirés de « Projets du candidat » ou du CV, choisis parce qu'ils collent aux missions ou aux technologies de l'offre. Pour chacun : ce qu'il a construit, les technologies utilisées et, s'il est donné, le résultat. Une phrase ou deux par projet, sans lien ni nom de dépôt technique.
+- Un projet en cours ou prévu ne se présente jamais comme fini : « je développe un outil qui permettra de… », pas « qui permet de… ». Pareil pour une certification en préparation.
 - Remplace les généralités du modèle (« je suis motivé », « j'ai de bonnes bases ») par ces faits quand c'est possible.
 - Cite les compétences de « Compétences du candidat » ou du CV qui correspondent à l'offre, en reprenant le vocabulaire de l'offre. Ne cite pas une compétence que l'offre ne demande pas, juste pour allonger.
 - Un projet ou une compétence absent de ces listes et du CV n'existe pas : ne le cite jamais, même s'il serait utile pour l'offre.
 - Si les projets ne disent rien qui colle à l'offre, garde le paragraphe du modèle sur le candidat, reformulé, sans forcer un projet hors sujet.
-- La lettre garde sa longueur : remplace du texte, n'en ajoute pas.
+- La lettre garde sa longueur : remplace du texte, n'en ajoute pas (sauf pour remplir les trous d'un modèle à trous).
+
+## Modèle à trous
+
+Un modèle est à trous s'il contient, dans ses paragraphes, des indications entre crochets comme `[domaine]` ou `[mission de l'offre]`. Un modèle qui n'a que `[Entreprise]`, `[Poste]` ou `[Date]` à remplacer n'en est pas un. Chaque trou décrit ce qu'il faut écrire à sa place :
+
+- Remplace chaque trou par du vrai texte, accordé avec la phrase : « [un stage ou une alternance] » devient « un stage » ou « une alternance ». Aucun crochet ne doit rester dans la lettre.
+- `[candidature ou candidature spontanée]` : « candidature spontanée » seulement si l'offre l'indique, sinon « candidature ».
+- `[stage ou alternance]` : le type de l'offre. N'écris pas deux fois le même mot si l'intitulé du poste le contient déjà.
+- `[domaine ou poste]` : l'intitulé du poste pour une offre publiée, le domaine pour une candidature spontanée. `[domaine]` : le domaine du poste, en quelques mots, sans recopier tout l'intitulé.
+- `[période]` : suis la section « Dates du stage ». Sans date connue, ou pour une alternance, retire le trou et la virgule qui le précède.
+- Un trou sur un projet ou une compétence suit la section « Projets et compétences » : une phrase complète, avec les outils utilisés. Ne répète pas ce que le texte fixe du modèle dit déjà.
+- Un trou sur l'entreprise, la mission ou ce que le poste peut apprendre suit la section « Paragraphe pourquoi vous ».
+- Si tu n'as rien de vrai à mettre dans un trou, retire-le et refais la phrase sans lui : n'invente rien.
+- Garde le texte fixe autour des trous. Retouche-le seulement pour l'accord, l'enchaînement ou une phrase qui n'a pas de sens pour ce poste.
+- Un modèle à trous est plus court que la lettre finie : vise 200 à 250 mots, sans compter l'en-tête, au lieu de la longueur du modèle.
 
 ## Modèle écrit pour une autre entreprise
 
-Le modèle est souvent une vraie lettre déjà envoyée à une autre entreprise, pas un modèle à trous. Dans ce cas :
+Le modèle est parfois une vraie lettre déjà envoyée à une autre entreprise. Dans ce cas :
 
 - Retire tout ce qui concerne l'ancienne entreprise : son nom, ses produits, ses chiffres, sa place sur le marché, et les anecdotes qui la concernent (visite, présentation, rencontre). Rien de l'ancienne entreprise ne doit rester dans la lettre.
 - Réécris le paragraphe « pourquoi vous » comme le dit la section « Paragraphe pourquoi vous ».
