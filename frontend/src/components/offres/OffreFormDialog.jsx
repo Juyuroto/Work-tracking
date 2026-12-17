@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import Button from '../Button'
 import Dialog from '../Dialog'
+import EtatTache from '../EtatTache'
 import Field from '../Field'
+import { api } from '../../services/api'
 import { LIBELLES_TELETRAVAIL } from '../../utils/format'
 
 const VIDE = { url: '', titre: '', entreprise: '', lieu: '', type: 'stage', teletravail: '', description: '' }
 
-export default function OffreFormDialog({ onClose, onSubmit }) {
+export default function OffreFormDialog({ onClose, onSubmit, lien }) {
+  const { tache, active, erreur: erreurLien, lancer, annuler } = lien
+  const visible = active || lien.lancee
+  const [adresse, setAdresse] = useState('')
   const [valeurs, setValeurs] = useState(VIDE)
   const [erreur, setErreur] = useState('')
   const [conflit, setConflit] = useState(false)
@@ -16,6 +21,14 @@ export default function OffreFormDialog({ onClose, onSubmit }) {
     value: valeurs[nom],
     onChange: (e) => setValeurs((v) => ({ ...v, [nom]: e.target.value })),
   })
+
+  const lire = async (e) => {
+    e.preventDefault()
+    const url = adresse.trim()
+    setValeurs((v) => ({ ...v, url }))
+    lien.onLancer()
+    await lancer(() => api.creerOffreDepuisLien(url))
+  }
 
   const envoyer = async (e) => {
     e.preventDefault()
@@ -46,8 +59,29 @@ export default function OffreFormDialog({ onClose, onSubmit }) {
         </>
       }
     >
+      <form className="offre-form" onSubmit={lire}>
+        <Field
+          label="Colle le lien de l'annonce"
+          type="url"
+          required
+          data-autofocus
+          disabled={active}
+          value={adresse}
+          onChange={(e) => setAdresse(e.target.value)}
+        />
+        <Button type="submit" variant="secondary" icon="etincelle" disabled={active || !adresse.trim()}>
+          Remplir avec Claude
+        </Button>
+        <EtatTache
+          tache={visible ? tache : null}
+          erreur={visible ? erreurLien : ''}
+          onAnnuler={annuler}
+          libelle="Claude lit l'annonce (10 à 60 s)…"
+        />
+      </form>
+      <p className="texte-secondaire offre-form__ou">Ou saisis l'offre à la main</p>
       <form id="offre-form" className="offre-form" onSubmit={envoyer}>
-        <Field label="Lien de l'annonce" type="url" required data-autofocus error={conflit ? erreur : undefined} {...champ('url')} />
+        <Field label="Lien de l'annonce" type="url" required error={conflit ? erreur : undefined} {...champ('url')} />
         <Field label="Titre" required maxLength={300} {...champ('titre')} />
         <Field label="Entreprise" required maxLength={200} {...champ('entreprise')} />
         <Field label="Lieu" maxLength={200} {...champ('lieu')} />

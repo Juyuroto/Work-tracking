@@ -3,6 +3,7 @@ import Avatar from '../Avatar'
 import Button from '../Button'
 import ConfirmDialog from '../ConfirmDialog'
 import Field from '../Field'
+import Icon from '../Icon'
 import { LIBELLES_STATUT, dateRelative, libelleTeletravail, libelleType, texteSuppression } from '../../utils/format'
 import '../../styles/OffreDetail.css'
 
@@ -38,6 +39,7 @@ export default function OffreDetail({ offre, enDialog, onStatut, onNotes, onSupp
     onSupprimer()
   }
 
+  const autresLiens = (offre.autres_liens ?? []).filter(({ url }) => /^https?:\/\//i.test(url))
   const lienValide = /^https?:\/\//i.test(offre.url)
 
   const meta = [offre.lieu, libelleType(offre.type), offre.teletravail && libelleTeletravail(offre.teletravail)]
@@ -69,10 +71,21 @@ export default function OffreDetail({ offre, enDialog, onStatut, onNotes, onSupp
         </div>
       </header>
 
+      {offre.expiree && (
+        <div className="offre-detail__expiree" role="status">
+          <span>Cette offre semble expirée{offre.expiree_raison && ` : ${offre.expiree_raison}`}</span>
+          {offre.statut !== 'ecartee' && (
+            <Button variant="secondary" small onClick={() => onStatut('ecartee')}>
+              Écarter
+            </Button>
+          )}
+        </div>
+      )}
+
       <div className="offre-detail__actions">
         {lienValide && (
           <Button href={offre.url} externe icon="externe">
-            Voir l'annonce
+            {offre.spontanee ? "Voir l'entreprise" : "Voir l'annonce"}
           </Button>
         )}
         <Button href={`#/candidature/${offre.id}`} icon="lettre">
@@ -92,6 +105,58 @@ export default function OffreDetail({ offre, enDialog, onStatut, onNotes, onSupp
           ))}
         </Field>
       </div>
+
+      {autresLiens.length > 0 && (
+        <p className="offre-detail__autres texte-secondaire">
+          Aussi sur :{' '}
+          {autresLiens.map(({ url, source }, i) => (
+            <span key={url}>
+              {i > 0 && ', '}
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                {source || url}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+
+      {offre.note && (
+        <section className="offre-detail__pour-toi" aria-labelledby={`pour-toi-${offre.id}`}>
+          <h3 id={`pour-toi-${offre.id}`}>Pour toi</h3>
+          <p className="offre-detail__note">
+            <span className="badge badge--accent">
+              <Icon name="etoile" size="sm" />
+              <span aria-hidden="true">{offre.note}/5</span>
+              <span className="visually-hidden">Correspond à ton profil : {offre.note} sur 5</span>
+            </span>
+            {offre.note_pourquoi}
+          </p>
+          {((offre.note_points_forts ?? []).length > 0 || (offre.note_blocages ?? []).length > 0) && (
+            <div className="offre-detail__listes">
+              {(offre.note_points_forts ?? []).length > 0 && (
+                <ul className="liste-reset offre-detail__points offre-detail__points--forts" aria-label="Points forts">
+                  {(offre.note_points_forts ?? []).map((texte) => (
+                    <li key={texte}>
+                      <Icon name="coche" size="sm" />
+                      {texte}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {(offre.note_blocages ?? []).length > 0 && (
+                <ul className="liste-reset offre-detail__points offre-detail__points--blocages" aria-label="Blocages">
+                  {(offre.note_blocages ?? []).map((texte) => (
+                    <li key={texte}>
+                      <Icon name="croix" size="sm" />
+                      {texte}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby={`description-${offre.id}`}>
         <h3 id={`description-${offre.id}`}>Description</h3>

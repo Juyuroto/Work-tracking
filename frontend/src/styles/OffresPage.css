@@ -113,3 +113,35 @@
     overflow: visible;
   }
 }
+
+.offres-page__outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.offres-page__tri,
+.offres-page__masquer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-small);
+  color: var(--color-text-secondary);
+}
+
+.offres-page__tri .field__control {
+  width: auto;
+  min-height: var(--control-height-small);
+  padding-block: var(--space-1);
+  font-size: var(--font-size-base);
+}
+
+.offres-page__masquer input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.offres-page__renoter {
+  margin-left: auto;
+}

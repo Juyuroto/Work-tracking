@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../services/api'
 import { LIBELLES_STATUT, passeEnCours } from '../utils/format'
+import { ecrireTri, lireTri, trierOffres } from '../utils/offres'
+import useTache from '../utils/useTache'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import Dialog from '../components/Dialog'
@@ -39,7 +41,7 @@ const VIDES = {
 const normaliser = (texte) =>
   (texte ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-const dateOffre = (offre) => offre.publiee_le || offre.trouvee_le
+const TYPES_NOTATION = ['note', 'verification']
 
 const PANNEAU = '(min-width: 1280px)'
 
@@ -64,14 +66,31 @@ export default function OffresPage({ filtre = '' }) {
   const [ajout, setAjout] = useState(false)
   const [lancement, setLancement] = useState(false)
   const [alerte, setAlerte] = useState('')
+  const [tri, setTri] = useState(lireTri)
+  const [masquerExpirees, setMasquerExpirees] = useState(false)
+  const [notation, setNotation] = useState(false)
+  const [renotation, setRenotation] = useState(false)
+  const [lectureLancee, setLectureLancee] = useState(false)
   const panneau = usePanneau()
   const enVol = useRef(0)
+  const notationVue = useRef(false)
   const version = useRef(0)
 
   const charger = useCallback(async (signal, sansEcraser = false) => {
     const depart = version.current
     try {
-      const [listeOffres, laRecherche] = await Promise.all([api.fetchOffres(signal), api.fetchRecherche(signal)])
+      const [listeOffres, laRecherche, activite] = await Promise.all([
+        api.fetchOffres(signal),
+        api.fetchRecherche(signal),
+        api.fetchActivite(signal).catch(() => null),
+      ])
+      const enNotation = Boolean(activite?.taches?.some((t) => TYPES_NOTATION.includes(t.type)))
+      setNotation(enNotation)
+      if (enNotation) notationVue.current = true
+      else if (notationVue.current) {
+        notationVue.current = false
+        setRenotation(false)
+      }
       if (sansEcraser && (enVol.current || version.current !== depart)) return
       setOffres(listeOffres)
       setRecherche(laRecherche)
@@ -87,7 +106,13 @@ export default function OffresPage({ filtre = '' }) {
     return () => controle.abort()
   }, [charger])
 
-  const actif = Boolean(recherche?.demande_en_attente || passeEnCours(recherche))
+  useEffect(() => {
+    if (!renotation) return undefined
+    const minuteur = setTimeout(() => setRenotation(false), 10 * 60_000)
+    return () => clearTimeout(minuteur)
+  }, [renotation])
+
+  const actif = Boolean(recherche?.demande_en_attente || passeEnCours(recherche) || notation || renotation)
   useEffect(() => {
     if (!actif) return undefined
     const controle = new AbortController()
@@ -165,6 +190,39 @@ export default function OffresPage({ filtre = '' }) {
     }
   }
 
+  const apresLecture = async (tache) => {
+    if (tache.statut !== 'ok' || !tache.resultat?.offre_id) return
+    await charger()
+    setOnglet('enregistree')
+    setSelectionId(tache.resultat.offre_id)
+    setAjout(false)
+    setLectureLancee(false)
+    setMessage('Offre ajoutée.')
+  }
+
+  const fermerAjout = () => {
+    setAjout(false)
+    if (!lien.active) setLectureLancee(false)
+  }
+
+  const lien = useTache('annonce', '', apresLecture)
+
+  const choisirTri = (valeur) => {
+    setTri(valeur)
+    ecrireTri(valeur)
+  }
+
+  const renoter = async () => {
+    try {
+      const { a_noter: nombre } = await api.noterOffres()
+      notationVue.current = false
+      setRenotation(nombre > 0)
+      setMessage(nombre === 0 ? 'Rien à noter.' : nombre > 1 ? `${nombre} offres à noter.` : `${nombre} offre à noter.`)
+    } catch (e) {
+      setMessage(e.message)
+    }
+  }
+
   const ajouter = async (data) => {
     const creee = await api.createOffre(data)
     setOffres((liste) => [creee, ...liste])
@@ -189,12 +247,14 @@ export default function OffresPage({ filtre = '' }) {
     return total
   }, [apresFiltre])
 
-  const visibles = useMemo(
-    () =>
-      apresFiltre
-        .filter((o) => onglet === 'toutes' || o.statut === onglet)
-        .sort((a, b) => dateOffre(b).localeCompare(dateOffre(a))),
+  const dansOnglet = useMemo(
+    () => apresFiltre.filter((o) => onglet === 'toutes' || o.statut === onglet),
     [apresFiltre, onglet],
+  )
+  const aDesExpirees = dansOnglet.some((o) => o.expiree)
+  const visibles = useMemo(
+    () => trierOffres(dansOnglet, tri, masquerExpirees),
+    [dansOnglet, tri, masquerExpirees],
   )
 
   const selection = offres?.find((o) => o.id === selectionId) ?? null
@@ -292,6 +352,29 @@ export default function OffresPage({ filtre = '' }) {
           </Button>
         </div>
 
+        <div className="offres-page__outils">
+          <label className="offres-page__tri">
+            Trier par
+            <select
+              className="field__control field__control--select"
+              value={tri}
+              onChange={(e) => choisirTri(e.target.value)}
+            >
+              <option value="date">Date</option>
+              <option value="correspondance">Correspondance</option>
+            </select>
+          </label>
+          {aDesExpirees && (
+            <label className="offres-page__masquer">
+              <input type="checkbox" checked={masquerExpirees} onChange={(e) => setMasquerExpirees(e.target.checked)} />
+              Masquer les expirées
+            </label>
+          )}
+          <Button variant="tertiary" small icon="etincelle" className="offres-page__renoter" onClick={renoter}>
+            Renoter
+          </Button>
+        </div>
+
         <div className="offres-page__corps">
           <Card as="div" sansMarge className="offres-page__carte-liste">
             {liste}
@@ -313,7 +396,13 @@ export default function OffresPage({ filtre = '' }) {
           {detail(true)}
         </Dialog>
       )}
-      {ajout && <OffreFormDialog onClose={() => setAjout(false)} onSubmit={ajouter} />}
+      {ajout && (
+        <OffreFormDialog
+          onClose={fermerAjout}
+          onSubmit={ajouter}
+          lien={{ ...lien, lancee: lectureLancee, onLancer: () => setLectureLancee(true) }}
+        />
+      )}
     </div>
   )
 }

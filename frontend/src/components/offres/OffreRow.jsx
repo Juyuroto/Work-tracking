@@ -1,5 +1,6 @@
 import Avatar from '../Avatar'
 import Button from '../Button'
+import Icon from '../Icon'
 import { dateRelative, libelleTeletravail, libelleType } from '../../utils/format'
 import '../../styles/OffreRow.css'
 
@@ -20,11 +21,22 @@ export default function OffreRow({ offre, selectionnee, onSelect, onStatut }) {
       >
         <Avatar nom={offre.entreprise} forme="carre" />
         <span className="offre-row__texte">
-          <span className="offre-row__titre">{offre.titre}</span>
+          <span className="offre-row__titre">
+            {offre.titre}
+            {offre.note && (
+              <span className="offre-row__note badge badge--accent">
+                <Icon name="etoile" size="sm" />
+                <span aria-hidden="true">{offre.note}/5</span>
+                <span className="visually-hidden">Correspond à ton profil : {offre.note} sur 5</span>
+              </span>
+            )}
+          </span>
           <span className="offre-row__ligne">{offre.entreprise}</span>
           <span className="offre-row__ligne texte-secondaire">{details}</span>
           <span className="offre-row__ligne offre-row__age texte-secondaire">
             {offre.statut === 'nouvelle' && <span className="badge badge--succes">Nouvelle</span>}
+            {offre.spontanee && <span className="badge">Spontanée</span>}
+            {offre.expiree && <span className="badge badge--alerte">Expirée</span>}
             {age}
           </span>
         </span>
