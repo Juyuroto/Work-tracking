@@ -553,3 +553,11 @@
 .envoi-panel__outils .envoi-panel__modeles {
   align-self: auto;
 }
+
+.envoi-panel__brouillon:empty {
+  display: none;
+}
+
+.envoi-panel__succes:focus {
+  outline: none;
+}

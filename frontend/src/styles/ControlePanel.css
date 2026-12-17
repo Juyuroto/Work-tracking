@@ -59,3 +59,12 @@
   border-left: 3px solid var(--color-divider);
   color: var(--color-text-secondary);
 }
+
+.badge.controle-panel__bloquant {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+
+.controle-panel__live:empty {
+  display: none;
+}

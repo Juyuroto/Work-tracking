@@ -3,13 +3,13 @@ import Button from '../Button'
 import EtatTache from '../EtatTache'
 import Icon from '../Icon'
 import { api } from '../../services/api'
+import { problemesAffiches } from '../../utils/controle'
 import useTache from '../../utils/useTache'
 import '../../styles/ControlePanel.css'
 
 const OU = { lettre: 'Lettre', cv: 'CV', mail: 'Mail' }
 
-export const bloquants = (controle) =>
-  [...(controle?.automatiques ?? []), ...(controle?.problemes ?? [])].filter((p) => p.gravite === 'bloquant')
+export const bloquants = (controle) => problemesAffiches(controle).filter((p) => p.gravite === 'bloquant')
 
 export const controleAJour = (controle, courant, lettreMajLe) => {
   const pour = controle?.pour
@@ -71,7 +71,7 @@ function Probleme({ probleme }) {
   return (
     <li className="controle-panel__probleme">
       <p className="controle-panel__entete">
-        <span className={`badge ${bloquant ? 'badge--fort' : 'badge--alerte'}`}>{bloquant ? 'Bloquant' : 'À vérifier'}</span>
+        <span className={`badge ${bloquant ? 'controle-panel__bloquant' : 'badge--alerte'}`}>{bloquant ? 'Bloquant' : 'À vérifier'}</span>
         <strong>{OU[probleme.ou] ?? probleme.ou}</strong>
       </p>
       {probleme.extrait && <blockquote className="controle-panel__extrait">{probleme.extrait}</blockquote>}
@@ -86,7 +86,7 @@ function Probleme({ probleme }) {
 }
 
 export default function ControlePanel({ controle, aJour, occupe, tache, erreur, desactive, onControler, onAnnuler }) {
-  const problemes = [...(controle?.automatiques ?? []), ...(controle?.problemes ?? [])].sort(
+  const problemes = problemesAffiches(controle).sort(
     (x, y) => Number(y.gravite === 'bloquant') - Number(x.gravite === 'bloquant'),
   )
   const termine = controle?.statut === 'ok'
@@ -103,7 +103,7 @@ export default function ControlePanel({ controle, aJour, occupe, tache, erreur, 
         </Button>
       </div>
 
-      <div aria-live="polite">
+      <div aria-live="polite" className="controle-panel__live">
         <EtatTache tache={tache} erreur={erreur} libelle="Claude relit ta candidature…" onAnnuler={onAnnuler} onReessayer={onControler} />
         {!occupe && termine && !aJour && (
           <p className="controle-panel__perime">À refaire : tu as modifié la candidature depuis.</p>

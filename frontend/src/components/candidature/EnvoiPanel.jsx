@@ -10,6 +10,7 @@ import { api, fichiers } from '../../services/api'
 import { dateRelative } from '../../utils/format'
 import { MODELE_SPONTANEE_CORPS, MODELE_SPONTANEE_OBJET, remplirOffre } from '../../utils/modeles'
 import useTache from '../../utils/useTache'
+import { problemesAffiches } from '../../utils/controle'
 import ControlePanel, { bloquants, controleAJour, useControle } from './ControlePanel'
 import Historique from './Historique'
 import Reponses from './Reponses'
@@ -30,7 +31,7 @@ function dateHeure(iso) {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
   const jour = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-  const heure = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
+  const heure = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', '\u00a0h\u00a0')
   return `le ${jour} à ${heure}`
 }
 
@@ -112,6 +113,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
   const [forcer, setForcer] = useState(false)
   const suiviControle = useControle(offre.id)
   const geste = useRef(0)
+  const succesRef = useRef(null)
   const mailDemande = useRef(false)
   const mailBase = useRef(null)
   const attente = useRef(null)
@@ -392,6 +394,27 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
 
   const ouvrir = (titre, url) => setApercu({ titre, url })
   const succesVisible = succes?.offreId === offre.id ? succes : null
+  const envoyeeLe = succesVisible?.envoyee_le
+
+  useEffect(() => {
+    const el = succesRef.current
+    if (!envoyeeLe || !el) return
+    const reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'center' })
+    el.focus({ preventScroll: true })
+  }, [envoyeeLe])
+
+  const nbPoints = problemesAffiches(controle).length
+  const ligneControle =
+    relance
+      ? null
+      : !(aJour && controle?.statut === 'ok')
+        ? 'Non contrôlée'
+        : forcer && blocages.length > 0
+          ? `${blocages.length} point${blocages.length > 1 ? 's bloquants ignorés' : ' bloquant ignoré'}`
+          : nbPoints === 0
+          ? 'Rien à signaler'
+          : `${nbPoints} point${nbPoints > 1 ? 's' : ''} à vérifier`
 
   return (
     <Card sansMarge className="envoi-panel" aria-labelledby="envoi-panel-titre">
@@ -435,7 +458,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
             </p>
           )}
           {succesVisible && (
-            <div className="envoi-panel__succes" role="status">
+            <div className="envoi-panel__succes" role="status" tabIndex={-1} ref={succesRef}>
               <Coche />
               <div>
                 <p className="envoi-panel__succes-titre">
@@ -497,10 +520,10 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
                 <Icon name="croix" size="sm" />
                 <div>
                   <p className="envoi-panel__sans-adresse-titre">Aucune adresse mail dans cette offre.</p>
-                  <p>Postule depuis l'annonce ou saisis une adresse toi-même.</p>
+                  <p>{offre.spontanee ? 'Saisis une adresse toi-même.' : "Postule depuis l'annonce ou saisis une adresse toi-même."}</p>
                   {offre.url && (
                     <a className="envoi-panel__sans-adresse-lien" href={offre.url} target="_blank" rel="noopener noreferrer">
-                      Voir l'annonce
+                      {offre.spontanee ? "Voir l'entreprise" : "Voir l'annonce"}
                     </a>
                   )}
                 </div>
@@ -597,7 +620,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
             </p>
           )}
 
-          {!relance && (
+          {!relance && !(succesVisible && aJour) && (
             <ControlePanel
               controle={controle}
               aJour={aJour}
@@ -661,6 +684,11 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
               <span className="envoi-panel__recap">
                 <strong>Pièces jointes</strong> {nomLettre} ; {nomCv}
               </span>
+              {ligneControle && (
+                <span className="envoi-panel__recap">
+                  <strong>Contrôle</strong> {ligneControle}
+                </span>
+              )}
               {dejaEnvoyee && (
                 <span className="envoi-panel__recap">Cette candidature a déjà été envoyée.</span>
               )}
