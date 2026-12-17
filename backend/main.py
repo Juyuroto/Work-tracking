@@ -23,6 +23,7 @@ import boite
 import controles
 import courriers
 import documents
+from controles import chemin_cv, chemin_pdf, lire_modele_cv, modele_cv_perime, pdf_cv_choisi, pdf_cv_offre, pdf_lettre_offre
 import entreprises
 import entretiens
 import evenements
@@ -34,15 +35,21 @@ import taches
 from commun import (
     DERNIER_APPEL,
     ajouter_evenement,
+    ajouter_lien,
     candidature_vide,
     entree_modifiable,
     lire_candidature,
     lire_date,
     maintenant,
     nouvelle_offre,
+    prochain_entretien,
+    est_a_relancer,
+    reponse_humaine,
     signaler,
     trouver,
+    trouver_doublon,
     trouver_offre,
+    url_connue,
 )
 from modeles import (
     AgentFormulaireEntree,
@@ -51,6 +58,7 @@ from modeles import (
     ChampsFormulaireEntree,
     CompteEntree,
     ContactEntree,
+    DemarchesEntree,
     EnvoiEntree,
     GithubEntree,
     LettreEntree,
@@ -63,7 +71,6 @@ from modeles import (
     PasseEntree,
     RechercheEntree,
     normaliser_domaine,
-    normaliser_url,
 )
 
 @asynccontextmanager
@@ -81,9 +88,26 @@ for module in (taches, offres_claude, entreprises, evenements, controles, entret
     app.include_router(module.router)
 
 
+def hote_de(valeur: str) -> str:
+    try:
+        return (urlsplit(valeur if "//" in valeur else f"//{valeur}").hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def origine_etrangere(origine: Optional[str], hote: str) -> bool:
+    if origine is None:
+        return False
+    return not hote_de(origine) or hote_de(origine) != hote_de(hote)
+
+
 @app.middleware("http")
 async def refuser_inter_sites(request: Request, appel):
-    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+    modifie = request.method not in ("GET", "HEAD", "OPTIONS")
+    if modifie and (
+        request.headers.get("sec-fetch-site") in ("cross-site", "same-site")
+        or origine_etrangere(request.headers.get("origin"), request.headers.get("host", ""))
+    ):
         return JSONResponse(status_code=403, content={"detail": "Requête refusée"})
     return await appel(request)
 
@@ -105,8 +129,7 @@ def lister_offres():
 @app.post("/api/offres", status_code=201)
 def ajouter_offre(entree: OffreManuelle):
     def action(offres):
-        cle = normaliser_url(entree.url)
-        if any(normaliser_url(o["url"]) == cle for o in offres):
+        if url_connue(offres, entree.url):
             raise HTTPException(status_code=409, detail="Une offre avec cette URL existe déjà")
         offre = nouvelle_offre(entree, entree.statut)
         offres.append(offre)
@@ -365,19 +388,22 @@ def lire_annulation():
 @app.post("/api/agent/passe")
 def enregistrer_passe(entree: PasseEntree):
     ajoutees = 0
+    regroupees = 0
 
     def action_offres(offres):
-        nonlocal ajoutees
-        connues = {normaliser_url(o["url"]) for o in offres}
+        nonlocal ajoutees, regroupees
         for brute in entree.offres:
             try:
                 offre = OffreAgent.model_validate(brute)
             except ValidationError:
                 continue
-            cle = normaliser_url(offre.url)
-            if cle in connues:
+            if url_connue(offres, offre.url):
                 continue
-            connues.add(cle)
+            doublon = trouver_doublon(offres, offre.model_dump())
+            if doublon is not None:
+                ajouter_lien(doublon, offre.url, offre.source)
+                regroupees += 1
+                continue
             offres.append(nouvelle_offre(offre, "nouvelle"))
             ajoutees += 1
 
@@ -392,22 +418,13 @@ def enregistrer_passe(entree: PasseEntree):
 
     stockage.modifier("offres.json", action_offres)
     stockage.modifier("recherche.json", action_recherche)
-    return {"ajoutees": ajoutees, "ignorees": len(entree.offres) - ajoutees}
-
-
-def reponse_humaine(candidature: dict) -> bool:
-    return any(not r["automatique"] for r in candidature["reponses"])
-
-
-def est_a_relancer(candidature: dict) -> bool:
-    echeance = lire_date(candidature["relance_le"])
-    return any(e.get("canal") != "formulaire" for e in candidature["envois"]) and echeance is not None and echeance <= datetime.now(timezone.utc) and not reponse_humaine(candidature)
+    return {"ajoutees": ajoutees, "ignorees": len(entree.offres) - ajoutees - regroupees, "regroupees": regroupees}
 
 
 def calculer_etape(statut: str, candidature: dict, lettre: dict, formulaire: dict) -> str:
     if statut in ("acceptee", "refusee", "ecartee"):
         return "terminee"
-    if statut == "entretien":
+    if statut == "entretien" or prochain_entretien(candidature):
         return "entretien"
     if reponse_humaine(candidature):
         return "reponse"
@@ -426,7 +443,7 @@ def vue_candidature(identifiant: str, offre: dict, candidature: dict, lettre: di
         "reponses": candidature["reponses"],
         "evenements": candidature["evenements"],
         "relance_le": candidature["relance_le"],
-        "entretiens": candidature["entretiens"],
+        "entretiens": sorted(candidature["entretiens"], key=lambda e: lire_date(e["le"]) or datetime.max.replace(tzinfo=timezone.utc)),
         "demarches": candidature["demarches"],
         "a_relancer": est_a_relancer(candidature),
         "reponses_non_lues": sum(1 for r in candidature["reponses"] if not r["automatique"] and not r["vue"]),
@@ -475,6 +492,17 @@ def marquer_reponses_vues(identifiant: str):
     return candidature_de(identifiant)
 
 
+@app.put("/api/offres/{identifiant}/demarches")
+def enregistrer_demarches(identifiant: str, entree: DemarchesEntree):
+    trouver_offre(identifiant)
+
+    def action(donnees):
+        entree_modifiable(donnees, identifiant)["demarches"] = list(dict.fromkeys(entree.faites))
+
+    stockage.modifier("candidatures.json", action)
+    return candidature_de(identifiant)
+
+
 @app.get("/api/candidatures")
 def lister_candidatures():
     boite.migrer_anciens_envois()
@@ -491,6 +519,7 @@ def lister_candidatures():
         if not (
             lettre.get("statut") == "prete" or candidature["brouillon"] or candidature["envois"]
             or formulaire.get("statut") not in (None, "annule")
+            or offre["statut"] in ("entretien", "acceptee") or candidature["entretiens"]
         ):
             continue
         vue = vue_candidature(identifiant, offre, candidature, lettre, formulaire)
@@ -498,8 +527,9 @@ def lister_candidatures():
         derniere = candidature["reponses"][-1] if candidature["reponses"] else None
         brouillon_maj = (candidature["brouillon"] or {}).get("maj_le")
         dates = [brouillon_maj, lettre.get("maj_le"), formulaire.get("maj_le"), *(e["le"] for e in candidature["evenements"])]
+        prochain = prochain_entretien(candidature)
         resultat.append({
-            "offre": {c: offre.get(c, "") for c in ("id", "titre", "entreprise", "lieu", "type", "statut", "url")},
+            "offre": {**{c: offre.get(c, "") for c in ("id", "titre", "entreprise", "lieu", "type", "statut", "url")}, "spontanee": offre.get("spontanee", False)},
             "etape": vue["etape"],
             "formulaire_statut": formulaire.get("statut"),
             "brouillon_maj_le": brouillon_maj,
@@ -511,6 +541,8 @@ def lister_candidatures():
             "derniere_reponse": {c: derniere[c] for c in ("le", "de", "objet", "extrait", "automatique")} if derniere else None,
             "relance_le": candidature["relance_le"],
             "a_relancer": vue["a_relancer"],
+            "prochain_entretien": {c: prochain[c] for c in ("id", "le", "type")} if prochain else None,
+            "demarches": candidature["demarches"],
             "maj_le": max((d for d in dates if d), default=None),
         })
     resultat.sort(key=lambda c: c["maj_le"] or "", reverse=True)
@@ -532,27 +564,8 @@ LETTRE_VIDE = {
     "maj_le": None,
     "envoyee_le": None,
     "envoyee_a": None,
+    "mail": None,
 }
-
-
-def chemin_pdf(prefixe: str) -> str:
-    return os.path.join(stockage.dossier_donnees(), f"{prefixe}.pdf")
-
-
-def chemin_cv() -> str:
-    return chemin_pdf("cv")
-
-
-def lire_modele_cv() -> Optional[bytes]:
-    try:
-        with open(chemin_cv(), "rb") as f:
-            return f.read()
-    except OSError:
-        return None
-
-
-def modele_cv_perime(modele: bytes, entree: dict) -> bool:
-    return bool(entree.get("cv_hash")) and entree["cv_hash"] != documents.empreinte_cv(modele)
 
 
 def ajuster_cv(identifiant: str) -> None:
@@ -716,6 +729,7 @@ def demander_lettre(identifiant: str):
             lettre_modele=profil["lettre_modele"],
             cv_modele=profil["cv_modele"],
             erreur="",
+            mail=None,
             demandee_le=maintenant_iso,
             maj_le=maintenant_iso,
         )
@@ -758,36 +772,6 @@ def pdf_reponse(contenu: bytes, nom: str) -> Response:
     return Response(contenu, media_type="application/pdf", headers={"Content-Disposition": documents.entete_fichier(nom)})
 
 
-def pdf_lettre_offre(identifiant: str) -> tuple[bytes, str]:
-    offre = trouver_offre(identifiant)
-    texte = stockage.lire("lettres.json").get(identifiant, {}).get("lettre", "")
-    if not texte.strip():
-        raise HTTPException(status_code=404, detail="Aucune lettre pour cette offre")
-    nom = documents.nettoyer_nom(f"Lettre de motivation - {offre['entreprise']}", "Lettre de motivation") + ".pdf"
-    try:
-        with open(chemin_pdf("lettre"), "rb") as f:
-            modele = f.read()
-    except OSError:
-        modele = None
-    return documents.pdf_lettre(texte, modele, offre.get("entreprise", ""), offre.get("lieu", "")), nom
-
-
-def pdf_cv_offre(identifiant: str) -> tuple[bytes, str]:
-    offre = trouver_offre(identifiant)
-    entree = stockage.lire("lettres.json").get(identifiant, {})
-    texte = entree.get("cv", "")
-    if not texte.strip():
-        raise HTTPException(status_code=404, detail="Aucun CV adapté pour cette offre")
-    nom_profil = stockage.lire("profil.json")["nom"] or "CV"
-    nom = documents.nettoyer_nom(f"CV - {nom_profil} - {offre['entreprise']}", "CV") + ".pdf"
-    modele = lire_modele_cv()
-    if modele and modele_cv_perime(modele, entree):
-        if entree.get("cv_blocs") and texte == "\n".join(entree["cv_blocs"]):
-            return modele, nom
-        modele = None
-    return documents.pdf_cv_adapte(texte, modele), nom
-
-
 @app.get("/api/offres/{identifiant}/lettre.pdf")
 def lire_lettre_pdf(identifiant: str, repli: int = 0):
     if not repli:
@@ -816,7 +800,7 @@ def lire_cv_pdf(identifiant: str, repli: int = 0):
 
 @app.post("/api/offres/{identifiant}/envoyer")
 def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
-    trouver_offre(identifiant)
+    offre = trouver_offre(identifiant)
     lettre = stockage.lire("lettres.json").get(identifiant, {})
     if lettre.get("statut") in ("demandee", "en_cours"):
         raise HTTPException(status_code=409, detail="La lettre est en cours d'écriture")
@@ -829,15 +813,8 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
     if not entree.relance and stockage.lire("formulaires.json").get(identifiant, {}).get("statut") in FORMULAIRE_PARTI:
         raise HTTPException(status_code=409, detail=MESSAGE_DEJA_POSTULE)
     pdf_de_la_lettre, nom_lettre = pdf_lettre_offre(identifiant)
-    if entree.cv == "adapte":
-        pdf_du_cv, nom_cv = pdf_cv_offre_ou_400(identifiant)
-    else:
-        try:
-            with open(chemin_cv(), "rb") as f:
-                pdf_du_cv = f.read()
-        except FileNotFoundError:
-            raise HTTPException(status_code=400, detail="Aucun CV d'origine enregistré")
-        nom_cv = stockage.lire("profil.json")["cv_nom"] or "CV.pdf"
+    pdf_du_cv, nom_cv = pdf_cv_choisi(identifiant, entree.cv)
+    controles.controler_envoi(offre, entree, pdf_de_la_lettre, pdf_du_cv)
     config = documents.configuration_smtp()
     if config is None:
         raise HTTPException(status_code=503, detail="Envoi non configuré")
@@ -905,18 +882,11 @@ def envoyer_candidature(identifiant: str, entree: EnvoiEntree):
     return {"envoyee_le": envoyee_le, "envoyee_a": entree.a, "statut_offre": statut_offre}
 
 
-def pdf_cv_offre_ou_400(identifiant: str) -> tuple[bytes, str]:
-    try:
-        return pdf_cv_offre(identifiant)
-    except HTTPException:
-        raise HTTPException(status_code=400, detail="Aucun CV adapté à envoyer")
-
-
 @app.post("/api/agent/lettre/demande")
 def prendre_demande_lettre():
     signaler("lettre")
     expirer_lettres_orphelines()
-    offres = {o["id"]: o for o in stockage.lire("offres.json")}
+    offres = {o["id"]: stockage.vue_offre(o) for o in stockage.lire("offres.json")}
     profil = stockage.lire("profil.json")
     parametres_lettre = stockage.lire("parametres.json")
     modele_ia = parametres_lettre["modele_lettres"]
@@ -951,7 +921,7 @@ def prendre_demande_lettre():
                 "date": documents.date_en_francais(datetime.now().date()),
                 "nom": profil["nom"],
                 "modele_ia": modele_ia,
-                "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "teletravail", "description", "url", "notes")},
+                "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "teletravail", "description", "url", "notes", "spontanee")},
                 "competences": infos.get("competences", ""),
                 "projets": infos.get("projets", ""),
                 "lettre_modele": entree["lettre_modele"],
@@ -983,6 +953,7 @@ def enregistrer_lettre_agent(offre_id: str, entree: AgentLettreEntree):
     cv = stockage.modifier("lettres.json", action)
     if entree.statut == "prete":
         ajuster_cv(offre_id)
+        courriers.demander_mail_automatique(offre_id)
     premiere = cv.split("\n", 1)[0] if cv else ""
     if premiere.startswith("# ") and premiere[2:].strip():
         nom = premiere[2:].strip()[:200]
@@ -1094,6 +1065,8 @@ def verifier_preparable(entree: dict) -> None:
 
 
 def preparer_formulaire(identifiant: str, offre: dict) -> dict:
+    if offre.get("spontanee"):
+        raise HTTPException(status_code=409, detail="Pas de formulaire pour une candidature spontanée")
     if deja_candidate(identifiant):
         raise HTTPException(status_code=409, detail=MESSAGE_DEJA_POSTULE)
     expirer_formulaires_orphelins()
@@ -1146,7 +1119,7 @@ def adresse_candidature(offre: dict) -> str:
 
 
 def declencher_formulaire(offre: dict) -> None:
-    if deja_candidate(offre["id"]):
+    if offre.get("spontanee") or deja_candidate(offre["id"]):
         return
     site = site_carriere_de(offre["url"])
     if site is not None:
@@ -1232,6 +1205,9 @@ def champ_manquant(champ: dict) -> bool:
 
 @app.post("/api/offres/{identifiant}/formulaire/valider")
 def valider_formulaire(identifiant: str, entree: Optional[ValiderEntree] = None):
+    if entree is None or not entree.forcer:
+        controles.controler_formulaire(identifiant)
+
     def action(formulaire):
         if formulaire["statut"] != "a_valider":
             raise HTTPException(status_code=409, detail="Le formulaire n'est pas à valider")
