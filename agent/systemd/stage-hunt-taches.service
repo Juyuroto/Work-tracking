@@ -12,6 +12,8 @@ ExecStart=/opt/worktracking/agent/taches.sh
 Restart=always
 RestartSec=10
 TimeoutStopSec=15
+PrivateTmp=yes
+NoNewPrivileges=yes
 
 [Install]
 WantedBy=multi-user.target

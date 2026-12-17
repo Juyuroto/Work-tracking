@@ -74,9 +74,10 @@ traiter() {
     jq '.contexte' <<<"$demande"
   } >"$dossier/consigne"
 
-  (cd "$dossier/vide" && exec timeout "$DELAI_MAX" claude -p --model "$modele" \
+  (cd "$dossier/vide" && exec timeout -k 10 "$DELAI_MAX" claude -p --model "$modele" \
     --output-format json --json-schema "$(jq -c . "$CONSIGNES/$type.json")" \
-    --tools "$acces" ${acces:+--allowedTools "$acces"} --permission-mode dontAsk \
+    --tools "$acces" ${acces:+--allowedTools "$acces"} \
+    --disallowedTools "WebFetch(domain:localhost)" "WebFetch(domain:127.0.0.1)" --permission-mode dontAsk \
     --no-session-persistence --strict-mcp-config --setting-sources project --disable-slash-commands \
     <"$dossier/consigne" >"$dossier/sortie" 2>"$dossier/erreur") &
   pid=$!
@@ -95,7 +96,7 @@ traiter() {
 
   if ((rc == 0)) && jq -e '.structured_output | type == "object"' "$dossier/sortie" >/dev/null 2>&1; then
     envoyer "$id" "$(jq -c --arg j "$jeton" '{jeton: $j, statut: "ok", resultat: .structured_output, erreur: ""}' "$dossier/sortie")"
-  elif ((rc == 124)); then
+  elif ((rc == 124 || rc == 137)); then
     echec "$id" "$jeton" "Délai dépassé : Claude n'a pas répondu à temps."
   else
     message=$(jq -r '.result // empty' "$dossier/sortie" 2>/dev/null | head -c 400 || true)
