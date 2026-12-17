@@ -8,6 +8,7 @@ import secrets
 import sys
 import tempfile
 import time
+import unicodedata
 from pathlib import Path
 
 import discord
@@ -28,6 +29,7 @@ STATUTS_REPRENABLES = ("nouvelle", "enregistree", "ecartee")
 STATUTS_ECARTABLES = ("nouvelle", "enregistree")
 DELAI_ENVOI = 90
 ATTENTE_ENVOI_MAX = 1800
+ATTENTE_MAIL_MAX = 300
 ECHECS_MAX = 5
 PIECES_MAX = 8 * 1024 * 1024
 RECHERCHES_MAX = 20
@@ -93,6 +95,10 @@ def decouper(texte: str, n: int = 1900) -> list[str]:
     return morceaux
 
 
+def normaliser(texte: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", texte) if not unicodedata.combining(c)).lower()
+
+
 def remplir(modele: str, offre: dict, nom: str) -> str:
     alternance = offre.get("type") == "alternance"
     valeurs = {
@@ -102,6 +108,8 @@ def remplir(modele: str, offre: dict, nom: str) -> str:
         "Type": "Alternance" if alternance else "Stage",
         "de_type": "d'alternance" if alternance else "de stage",
     }
+    if normaliser(valeurs["poste"]).startswith(normaliser(valeurs["Type"])):
+        modele = re.sub(r"\{Type\}\s*[–—-]?\s*(?=\{poste\})", "", modele)
     return re.sub(r"\{(poste|entreprise|nom|Type|de_type)\}", lambda m: valeurs[m[1]], modele).strip()
 
 
@@ -127,6 +135,7 @@ def adresse_de(offre: dict) -> str:
 
 def mail_courant(offre: dict, lettre: dict, candidature: dict, parametres: dict, profil: dict):
     brouillon = candidature.get("brouillon") or {}
+    ecrit = lettre.get("mail") or {}
     a = brouillon.get("a") or adresse_de(offre)
     if not a:
         return None
@@ -136,8 +145,8 @@ def mail_courant(offre: dict, lettre: dict, candidature: dict, parametres: dict,
         cv = "origine"
     return {
         "a": a,
-        "objet": brouillon.get("objet") or remplir(modele_ou(parametres.get("mail_objet"), MODELE_OBJET), offre, nom)[:200],
-        "corps": brouillon.get("corps") or remplir(modele_ou(parametres.get("mail_corps"), MODELE_CORPS), offre, nom),
+        "objet": brouillon.get("objet") or ecrit.get("objet") or remplir(modele_ou(parametres.get("mail_objet"), MODELE_OBJET), offre, nom)[:200],
+        "corps": brouillon.get("corps") or ecrit.get("corps") or remplir(modele_ou(parametres.get("mail_corps"), MODELE_CORPS), offre, nom),
         "cv": cv,
     }
 
@@ -753,6 +762,9 @@ class Bot(discord.Client):
             await self.dire(f"La lettre n'a pas pu être écrite : {lettre.get('erreur') or 'erreur inconnue'}")
             return
         if lettre.get("statut") != "prete" or statut in ("a_preparer", "en_preparation"):
+            return
+        mails = await self.appel("GET", f"/api/taches?type=mail&cible={offre_id}")
+        if mails and mails[0]["statut"] in ("demandee", "en_cours") and time.time() - suivie.setdefault("mail_depuis", time.time()) < ATTENTE_MAIL_MAX:
             return
         await self.poster_apercu(offre_id, une_fois=True)
 
