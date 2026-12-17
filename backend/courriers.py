@@ -18,14 +18,28 @@ CORPS_MAX = 5000
 CHAMPS_OFFRE = ("titre", "entreprise", "lieu", "type", "spontanee", "description")
 
 
+GENRE = re.compile(r"(?:\s*[-–—|:,]\s*|\s+)?[(\[]?\s*\b[hf]\s*/\s*[hf](?:\s*/\s*x)?(?![\w/])\s*[)\]]?", re.I)
+PREFIXE_TYPE = re.compile(r"^\s*(?:stage|alternance)\s*[-–—:|]\s*", re.I)
+MOT_TYPE = re.compile(r"^(?:STAGE|ALTERNANCE)\b")
+BORDS = re.compile(r"^[\s\-–—:|,]+|[\s\-–—:|,]+$")
+
+
+def titre_propre(titre: str) -> str:
+    propre = re.sub(r"\s+", " ", titre).strip()
+    propre = PREFIXE_TYPE.sub("", GENRE.sub(" ", propre))
+    propre = MOT_TYPE.sub(lambda m: m.group(0).capitalize(), propre)
+    propre = BORDS.sub("", re.sub(r"\s{2,}", " ", propre))
+    return propre or titre
+
+
 def remplir(modele: str, offre: dict, nom: str) -> str:
     alternance = offre["type"] == "alternance"
     valeurs = {
-        "poste": offre["titre"], "entreprise": offre["entreprise"], "nom": nom,
+        "poste": titre_propre(offre["titre"]), "entreprise": offre["entreprise"], "nom": nom,
         "Type": "Alternance" if alternance else "Stage", "de_type": "d'alternance" if alternance else "de stage",
     }
     modele = modele or ""
-    if sans_accents(offre["titre"]).startswith(sans_accents(valeurs["Type"])):
+    if re.match(r"stag(?:e|iaire)\b" if not alternance else r"alternan(?:ce|te?)\b", sans_accents(valeurs["poste"]), re.I):
         modele = re.sub(r"\{Type\}\s*[–—-]?\s*(?=\{poste\})", "", modele)
     return re.sub(r"\{(\w+)\}", lambda m: valeurs.get(m.group(1), m.group(0)), modele).strip()
 

@@ -13,12 +13,33 @@ export const appliquer = (modele, valeurs = EXEMPLE) =>
 
 const sansAccents = (texte) => texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
+const SEPARATEURS = '[-–—:|,]'
+const MENTION_HF = new RegExp(
+  `\\s*(?:${SEPARATEURS}\\s*)?[(\\[]?\\s*(?<![\\p{L}\\d])[HF]\\s*/\\s*[HF](?:\\s*/\\s*X)?(?![\\p{L}\\d/])\\s*[)\\]]?`,
+  'giu',
+)
+const PREFIXE_TYPE = new RegExp(`^(?:stage|alternance)\\s*[-–—:|]\\s*`, 'i')
+const BORDS = new RegExp(`^[\\s\\-–—:|,]+|[\\s\\-–—:|,]+$`, 'g')
+
+export const titrePropre = (titre) => {
+  const original = (titre ?? '').trim()
+  const propre = original
+    .replace(/\s+/g, ' ')
+    .replace(MENTION_HF, ' ')
+    .replace(PREFIXE_TYPE, '')
+    .replace(BORDS, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^(STAGE|ALTERNANCE)(?![\p{L}\d])/u, (mot) => mot[0] + mot.slice(1).toLowerCase())
+  return propre || original
+}
+
 const valeursOffre = (offre, nom) => {
   const alternance = offre.type === 'alternance'
   const type = alternance ? 'Alternance' : 'Stage'
-  const repete = sansAccents(offre.titre ?? '').startsWith(sansAccents(type))
+  const poste = titrePropre(offre.titre)
+  const repete = (alternance ? /^alternan(?:ce|te?)(?![\p{L}\d])/u : /^(?:stage|stagiaire)(?![\p{L}\d])/u).test(sansAccents(poste))
   return {
-    poste: offre.titre,
+    poste,
     entreprise: offre.entreprise,
     nom,
     Type: type,
@@ -36,8 +57,7 @@ export const remplirOffre = (modele, offre, nom) => {
 export const MODELE_SPONTANEE_OBJET = 'Candidature spontanée – {Type}'
 export const MODELE_SPONTANEE_CORPS = [
   'Bonjour,',
-  'Dans le cadre de ma recherche {de_type}, je me permets de vous adresser une candidature spontanée au sein de {entreprise}.',
-  'Vous trouverez ci-joint mon CV ainsi que ma lettre de motivation.',
-  'Je reste à votre disposition pour échanger à ce sujet.',
+  "Je vous envoie ma demande {de_type} chez {entreprise}. C'est une candidature spontanée.",
+  'Vous trouverez mon CV et ma lettre de motivation en pièces jointes. Je suis disponible pour en parler, sur place ou à distance.',
   'Cordialement,\n{nom}',
 ].join('\n\n')

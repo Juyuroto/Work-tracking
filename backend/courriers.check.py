@@ -121,4 +121,29 @@ modele = "{Type} – {poste} chez {entreprise} ({de_type}), {nom}"
 assert courriers.remplir(modele, {"titre": "Stage dev", "entreprise": "Acme", "type": "stage"}, "C") == "Stage dev chez Acme (de stage), C"
 assert courriers.remplir(modele, {"titre": "Dév réseau", "entreprise": "Acme", "type": "alternance"}, "C") == "Alternance – Dév réseau chez Acme (d'alternance), C"
 
+for brut, propre in [
+    ("Stagiaire informatique et réseau (H/F)", "Stagiaire informatique et réseau"),
+    ("STAGE - Technicien réseau - F/H", "Technicien réseau"),
+    ("STAGE – Ingénieur QEMU – H/F", "Ingénieur QEMU"),
+    ("Stage dev", "Stage dev"),
+    ("Développeur H/F/X", "Développeur"),
+    ("H/F", "H/F"),
+    ("Chef de projet F / H", "Chef de projet"),
+    ("Dév [f/h/x] sénior", "Dév sénior"),
+    ("Technicien H/F - Bordeaux", "Technicien - Bordeaux"),
+    ("STAGE ingénieur DevOps F/H", "Stage ingénieur DevOps"),
+    ("Ingénieur DevOps, F/H", "Ingénieur DevOps"),
+    ("Stages multiples", "Stages multiples"),
+    ("Stage, réseau", "Stage, réseau"),
+    ("Dev H/F/Z", "Dev H/F/Z"),
+    ("ALTERNANCE développeur", "Alternance développeur"),
+    ("Admin SH/Forge [f/h]", "Admin SH/Forge"),
+    ("SH/Forge", "SH/Forge"),
+    ("Admin TCP/IP", "Admin TCP/IP"),
+]:
+    assert courriers.titre_propre(brut) == propre, brut
+assert courriers.remplir(modele, {"titre": "Stagiaire informatique et réseau (H/F)", "entreprise": "Acme", "type": "stage"}, "C") == "Stagiaire informatique et réseau chez Acme (de stage), C"
+assert courriers.remplir(modele, {"titre": "Alternante support (F/H)", "entreprise": "Acme", "type": "alternance"}, "C") == "Alternante support chez Acme (d'alternance), C"
+assert courriers.remplir(modele, {"titre": "STAGE - Technicien réseau - F/H", "entreprise": "Acme", "type": "stage"}, "C") == "Stage – Technicien réseau chez Acme (de stage), C"
+
 print("courriers.check.py ok")
