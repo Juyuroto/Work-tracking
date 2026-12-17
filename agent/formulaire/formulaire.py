@@ -45,7 +45,7 @@ CACHE_DNS = {}
 DUREE_DNS = 60
 MSG_SANDBOX = "Chromium ne peut pas démarrer son bac à sable : voir docs/installation.md"
 MSG_HORS_DOMAINE = "Page de connexion hors des sites déclarés avec compte : identifiants non utilisés"
-MSG_ROBOT = "CAPTCHA ou blocage anti-robot : à finir à la main"
+MSG_ROBOT = "Ce site bloque les robots (tu peux ne rien voir dans ton navigateur) : postule toi-même, ou cherche l'offre sur le site de l'entreprise"
 MSG_CHANGE = "Le formulaire a changé depuis la préparation : relance la préparation."
 
 SCHEMA = json.dumps({
