@@ -70,4 +70,22 @@ sans = documents.pdf_sur_modele(lettre(None), modele(False), "Acme", "Paris")
 assert sans is not None
 assert "ACME" in " ".join(PdfReader(io.BytesIO(sans)).pages[0].extract_text().split())
 
+def toutes_incluses(pdf: bytes, nom: str = "") -> bool:
+    polices = []
+    for page in PdfReader(io.BytesIO(pdf)).pages:
+        for p in page["/Resources"].get("/Font", {}).values():
+            p = p.get_object()
+            if nom not in p["/BaseFont"]:
+                continue
+            d = p["/DescendantFonts"][0].get_object() if "/DescendantFonts" in p else p
+            polices.append(d.get("/FontDescriptor") is not None and any(k in d["/FontDescriptor"].get_object() for k in ("/FontFile2", "/FontFile3")))
+    return bool(polices) and all(polices)
+
+
+assert toutes_incluses(sortie, "LiberationSans")
+assert toutes_incluses(sans, "LiberationSans")
+assert toutes_incluses(documents.pdf_lettre_simple("Voilà une lettre, élève à Noël.")) is True
+assert toutes_incluses(documents.pdf_cv("# Nom\n## Expérience\n- Ingénieur\nTexte")) is True
+assert "Voilà" in PdfReader(io.BytesIO(documents.pdf_lettre_simple("Voilà une lettre, élève à Noël."))).pages[0].extract_text()
+
 print("documents.check.py ok")

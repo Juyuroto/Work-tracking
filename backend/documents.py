@@ -64,9 +64,19 @@ def entete_fichier(nom: str) -> str:
     return f"inline; filename=\"{ascii_nom or 'document.pdf'}\"; filename*=UTF-8''{quote(nom)}"
 
 
+DOSSIER_POLICES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "polices")
+POLICE = "LiberationSans"
+
+
+def creer_fpdf(**options) -> FPDF:
+    pdf = FPDF(**options)
+    pdf.add_font(POLICE, "", os.path.join(DOSSIER_POLICES, "LiberationSans-Regular.ttf"))
+    pdf.add_font(POLICE, "B", os.path.join(DOSSIER_POLICES, "LiberationSans-Bold.ttf"))
+    return pdf
+
+
 def nouveau_pdf(marge: int) -> FPDF:
-    pdf = FPDF(format="A4")
-    pdf.core_fonts_encoding = "cp1252"
+    pdf = creer_fpdf(format="A4")
     pdf.set_margins(marge, marge, marge)
     pdf.set_auto_page_break(True, marge)
     pdf.add_page()
@@ -100,7 +110,7 @@ def ligne(pdf: FPDF, hauteur: float, texte: str) -> None:
 
 def pdf_lettre_simple(texte: str) -> bytes:
     pdf = nouveau_pdf(25)
-    pdf.set_font("Helvetica", size=11)
+    pdf.set_font(POLICE, size=11)
     for l in texte.replace("\r\n", "\n").split("\n"):
         if l.strip():
             ligne(pdf, 5.5, l)
@@ -600,14 +610,14 @@ def alignement_de_ligne(l: dict, largeur: float, gauche: float) -> str:
 def dessiner_ligne_unique(pdf: FPDF, hauteur_page: float, ligne_origine: dict, texte: str, style: str, largeur_max: float, alignement: str = "L", couleur: tuple = (0, 0, 0)) -> bool:
     taille, tc = ligne_origine["segments"][0]["taille"], ligne_origine["segments"][0]["tc"]
     pdf.set_text_color(*(round(max(0.0, min(1.0, v)) * 255) for v in couleur))
-    pdf.set_font("Helvetica", style, taille)
+    pdf.set_font(POLICE, style, taille)
     pdf.set_char_spacing(tc)
     largeur = pdf.get_string_width(texte)
     if largeur > largeur_max:
         taille, tc = taille * largeur_max / largeur, tc * largeur_max / largeur
         if taille < 6:
             return False
-        pdf.set_font("Helvetica", style, taille)
+        pdf.set_font(POLICE, style, taille)
         pdf.set_char_spacing(tc)
     x = ligne_origine["x"]
     if alignement == "R":
@@ -620,8 +630,7 @@ def dessiner_ligne_unique(pdf: FPDF, hauteur_page: float, ligne_origine: dict, t
 
 
 def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entreprise: str, lieu: str, taille: float, entete: list | None = None, objet: str | None = None) -> bytes | None:
-    pdf = FPDF(unit="pt", format=(largeur, hauteur))
-    pdf.core_fonts_encoding = "cp1252"
+    pdf = creer_fpdf(unit="pt", format=(largeur, hauteur))
     pdf.set_margins(g["gauche"], 0, largeur - g["droite"])
     pdf.c_margin = 0
     pdf.set_auto_page_break(False)
@@ -650,15 +659,15 @@ def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entrepri
     if g["objet"]:
         etiquette, _, reste = (objet or "").partition(":")
         pdf.set_xy(g["objet"][0]["x"], hauteur - g["objet"][0]["y"] - 0.5 * pas - 0.3 * taille)
-        pdf.set_font("Helvetica", "B", taille)
+        pdf.set_font(POLICE, "B", taille)
         pdf.write(pas, compatible(etiquette + ":"))
-        pdf.set_font("Helvetica", "", taille)
+        pdf.set_font(POLICE, "", taille)
         pdf.write(pas, compatible(reste))
         if pdf.get_y() + pas > hauteur - g["salutation"]["y"] - 0.5 * pas - 0.3 * taille - 0.5 * pas:
             return None
     pdf.set_y(hauteur - g["salutation"]["y"] - 0.5 * pas - 0.3 * taille)
     for genre, contenu in blocs:
-        pdf.set_font("Helvetica", "B" if genre == "gras" else "", taille)
+        pdf.set_font(POLICE, "B" if genre == "gras" else "", taille)
         if genre == "lignes":
             for l in contenu:
                 ligne_texte(pdf, pas, l, "L")
@@ -1075,7 +1084,7 @@ def ligne_possible_sous(bloc: dict, lignes_page: list[dict]) -> bool:
 
 
 def regler_police(pdf: FPDF, bloc: dict, taille: float) -> None:
-    pdf.set_font("Helvetica", "B" if bloc["gras"] else "", taille)
+    pdf.set_font(POLICE, "B" if bloc["gras"] else "", taille)
     pdf.set_char_spacing(bloc["tc"] * taille / bloc["taille"])
 
 
@@ -1118,8 +1127,7 @@ def cv_sur_modele(modele: bytes, lignes_cv: list[str]) -> tuple[bytes, list[str]
         return None
     blocs, pages, ecrivain = analyse["blocs"], analyse["pages"], analyse["ecrivain"]
     effectives = [b["texte"] for b in blocs]
-    mesure = FPDF(unit="pt", format="A4")
-    mesure.core_fonts_encoding = "cp1252"
+    mesure = creer_fpdf(unit="pt", format="A4")
     mesure.add_page()
     mesure.c_margin = 0
     mesure.set_auto_page_break(False)
@@ -1168,8 +1176,7 @@ def cv_sur_modele(modele: bytes, lignes_cv: list[str]) -> tuple[bytes, list[str]
             phrase = " " + " ".join(m) + " "
             if restant.count(phrase) > avant.count(phrase) - retire.count(phrase):
                 return None
-    surcouche = FPDF(unit="pt", format="A4")
-    surcouche.core_fonts_encoding = "cp1252"
+    surcouche = creer_fpdf(unit="pt", format="A4")
     surcouche.set_auto_page_break(False)
     surcouche.set_margins(0, 0, 0)
     surcouche.c_margin = 0
@@ -1232,27 +1239,27 @@ def pdf_cv(texte: str) -> bytes:
     for l in texte.replace("\r\n", "\n").split("\n"):
         if l.startswith("### "):
             pdf.ln(1)
-            pdf.set_font("Helvetica", "B", 10.5)
+            pdf.set_font(POLICE, "B", 10.5)
             ligne(pdf, 5.5, l[4:])
             pdf.ln(0.5)
         elif l.startswith("## "):
             pdf.ln(2)
-            pdf.set_font("Helvetica", "B", 12)
+            pdf.set_font(POLICE, "B", 12)
             ligne(pdf, 6, l[3:])
             y = pdf.get_y()
             pdf.line(pdf.l_margin, y, pdf.w - pdf.r_margin, y)
             pdf.ln(2)
         elif l.startswith("# "):
-            pdf.set_font("Helvetica", "B", 18)
+            pdf.set_font(POLICE, "B", 18)
             ligne(pdf, 8, l[2:])
             pdf.ln(1)
         elif l.startswith("- "):
-            pdf.set_font("Helvetica", size=10)
+            pdf.set_font(POLICE, size=10)
             pdf.set_x(pdf.l_margin + 4)
             pdf.cell(4, 4.8, compatible("•"))
             ligne(pdf, 4.8, l[2:])
         elif l.strip():
-            pdf.set_font("Helvetica", size=10)
+            pdf.set_font(POLICE, size=10)
             ligne(pdf, 4.8, l)
         else:
             pdf.ln(3)
