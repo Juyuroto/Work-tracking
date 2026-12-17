@@ -22,7 +22,6 @@ export default function OffreRow({ offre, selectionnee, onSelect, onStatut }) {
         <Avatar nom={offre.entreprise} forme="carre" />
         <span className="offre-row__texte">
           <span className="offre-row__titre">
-            {offre.titre}
             {offre.note && (
               <span className="offre-row__note badge badge--accent">
                 <Icon name="etoile" size="sm" />
@@ -30,6 +29,7 @@ export default function OffreRow({ offre, selectionnee, onSelect, onStatut }) {
                 <span className="visually-hidden">Correspond à ton profil : {offre.note} sur 5</span>
               </span>
             )}
+            {offre.titre}
           </span>
           <span className="offre-row__ligne">{offre.entreprise}</span>
           <span className="offre-row__ligne texte-secondaire">{details}</span>

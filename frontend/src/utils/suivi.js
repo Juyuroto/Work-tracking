@@ -1,7 +1,7 @@
 export const SEUIL_COMPARAISON = 5
 
 const LIBELLES_CANAL = { mail: 'Mail', formulaire: 'Formulaire' }
-const LIBELLES_ORIGINE = { offre: 'Offres', spontanee: 'Spontanées' }
+const LIBELLES_ORIGINE = { offre: 'Réponses à des annonces', spontanee: 'Candidatures spontanées' }
 const LIBELLES_TYPE_ENTRETIEN = { visio: 'Visio', telephone: 'Téléphone', sur_place: 'Sur place' }
 
 const FORMAT_ENTRETIEN = new Intl.DateTimeFormat('fr', {
@@ -35,7 +35,7 @@ export function ceQuiMarche(stats) {
   const groupes = [
     ...(stats.par_origine ?? []).map((g) => ({ ...g, nom: LIBELLES_ORIGINE[g.cle] ?? g.cle })),
     ...(stats.par_canal ?? []).map((g) => ({ ...g, nom: LIBELLES_CANAL[g.cle] ?? g.cle })),
-    ...(stats.par_source ?? []).map((g) => ({ ...g, nom: g.source })),
+    ...(stats.par_source ?? []).filter((g) => !/spontan/i.test(g.source)).map((g) => ({ ...g, nom: g.source })),
   ]
   return groupes
     .filter((g) => g.nom && g.envoyees >= 2)

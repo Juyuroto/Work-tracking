@@ -27,7 +27,7 @@ const INTERVALLES = [
   [48, 'Tous les 2 jours'],
 ]
 
-const libelleIntervalle = (heures) => INTERVALLES.find(([h]) => h === heures)?.[1] ?? `Toutes les ${heures} h`
+const libelleIntervalle = (heures) => INTERVALLES.find(([h]) => h === heures)?.[1] ?? `Toutes les ${heures}\u00a0h`
 
 const JOUR_MS = 86_400_000
 
@@ -38,7 +38,7 @@ function prochaine(depart, heures) {
   if (Number.isNaN(date.getTime())) return ''
   const maintenant = new Date()
   if (date <= maintenant) return "prochaine d'ici quelques minutes"
-  const heure = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
+  const heure = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', '\u00a0h\u00a0')
   const ecart = Math.round((debutJour(date) - debutJour(maintenant)) / JOUR_MS)
   if (ecart === 0) return `prochaine ${heure}`
   if (ecart === 1) return `prochaine demain ${heure}`

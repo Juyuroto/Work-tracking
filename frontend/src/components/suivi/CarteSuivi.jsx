@@ -66,9 +66,9 @@ export default function CarteSuivi({ candidature: c, maintenant, onOuvrir, onSup
             icon="externe"
             href={offre.url}
             externe
-            aria-label={`Voir l’annonce : ${offre.titre} (nouvel onglet)`}
+            aria-label={`${offre.spontanee ? 'Voir l’entreprise' : 'Voir l’annonce'} : ${offre.titre} (nouvel onglet)`}
           >
-            Voir l’annonce
+            {offre.spontanee ? 'Voir l’entreprise' : 'Voir l’annonce'}
           </Button>
         )}
         <Button

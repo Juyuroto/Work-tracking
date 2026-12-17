@@ -27,7 +27,10 @@
 
 .evenements-card__date {
   font-size: var(--font-size-xs);
-  text-transform: capitalize;
+}
+
+.evenements-card__date::first-letter {
+  text-transform: uppercase;
 }
 
 .evenements-card__nom {

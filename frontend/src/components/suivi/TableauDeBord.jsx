@@ -78,7 +78,7 @@ export default function TableauDeBord({ maj }) {
             <ul className="tableau-de-bord__chiffres liste-reset">
               <li>
                 {stats.jours_restants == null ? (
-                  <a href="#/parametres">Choisir une date</a>
+                  <a href="#/parametres">Choisir ma date de début</a>
                 ) : (
                   <>
                     <strong>{stats.jours_restants}</strong> j avant le début visé
