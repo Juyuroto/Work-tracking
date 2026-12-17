@@ -1,0 +1,39 @@
+.recherche-entreprises {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.recherche-entreprises__titre {
+  font-size: var(--font-size-xl);
+}
+
+.recherche-entreprises__tailles {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.recherche-entreprises__taille {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.recherche-entreprises input[type="checkbox"],
+.entreprise-row__coche input {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  accent-color: var(--color-accent);
+}
+
+.recherche-entreprises__retour:empty {
+  display: none;
+}
+
+.recherche-entreprises__source {
+  font-size: var(--font-size-xs);
+}
