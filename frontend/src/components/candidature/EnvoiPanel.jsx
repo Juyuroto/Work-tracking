@@ -7,6 +7,7 @@ import Field from '../Field'
 import Icon from '../Icon'
 import { api, fichiers } from '../../services/api'
 import { dateRelative } from '../../utils/format'
+import { remplirOffre } from '../../utils/modeles'
 import Historique from './Historique'
 import Reponses from './Reponses'
 import '../../styles/EnvoiPanel.css'
@@ -45,17 +46,7 @@ const MODELE_RELANCE = [
   'Cordialement,\n{nom}',
 ].join('\n\n')
 
-function remplir(modele, offre, profil) {
-  const alternance = offre.type === 'alternance'
-  const valeurs = {
-    poste: offre.titre,
-    entreprise: offre.entreprise,
-    nom: profil?.nom ?? '',
-    Type: alternance ? 'Alternance' : 'Stage',
-    de_type: alternance ? "d'alternance" : 'de stage',
-  }
-  return modele.replace(/\{(poste|entreprise|nom|Type|de_type)\}/g, (_, cle) => valeurs[cle]).trim()
-}
+const remplir = (modele, offre, profil) => remplirOffre(modele, offre, profil?.nom ?? '')
 
 const modeleOu = (valeur, repli) => (typeof valeur === 'string' && valeur.trim() ? valeur : repli)
 
