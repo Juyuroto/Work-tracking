@@ -96,6 +96,8 @@ cp /opt/worktracking/agent/systemd/stage-hunt-formulaire.service /etc/systemd/sy
 systemctl daemon-reload && systemctl enable --now stage-hunt-formulaire
 ```
 
+Le service installe lui-même Chromium à chaque démarrage s'il manque ou si la version de Playwright a changé (sauf si `CHROMIUM_CHEMIN` est défini). Si l'app affiche « Executable doesn't exist », il suffit donc de `systemctl restart stage-hunt-formulaire` ; la première fois, le téléchargement prend une à deux minutes. `install-deps` reste à lancer une fois en root.
+
 Chromium tourne dans son bac à sable, qui demande les user namespaces non privilégiés (actifs par défaut sur Debian ; sur Ubuntu 23.10 et plus, il faut un profil AppArmor pour Chromium). Si le statut indique « Chromium ne peut pas démarrer son bac à sable », c'est ce point qui manque.
 
 Sites avec compte : les identifiants se saisissent dans Paramètres → Sites carrières ; l'agent les demande à l'app au moment de la connexion, avec le jeton de la demande, et ne les garde pas ensuite. Le fichier `comptes.json` du serveur reste possible en secours (mode 600, propriétaire du service). Un mot de passe différent par site, et pour les plateformes partagées (Workday, Teamtailor…), déclarer le sous-domaine de l'entreprise (`acme.wd3.myworkdayjobs.com`) plutôt que la plateforme :
