@@ -119,8 +119,12 @@ export const api = {
       withBody('PUT', { valeurs, fichiers }),
     ),
 
-  validerFormulaire: (id, majLe) =>
-    request(`/offres/${id}/formulaire/valider`, 'Erreur lors de la validation du formulaire.', withBody('POST', { maj_le: majLe })),
+  validerFormulaire: (id, majLe, forcer = false) =>
+    request(
+      `/offres/${id}/formulaire/valider`,
+      'Erreur lors de la validation du formulaire.',
+      withBody('POST', { maj_le: majLe, ...(forcer && { forcer: true }) }),
+    ),
 
   annulerFormulaire: (id) =>
     request(`/offres/${id}/formulaire/annuler`, "Erreur lors de l'annulation du formulaire.", { method: 'POST' }),

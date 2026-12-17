@@ -86,5 +86,5 @@ export default function useTache(type, cible = '', onFini) {
     }
   }, [tache, charger, mettreAJour])
 
-  return { tache, active, erreur: erreur || (tache?.statut === 'erreur' ? tache.erreur : ''), lancer, annuler }
+  return { tache, active, erreur: erreur || (tache?.statut === 'erreur' ? tache.erreur : ''), lancer, annuler, recharger: charger }
 }

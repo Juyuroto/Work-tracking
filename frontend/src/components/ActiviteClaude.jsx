@@ -26,7 +26,7 @@ const LIENS_TACHES = {
   verification: '#/offres',
   annonce: '#/offres',
   entreprises: '#/entreprises',
-  evenements: '#/entreprises',
+  evenements: '#/contacts',
   message: '#/contacts',
   entretien: '#/candidature',
 }

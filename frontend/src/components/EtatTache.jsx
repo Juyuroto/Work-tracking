@@ -15,14 +15,16 @@ function Attente({ tache, libelle, onAnnuler }) {
   const [secondes, setSecondes] = useState(0)
 
   useEffect(() => {
+    debut.current = Date.now()
+    setSecondes(0)
     const minuteur = setInterval(() => setSecondes(Math.round((Date.now() - debut.current) / 1000)), 1000)
     return () => clearInterval(minuteur)
-  }, [tache.id])
+  }, [tache.id, tache.statut])
 
   return (
     <div className="etat-tache" role="status">
       <span className="etat-tache__texte">
-        {libelle}
+        {tache.statut === 'demandee' ? 'En attente de Claude…' : libelle}
         <span aria-hidden="true"> depuis {duree(secondes)}</span>
       </span>
       {onAnnuler && <BoutonAnnuler label="Annuler la tâche de Claude" action={onAnnuler} />}
