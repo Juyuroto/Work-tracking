@@ -5,6 +5,8 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import CarteSuivi from '../components/suivi/CarteSuivi'
+import ProchainsEntretiens from '../components/suivi/ProchainsEntretiens'
+import TableauDeBord from '../components/suivi/TableauDeBord'
 import SuiviDialog from '../components/suivi/SuiviDialog'
 import { COLONNES, colonneDe } from '../components/suivi/colonnes'
 import { texteSuppression } from '../utils/format'
@@ -150,6 +152,8 @@ export default function SuiviPage({ filtre = '' }) {
           {erreurSuppression}
         </p>
       )}
+      <TableauDeBord maj={maintenant} />
+      <ProchainsEntretiens maj={maintenant} />
       <ul className="suivi-page__compteurs liste-reset" aria-live="polite" aria-label="Filtrer par étape">
         {COLONNES.map(({ cle, libelle, icone }) => (
           <li key={cle}>

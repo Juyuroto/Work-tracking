@@ -92,7 +92,7 @@ export function libelleDate(c, maintenant = Date.now()) {
     case 'a_preparer':
       return 'à préparer'
     case 'brouillon':
-      return `brouillon modifié ${ilYA(c.brouillon_maj_le)}`.trim()
+      return c.brouillon_maj_le ? `brouillon modifié ${ilYA(c.brouillon_maj_le)}`.trim() : 'lettre prête'
     case 'envoyee':
       return `envoyée ${ilYA(c.dernier_envoi_le)}${c.envoyee_a ? ` à ${c.envoyee_a}` : ''}`.trim()
     case 'a_relancer':

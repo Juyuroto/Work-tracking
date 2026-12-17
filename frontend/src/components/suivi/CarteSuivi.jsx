@@ -1,6 +1,7 @@
 import Avatar from '../Avatar'
 import Button from '../Button'
 import { libelleDate } from '../../utils/format'
+import { dateEntretien } from '../../utils/suivi'
 import '../../styles/SuiviCarte.css'
 import { BADGES_FORMULAIRE, libelleAction } from './colonnes'
 
@@ -16,7 +17,11 @@ export default function CarteSuivi({ candidature: c, maintenant, onOuvrir, onSup
           <span className="carte-suivi__titre">{offre.titre}</span>
           <span className="carte-suivi__entreprise">{offre.entreprise}</span>
           <span className="carte-suivi__date texte-secondaire">{libelleDate(c, maintenant)}</span>
+          {c.prochain_entretien && (
+            <span className="carte-suivi__date">Entretien : {dateEntretien(c.prochain_entretien.le)}</span>
+          )}
           <span className="carte-suivi__badges">
+            {offre.spontanee && <span className="badge badge--accent">Spontanée</span>}
             {c.reponses_non_lues > 0 && (
               <span className="badge badge--alerte">
                 <span className="carte-suivi__pastille" aria-hidden="true" />
@@ -44,6 +49,16 @@ export default function CarteSuivi({ candidature: c, maintenant, onOuvrir, onSup
         >
           {libelleAction(c.etape)}
         </Button>
+        {offre.statut === 'acceptee' && (
+          <Button
+            small
+            variant="secondary"
+            href={`#/candidature/${offre.id}`}
+            aria-label={`Démarches : ${offre.titre}, ${offre.entreprise}`}
+          >
+            Démarches
+          </Button>
+        )}
         {offre.url && (
           <Button
             small
