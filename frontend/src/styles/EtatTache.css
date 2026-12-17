@@ -1,0 +1,20 @@
+.etat-tache {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.etat-tache--erreur {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.etat-tache__texte {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

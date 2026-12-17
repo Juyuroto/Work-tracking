@@ -27,6 +27,7 @@
 .topnav__search {
   position: relative;
   flex: 1;
+  min-width: 0;
   color: var(--color-text-secondary);
 }
 
@@ -68,6 +69,7 @@
   position: relative;
   display: flex;
   flex: 1;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -110,6 +112,12 @@
   font-weight: var(--font-weight-bold);
   line-height: 1.125rem;
   text-align: center;
+}
+
+@media (max-width: 479px) {
+  .topnav__link {
+    font-size: 0.65rem;
+  }
 }
 
 @media (min-width: 768px) {

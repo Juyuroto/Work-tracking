@@ -9,6 +9,30 @@ const LETTRES_HORS_LIGNE_MS = 30_000
 const VEILLE_HORS_LIGNE_MS = 5 * 60_000
 const PREFIXE_TITRE = '✦ '
 
+const LIBELLES_TACHES = {
+  note: 'Note les offres',
+  verification: 'Vérifie les offres',
+  annonce: 'Lit une annonce',
+  controle: 'Contrôle une candidature',
+  mail: 'Écrit un mail',
+  entretien: 'Prépare un entretien',
+  message: 'Écrit un message',
+  entreprises: 'Cherche les adresses d’entreprises',
+  evenements: 'Cherche des forums',
+}
+
+const LIENS_TACHES = {
+  note: '#/offres',
+  verification: '#/offres',
+  annonce: '#/offres',
+  entreprises: '#/entreprises',
+  evenements: '#/entreprises',
+  message: '#/contacts',
+  entretien: '#/candidature',
+}
+
+const lienTache = (t) => (t.type === 'controle' || t.type === 'mail' ? `#/candidature/${t.cible}` : (LIENS_TACHES[t.type] ?? '#/offres'))
+
 function duree(ms) {
   const s = Math.max(0, Math.round(ms / 1000))
   if (s < 60) return `${s} s`
@@ -73,11 +97,23 @@ function analyser(activite, now) {
       offreId: formulaire.offre_id,
     })
   }
+  for (const t of activite?.taches ?? []) {
+    taches.push({
+      cle: `tache-${t.id}`,
+      href: lienTache(t),
+      titre: LIBELLES_TACHES[t.type] ?? 'Tâche de Claude',
+      statut: t.statut,
+      depuis: t.depuis,
+      tacheId: t.id,
+    })
+  }
   const enCours = taches.filter((t) => t.statut === 'en_cours')
   const enAttente = taches.filter((t) => t.statut === 'demandee')
   const agents = activite?.agents ?? {}
   const vuLettre = agents.lettre ? ecoule(agents.lettre, now) : null
   const vuVeille = agents.veille ? ecoule(agents.veille, now) : null
+  const vuTaches = agents.taches ? ecoule(agents.taches, now) : null
+  const tachesHorsLigne = vuTaches === null || vuTaches > LETTRES_HORS_LIGNE_MS
   const lettresHorsLigne = vuLettre === null || vuLettre > LETTRES_HORS_LIGNE_MS
   const veilleHorsLigne =
     recherche.etat !== 'en_cours' && (vuVeille === null || vuVeille > VEILLE_HORS_LIGNE_MS)
@@ -93,6 +129,7 @@ function analyser(activite, now) {
     else if (enCours[0].lettre) {
       texte = `${enCours[0].texteRecu ? 'Claude écrit ta lettre' : 'Claude réfléchit'} · ${enCours[0].entreprise}`
     }
+    else if (enCours[0].tacheId) texte = `Claude : ${enCours[0].titre.charAt(0).toLowerCase() + enCours[0].titre.slice(1)}`
     else texte = 'Claude cherche des offres…'
   } else if (enAttente.length) {
     etat = 'attente'
@@ -100,7 +137,7 @@ function analyser(activite, now) {
     detail = depuis(enAttente.map((t) => t.depuis).sort()[0], now)
   }
 
-  return { etat, texte, detail, taches, vuLettre, vuVeille, lettresHorsLigne, veilleHorsLigne }
+  return { etat, texte, detail, taches, vuLettre, vuVeille, vuTaches, tachesHorsLigne, lettresHorsLigne, veilleHorsLigne }
 }
 
 export default function ActiviteClaude() {
@@ -109,6 +146,7 @@ export default function ActiviteClaude() {
   const [ouvert, setOuvert] = useState(false)
   const [erreurs, setErreurs] = useState({})
   const rafraichir = useRef(null)
+  const decalage = useRef(0)
   const racine = useRef(null)
   const bouton = useRef(null)
   const panneau = useRef(null)
@@ -126,10 +164,12 @@ export default function ActiviteClaude() {
         const data = await api.fetchActivite(controleur.signal)
         if (!arrete) {
           setActivite(data)
-          setNow(Date.now())
+          const serveur = Date.parse(data?.maintenant)
+          decalage.current = Number.isNaN(serveur) ? 0 : serveur - Date.now()
+          setNow(Date.now() + decalage.current)
         }
       } catch {
-        if (!arrete) setNow(Date.now())
+        if (!arrete) setNow(Date.now() + decalage.current)
       }
     }
     rafraichir.current = charger
@@ -153,7 +193,7 @@ export default function ActiviteClaude() {
   }, [])
 
   const a = analyser(activite, now)
-  const horsLigne = activite !== null && (a.lettresHorsLigne || a.veilleHorsLigne)
+  const horsLigne = activite !== null && (a.lettresHorsLigne || a.veilleHorsLigne || a.tachesHorsLigne)
   const travaille = a.etat === 'travail'
 
   useEffect(() => {
@@ -204,6 +244,11 @@ export default function ActiviteClaude() {
     ? a.vuLettre === null && !activite?.agents?.lettre
       ? 'hors ligne, jamais vu depuis le démarrage'
       : `hors ligne depuis ${duree(a.vuLettre)}`
+    : 'en ligne'
+  const statutTaches = a.tachesHorsLigne
+    ? a.vuTaches === null && !activite?.agents?.taches
+      ? 'hors ligne, jamais vu depuis le démarrage'
+      : `hors ligne depuis ${duree(a.vuTaches)}`
     : 'en ligne'
   const statutVeille = activite?.agents?.veille
     ? `vue il y a ${duree(a.vuVeille ?? 0)}${a.veilleHorsLigne ? ' : hors ligne' : ''}`
@@ -267,14 +312,16 @@ export default function ActiviteClaude() {
                 {t.formulaire !== 'envoie' && (
                   <BoutonAnnuler
                   label={
-                    t.formulaire
+                    t.tacheId
+                      ? `Annuler : ${t.titre}`
+                      : t.formulaire
                       ? `Annuler le formulaire pour ${t.entreprise}`
                       : t.lettre
                         ? `Annuler la lettre pour ${t.entreprise}`
                         : 'Annuler la recherche d’offres'
                   }
                   action={async () => {
-                    await (t.formulaire ? api.annulerFormulaire(t.offreId) : t.lettre ? api.annulerLettre(t.offreId) : api.annulerRecherche())
+                    await (t.tacheId ? api.annulerTache(t.tacheId) : t.formulaire ? api.annulerFormulaire(t.offreId) : t.lettre ? api.annulerLettre(t.offreId) : api.annulerRecherche())
                     await rafraichir.current?.()
                   }}
                   onErreur={(message) => setErreurs((e) => ({ ...e, [t.cle]: message }))}
@@ -302,6 +349,15 @@ export default function ActiviteClaude() {
               <>
                 {' '}
                 — vérifier <code>systemctl status stage-hunt-lettre</code> sur le serveur
+              </>
+            )}
+          </li>
+          <li className={`activite__service${a.tachesHorsLigne ? ' activite__service--hors' : ''}`}>
+            Tâches : {statutTaches}
+            {a.tachesHorsLigne && (
+              <>
+                {' '}
+                — vérifier <code>systemctl status stage-hunt-taches</code> sur le serveur
               </>
             )}
           </li>
