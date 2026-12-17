@@ -13,7 +13,7 @@ import offres_claude
 import stockage
 import taches
 from commun import cle_doublon, meme_lieu
-from modeles import AgentTacheEntree, DepuisLienEntree, OffreAgent, PasseEntree, hote_public
+from modeles import AgentTacheEntree, DepuisLienEntree, OffreAgent, PasseEntree, hote_public, normaliser_url
 
 
 def code(fonction, *args):
@@ -165,6 +165,13 @@ assert tache["statut"] == "erreur" and tache["erreur"] == offres_claude.MESSAGE_
 offres_claude.ajouter_depuis_lien(DepuisLienEntree(url="https://f.fr/vide"))
 tache = rendre_annonce(trouvee=False, raison="Connexion demandée")
 assert tache["erreur"] == "Connexion demandée"
+assert normaliser_url("https://A.fr/o1/?utm_source=z&id=5&gclid=x&jk=7&UTM_x=1&fbclid=1&_gl=2&mc_cid=3&mc_eid=4&msclkid=5") == "https://a.fr/o1?id=5&jk=7"
+assert normaliser_url("https://a.fr/o?jk=7&id=5") == "https://a.fr/o?jk=7&id=5" and normaliser_url("https://a.fr/o?utm_source=z") == "https://a.fr/o"
+assert normaliser_url("https://a.fr/o?id=1") != normaliser_url("https://a.fr/o?id=2")
+assert code(offres_claude.ajouter_depuis_lien, DepuisLienEntree(url="https://a.fr/1?utm_source=z")) == 409
+tache = offres_claude.ajouter_depuis_lien(DepuisLienEntree(url="https://z.fr/neuf?utm_medium=m&id=3"))
+assert tache["cible"] == "https://z.fr/neuf?utm_medium=m&id=3"
+stockage.modifier("taches.json", lambda t: t.clear())
 for bon in ("https://exemple.fr/x", "https://bücher.de/x", "https://xn--bcher-kva.de/x", "https://a.b.example.com:8080/x"):
     assert hote_public(bon), bon
 for mauvais in ("https://8.8.8.8/x", "https://[2001:db8::1]/x", "https://a..fr/x", "http://localhost/x"):

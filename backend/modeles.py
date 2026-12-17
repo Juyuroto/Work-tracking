@@ -39,9 +39,13 @@ def verifier_email(valeur: str) -> str:
     return valeur
 
 
+PARAMETRES_SUIVI = re.compile(r"(?:utm_.*|gclid|fbclid|msclkid|mc_cid|mc_eid|_gl)", re.IGNORECASE)
+
+
 def normaliser_url(url: str) -> str:
     m = urlsplit(url.strip())
-    return urlunsplit((m.scheme.lower(), m.netloc.lower(), m.path.rstrip("/"), m.query, ""))
+    requete = "&".join(p for p in m.query.split("&") if not PARAMETRES_SUIVI.fullmatch(p.partition("=")[0]))
+    return urlunsplit((m.scheme.lower(), m.netloc.lower(), m.path.rstrip("/"), requete, ""))
 
 
 Url = Annotated[texte(2000, False), AfterValidator(verifier_url)]

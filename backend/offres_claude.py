@@ -6,7 +6,7 @@ from pydantic import ValidationError
 import stockage
 import taches
 from commun import ajouter_lien, lire_date, maintenant, nouvelle_offre, trouver_doublon, url_connue
-from modeles import AnnonceResultat, DepuisLienEntree, NoteResultat, OffreManuelle, VerificationResultat, hote_public, normaliser_url
+from modeles import AnnonceResultat, DepuisLienEntree, NoteResultat, OffreManuelle, VerificationResultat, hote_public
 
 router = APIRouter()
 
@@ -184,7 +184,7 @@ taches.declarer("annonce", contexte_annonce, AnnonceResultat, appliquer_annonce)
 
 @router.post("/api/offres/depuis-lien", status_code=202)
 def ajouter_depuis_lien(entree: DepuisLienEntree):
-    url = normaliser_url(entree.url)
+    url = entree.url
     if url_connue(stockage.lire("offres.json"), url):
         raise HTTPException(status_code=409, detail="Une offre avec cette URL existe déjà")
     return taches.demander("annonce", url)
