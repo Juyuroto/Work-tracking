@@ -66,12 +66,17 @@ def entete_fichier(nom: str) -> str:
 
 DOSSIER_POLICES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "polices")
 POLICE = "LiberationSans"
+POLICE_INTER = "Inter"
 
 
-def creer_fpdf(**options) -> FPDF:
+def creer_fpdf(inter: bool = False, **options) -> FPDF:
     pdf = FPDF(**options)
     pdf.add_font(POLICE, "", os.path.join(DOSSIER_POLICES, "LiberationSans-Regular.ttf"))
     pdf.add_font(POLICE, "B", os.path.join(DOSSIER_POLICES, "LiberationSans-Bold.ttf"))
+    if inter:
+        pdf.add_font(POLICE_INTER, "", os.path.join(DOSSIER_POLICES, "Inter-Regular.ttf"))
+        pdf.add_font(POLICE_INTER, "B", os.path.join(DOSSIER_POLICES, "Inter-Bold.ttf"))
+        pdf.set_fallback_fonts([POLICE])
     return pdf
 
 
@@ -252,6 +257,10 @@ def couleur_rgb(valeurs: list[float]) -> tuple:
     return tuple(valeurs)
 
 
+def nom_inter(base: str) -> bool:
+    return re.match(r"inter(?![a-z])", re.sub(r"^[A-Za-z]{6}\+", "", base).lower()) is not None
+
+
 def nouveau_suivi() -> dict:
     return {"operations": 0, "chemin": set(), "polices": {}, "dessins": []}
 
@@ -285,7 +294,17 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
             suivi["polices"][cle] = any(mot in base for mot in ("bold", "black", "heavy"))
         return suivi["polices"][cle]
 
-    etat = {"nom": None, "fs": 0.0, "tc": 0.0, "tw": 0.0, "tz": 1.0, "tl": 0.0, "gras": False, "couleur": (0.0, 0.0, 0.0), "rendu": 0}
+    def est_inter(nom):
+        cle = (id(ressources), nom, "inter")
+        if cle not in suivi["polices"]:
+            try:
+                base = str(ressources["/Font"][nom].get_object().get("/BaseFont", "")).lstrip("/")
+            except Exception:
+                base = ""
+            suivi["polices"][cle] = nom_inter(base)
+        return suivi["polices"][cle]
+
+    etat = {"nom": None, "fs": 0.0, "tc": 0.0, "tw": 0.0, "tz": 1.0, "tl": 0.0, "gras": False, "inter": False, "couleur": (0.0, 0.0, 0.0), "rendu": 0}
     pile = []
     chemin = []
     tm = tlm = IDENTITE
@@ -311,6 +330,7 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
             elif operateur == b"Tf":
                 etat["nom"], etat["fs"] = operandes[0], float(operandes[1])
                 etat["gras"] = est_gras(operandes[0])
+                etat["inter"] = est_inter(operandes[0])
             elif operateur in (b"rg", b"g", b"k", b"sc", b"scn"):
                 valeurs = [float(v) for v in operandes if isinstance(v, (int, float))]
                 if len(valeurs) == len(operandes) and len(valeurs) in (1, 3, 4):
@@ -368,7 +388,7 @@ def parcourir(flux, ressources, ctm, lecteur, segments, formes, suivi, profondeu
                         "flux": flux, "i": i, "texte": texte, "x": m[4], "y": m[5],
                         "droite": m[4] + tx * echelle_x, "taille": etat["fs"] * echelle_y,
                         "tc": (etat["tc"] + suivi_lettres / 1000 * etat["fs"]) * etat["tz"] * echelle_x,
-                        "couleur": etat["couleur"], "gras": etat["gras"], "invisible": etat["rendu"] in (3, 7),
+                        "couleur": etat["couleur"], "gras": etat["gras"], "inter": etat["inter"], "invisible": etat["rendu"] in (3, 7),
                         "icone": bool(info and info["icone"]), "copies": 1,
                     })
                 tm = produit((1.0, 0.0, 0.0, 1.0, tx, 0.0), tm)
@@ -431,7 +451,7 @@ def fabriquer_ligne(y: float, segments: list[dict]) -> dict:
     return {
         "y": y, "segments": segments, "x": segments[0]["x"], "droite": max(s["droite"] for s in segments),
         "texte": texte_de_ligne(segments), "taille": dominant(segments, "taille"),
-        "couleur": dominant(segments, "couleur"), "gras": dominant(segments, "gras"),
+        "couleur": dominant(segments, "couleur"), "gras": dominant(segments, "gras"), "inter": dominant(segments, "inter"),
     }
 
 
@@ -477,13 +497,15 @@ def mesurer_paragraphe(ecarts: list[float], interligne: float) -> float:
     return mediane(grands) if grands else 2 * interligne
 
 
-def mesurer_gabarit(lignes: list[dict], largeur: float, entete_geree: bool = False) -> dict | None:
+def mesurer_gabarit(lignes: list[dict], largeur: float, entete_geree: bool = False, signature: str = "") -> dict | None:
     debut = next((n for n, l in enumerate(lignes) if est_salutation(l["texte"])), None)
     if debut is None:
         return None
     salutation = lignes[debut]
     gauche = salutation["x"]
     corps = [l for l in lignes[debut:] if l["x"] >= gauche - 2]
+    rang = next((n for n in range(len(corps) - 1, 0, -1) if signature and cle_de_ligne(corps[n]["texte"]) == signature), None)
+    ligne_signature = corps.pop(rang) if rang is not None else None
     for _ in range(2):
         ecarts = ecarts_de(corps)
         if not ecarts:
@@ -494,10 +516,13 @@ def mesurer_gabarit(lignes: list[dict], largeur: float, entete_geree: bool = Fal
         if coupure is None:
             break
         corps = corps[:coupure + 1]
+    ecarts = ecarts_de(corps)
+    if ligne_signature is not None and len(corps) >= rang:
+        corps.insert(rang, ligne_signature)
     segments = [s for l in corps for s in l["segments"]]
+    texte_seul = [s for l in corps if l is not salutation and l is not ligne_signature for s in l["segments"]]
     taille = mode([s["taille"] for s in segments for _ in s["texte"]], 2)
     tc = mode([s["tc"] for s in segments if round(s["taille"], 2) == taille], 2)
-    ecarts = ecarts_de(corps)
     interligne = mesurer_interligne(ecarts, taille * 1.2)
     droite = max(l["droite"] for l in corps)
     if droite - gauche < 0.4 * largeur:
@@ -519,6 +544,7 @@ def mesurer_gabarit(lignes: list[dict], largeur: float, entete_geree: bool = Fal
     return {
         "salutation": salutation, "corps": corps, "gauche": gauche, "droite": droite, "taille": taille, "tc": tc,
         "interligne": interligne, "paragraphe": mesurer_paragraphe(ecarts, interligne),
+        "inter": dominant(segments, "inter"), "couleur": dominant(texte_seul or segments, "couleur"), "signature": ligne_signature,
         "limite": corps[-1]["y"] + 0.75 * interligne, "entreprise": entreprise, "adresse": adresse, "objet": objet,
     }
 
@@ -607,17 +633,21 @@ def alignement_de_ligne(l: dict, largeur: float, gauche: float) -> str:
     return "L"
 
 
-def dessiner_ligne_unique(pdf: FPDF, hauteur_page: float, ligne_origine: dict, texte: str, style: str, largeur_max: float, alignement: str = "L", couleur: tuple = (0, 0, 0)) -> bool:
-    taille, tc = ligne_origine["segments"][0]["taille"], ligne_origine["segments"][0]["tc"]
+def couleur_pdf(pdf: FPDF, couleur: tuple) -> None:
     pdf.set_text_color(*(round(max(0.0, min(1.0, v)) * 255) for v in couleur))
-    pdf.set_font(POLICE, style, taille)
+
+
+def dessiner_ligne_unique(pdf: FPDF, hauteur_page: float, ligne_origine: dict, texte: str, style: str, largeur_max: float, alignement: str = "L", couleur: tuple = (0, 0, 0), police: str = POLICE) -> bool:
+    taille, tc = ligne_origine["segments"][0]["taille"], ligne_origine["segments"][0]["tc"]
+    couleur_pdf(pdf, couleur)
+    pdf.set_font(police, style, taille)
     pdf.set_char_spacing(tc)
     largeur = pdf.get_string_width(texte)
     if largeur > largeur_max:
         taille, tc = taille * largeur_max / largeur, tc * largeur_max / largeur
         if taille < 6:
             return False
-        pdf.set_font(POLICE, style, taille)
+        pdf.set_font(police, style, taille)
         pdf.set_char_spacing(tc)
     x = ligne_origine["x"]
     if alignement == "R":
@@ -630,7 +660,8 @@ def dessiner_ligne_unique(pdf: FPDF, hauteur_page: float, ligne_origine: dict, t
 
 
 def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entreprise: str, lieu: str, taille: float, entete: list | None = None, objet: str | None = None) -> bytes | None:
-    pdf = creer_fpdf(unit="pt", format=(largeur, hauteur))
+    pdf = creer_fpdf(g["inter"], unit="pt", format=(largeur, hauteur))
+    police = POLICE_INTER if g["inter"] else POLICE
     pdf.set_margins(g["gauche"], 0, largeur - g["droite"])
     pdf.c_margin = 0
     pdf.set_auto_page_break(False)
@@ -641,7 +672,7 @@ def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entrepri
     ecart = (g["paragraphe"] - g["interligne"]) * echelle
     for cle, texte, style in (("entreprise", entreprise.upper(), "B"), ("adresse", lieu.upper(), "")):
         if g[cle] is not None and texte.strip():
-            if not dessiner_ligne_unique(pdf, hauteur, g[cle], compatible(texte), style, largeur - g[cle]["x"] - g["gauche"]):
+            if not dessiner_ligne_unique(pdf, hauteur, g[cle], compatible(texte), style, largeur - g[cle]["x"] - g["gauche"], "L", g[cle]["couleur"], police):
                 return None
     for l, texte in entete or []:
         alignement = alignement_de_ligne(l, largeur, g["gauche"])
@@ -652,22 +683,27 @@ def superposition(largeur: float, hauteur: float, g: dict, blocs: list, entrepri
         else:
             centre = (l["x"] + l["droite"]) / 2
             place = 2 * min(centre - g["gauche"], largeur - g["gauche"] - centre)
-        if not dessiner_ligne_unique(pdf, hauteur, l, compatible(texte), "B" if l["gras"] else "", place, alignement, l["couleur"]):
+        if not dessiner_ligne_unique(pdf, hauteur, l, compatible(texte), "B" if l["gras"] else "", place, alignement, l["couleur"], police):
             return None
-    pdf.set_text_color(0, 0, 0)
     pdf.set_char_spacing(g["tc"] * echelle)
+    decalage = 0.0
     if g["objet"]:
         etiquette, _, reste = (objet or "").partition(":")
-        pdf.set_xy(g["objet"][0]["x"], hauteur - g["objet"][0]["y"] - 0.5 * pas - 0.3 * taille)
-        pdf.set_font(POLICE, "B", taille)
+        segments_objet = g["objet"][0]["segments"]
+        haut_objet = hauteur - g["objet"][0]["y"] - 0.5 * pas - 0.3 * taille
+        pdf.set_xy(g["objet"][0]["x"], haut_objet)
+        couleur_pdf(pdf, g["objet"][0]["couleur"])
+        pdf.set_font(police, "B" if segments_objet[0]["gras"] else "", taille)
         pdf.write(pas, compatible(etiquette + ":"))
-        pdf.set_font(POLICE, "", taille)
+        pdf.set_font(police, "B" if segments_objet[-1]["gras"] else "", taille)
         pdf.write(pas, compatible(reste))
-        if pdf.get_y() + pas > hauteur - g["salutation"]["y"] - 0.5 * pas - 0.3 * taille - 0.5 * pas:
-            return None
-    pdf.set_y(hauteur - g["salutation"]["y"] - 0.5 * pas - 0.3 * taille)
-    for genre, contenu in blocs:
-        pdf.set_font(POLICE, "B" if genre == "gras" else "", taille)
+        decalage = (round((pdf.get_y() - haut_objet) / pas) + 1 - len(g["objet"])) * pas
+    pdf.set_y(hauteur - g["salutation"]["y"] - 0.5 * pas - 0.3 * taille + decalage)
+    for n, (genre, contenu) in enumerate(blocs):
+        signature = g["signature"] is not None and n == len(blocs) - 1 and genre == "paragraphe"
+        modele_ligne = g["salutation"] if genre == "gras" else g["signature"] if signature else None
+        couleur_pdf(pdf, modele_ligne["couleur"] if modele_ligne else g["couleur"])
+        pdf.set_font(police, "B" if genre == "gras" or (signature and g["signature"]["gras"]) else "", taille)
         if genre == "lignes":
             for l in contenu:
                 ligne_texte(pdf, pas, l, "L")
@@ -713,7 +749,7 @@ def pdf_sur_modele(texte: str, modele: bytes, entreprise: str, lieu: str) -> byt
     decaler(segments, [], gauche, bas)
     lignes = regrouper_lignes(segments)
     entete = remplacements_entete(texte, lignes)
-    gabarit = mesurer_gabarit(lignes, largeur, entete is not None)
+    gabarit = mesurer_gabarit(lignes, largeur, entete is not None, cle_de_ligne(next((l for l in reversed(texte.splitlines()) if l.strip()), "")))
     if gabarit is None:
         return None
     objet = objet_de_lettre(texte)
