@@ -1,10 +1,11 @@
+import ipaddress
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Literal, Optional, Union
 from urllib.parse import urlsplit, urlunsplit
 
 from github import MESSAGE_INVALIDE, extraire_pseudo
-from pydantic import AfterValidator, BaseModel, Field, StrictBool, StrictInt, StringConstraints, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StrictBool, StrictInt, StringConstraints, ValidationError, field_validator
 from pydantic_core import PydanticCustomError
 
 TypeOffre = Literal["stage", "alternance"]
@@ -96,6 +97,8 @@ class ContactEntree(BaseModel):
     telephone: texte(40) = ""
     linkedin: Annotated[texte(2000), AfterValidator(verifier_url_ou_vide)] = ""
     notes: texte(5000) = ""
+    relance_le: Optional[date] = None
+    dernier_echange_le: Optional[date] = None
 
 
 class RechercheEntree(BaseModel):
@@ -197,6 +200,15 @@ class GithubEntree(BaseModel):
     github: texte(200, False)
 
 
+def verifier_date_ou_vide(valeur: str) -> str:
+    if valeur == "":
+        return valeur
+    try:
+        return date.fromisoformat(valeur).isoformat()
+    except ValueError:
+        raise ValueError("date attendue au format AAAA-MM-JJ")
+
+
 class ParametresEntree(BaseModel):
     sites_carrieres: Optional[list[SiteCarriereEntree]] = Field(default=None, max_length=50)
     infos_candidat: Optional[InfosCandidatEntree] = None
@@ -211,6 +223,11 @@ class ParametresEntree(BaseModel):
     mail_objet: Optional[Annotated[texte(300), UneLigne]] = None
     mail_corps: Optional[texte(5000)] = None
     mail_relance: Optional[texte(5000)] = None
+    note_auto: Optional[StrictBool] = None
+    verification_auto: Optional[StrictBool] = None
+    mail_claude: Optional[StrictBool] = None
+    objectif_semaine: Optional[StrictInt] = Field(default=None, ge=0, le=50)
+    debut_vise: Optional[Annotated[str, AfterValidator(verifier_date_ou_vide)]] = None
 
     @field_validator("sources", "sites_carrieres", mode="after")
     @classmethod
@@ -239,6 +256,7 @@ class EnvoiEntree(BaseModel):
     corps: texte(5000, False)
     cv: Literal["adapte", "origine"]
     relance: bool = False
+    forcer: bool = False
 
 
 class BrouillonEntree(BaseModel):
@@ -262,6 +280,7 @@ class ChampsFormulaireEntree(BaseModel):
 
 class ValiderEntree(BaseModel):
     maj_le: Optional[str] = None
+    forcer: bool = False
 
 
 class ChampAgent(BaseModel):
@@ -291,3 +310,255 @@ class AgentFormulaireEntree(BaseModel):
         if len(set(ids)) != len(ids):
             raise ValueError("identifiants de champ en double")
         return valeur
+
+
+def verifier_hote_public(valeur: str) -> str:
+    hote = (urlsplit(valeur).hostname or "").lower()
+    try:
+        ipaddress.ip_address(hote)
+    except ValueError:
+        if "." in hote and not hote.endswith((".", ".local", ".localhost", ".internal")):
+            return valeur
+    raise ValueError("l'adresse doit pointer vers un site public")
+
+
+class DepuisLienEntree(BaseModel):
+    url: Annotated[Url, AfterValidator(verifier_hote_public)]
+
+
+class ControleEntree(BrouillonEntree):
+    pass
+
+
+class DemarchesEntree(BaseModel):
+    faites: list[Annotated[texte(60, False), UneLigne]] = Field(max_length=50)
+
+
+def verifier_instant(valeur: str) -> str:
+    try:
+        instant = datetime.fromisoformat(valeur)
+    except ValueError:
+        raise ValueError("date et heure ISO attendues")
+    if instant.tzinfo is None:
+        raise ValueError("le fuseau horaire est requis")
+    return instant.isoformat()
+
+
+class EntretienEntree(BaseModel):
+    le: Annotated[texte(40, False), AfterValidator(verifier_instant)]
+    duree_min: StrictInt = Field(default=60, ge=5, le=480)
+    type: Literal["visio", "telephone", "sur_place"] = "visio"
+    lien: Annotated[texte(2000), AfterValidator(verifier_url_ou_vide)] = ""
+    lieu: Ligne200 = ""
+    interlocuteur: Ligne200 = ""
+    notes: texte(3000) = ""
+
+
+class MessageEntree(BaseModel):
+    but: Literal["prise_de_contact", "conseil", "recommandation", "relance"]
+    offre_id: texte(100) = ""
+
+
+LIEU = re.compile(r"^(?:\d{2}|2[AB]|97\d|\d{5})$")
+TAILLES = ("1-9", "10-49", "50-249", "250+")
+
+
+def verifier_lieu(valeur: str) -> str:
+    valeur = valeur.upper()
+    if not LIEU.match(valeur):
+        raise ValueError("département (33, 2A, 974) ou code postal attendu")
+    return valeur
+
+
+class ChercherEntreprisesEntree(BaseModel):
+    secteur: Annotated[texte(100, False), UneLigne]
+    lieu: Annotated[texte(5, False), AfterValidator(verifier_lieu)]
+    tailles: list[Literal["1-9", "10-49", "50-249", "250+"]] = Field(default=[], max_length=4)
+
+
+class AnalyserEntreprisesEntree(BaseModel):
+    ids: list[texte(100, False)] = Field(min_length=1, max_length=5)
+
+
+class EntrepriseModif(BaseModel):
+    statut: Optional[Literal["proposee", "retenue", "ecartee"]] = None
+    site: Optional[Annotated[texte(2000), AfterValidator(verifier_url_ou_vide)]] = None
+    email: Optional[Annotated[texte(254), AfterValidator(verifier_email)]] = None
+
+
+class EvenementModif(BaseModel):
+    masque: StrictBool
+
+
+class AgentTacheEntree(BaseModel):
+    jeton: texte(100, False)
+    statut: Literal["ok", "erreur"]
+    resultat: Optional[dict[str, Any]] = None
+    erreur: texte(1000) = ""
+
+
+def court(maximum: int, une_ligne: bool = False):
+    def nettoyer(valeur):
+        if valeur is None:
+            return ""
+        if isinstance(valeur, (int, float)) and not isinstance(valeur, bool):
+            valeur = str(valeur)
+        if not isinstance(valeur, str):
+            raise ValueError("texte attendu")
+        if une_ligne:
+            valeur = " ".join(valeur.split())
+        return valeur.strip()[:maximum]
+
+    return Annotated[str, BeforeValidator(nettoyer)]
+
+
+def textes(maximum: int, nombre: int):
+    def filtrer(valeur):
+        if not isinstance(valeur, list):
+            return []
+        return [v.strip()[:maximum] for v in valeur if isinstance(v, str) and v.strip()][:nombre]
+
+    return Annotated[list[str], BeforeValidator(filtrer)]
+
+
+def tolerante(modele, nombre: int):
+    def filtrer(valeur):
+        if not isinstance(valeur, list):
+            return []
+        gardes = []
+        for brut in valeur:
+            try:
+                gardes.append(modele.model_validate(brut))
+            except ValidationError:
+                continue
+        return gardes[:nombre]
+
+    return Annotated[list[modele], BeforeValidator(filtrer)]
+
+
+def url_ou_vide(valeur):
+    try:
+        return valeur.strip() if isinstance(valeur, str) and verifier_url(valeur.strip()) else ""
+    except ValueError:
+        return ""
+
+
+def email_ou_vide(valeur):
+    return valeur.strip() if isinstance(valeur, str) and EMAIL.match(valeur.strip()) else ""
+
+
+def date_ou_none(valeur):
+    try:
+        return date.fromisoformat(valeur)
+    except (TypeError, ValueError):
+        return None
+
+
+Identifiant = Annotated[str, BeforeValidator(lambda v: v.strip()[:100] if isinstance(v, str) else v), Field(min_length=1)]
+Note = Annotated[int, Field(ge=1, le=5)]
+NonVide = Field(min_length=1)
+
+
+class NoteElement(BaseModel):
+    offre_id: Identifiant
+    note: Note
+    pourquoi: court(1000) = ""
+    points_forts: textes(300, 6) = []
+    blocages: textes(300, 6) = []
+
+
+class NoteResultat(BaseModel):
+    notes: tolerante(NoteElement, 50)
+
+
+class VerificationElement(BaseModel):
+    offre_id: Identifiant
+    etat: Literal["ouverte", "expiree", "inconnue"]
+    raison: court(500) = ""
+
+
+class VerificationResultat(BaseModel):
+    offres: tolerante(VerificationElement, 50)
+
+
+class AnnonceResultat(BaseModel):
+    trouvee: StrictBool
+    raison: court(500) = ""
+    titre: court(300, True) = ""
+    entreprise: court(200, True) = ""
+    lieu: court(200, True) = ""
+    type: Annotated[Literal["", "stage", "alternance"], BeforeValidator(lambda v: v if v in ("stage", "alternance") else "")] = ""
+    teletravail: Annotated[Teletravail, BeforeValidator(lambda v: v if v in ("", "non", "partiel", "total") else "")] = ""
+    description: court(5000) = ""
+    publiee_le: Annotated[Optional[date], BeforeValidator(date_ou_none)] = None
+    email: Annotated[str, BeforeValidator(email_ou_vide)] = ""
+
+
+class ProblemeControle(BaseModel):
+    gravite: Literal["bloquant", "attention"]
+    ou: Literal["lettre", "cv", "mail"]
+    extrait: court(500) = ""
+    probleme: Annotated[court(500), NonVide]
+    correction: court(1000) = ""
+
+
+class ControleResultat(BaseModel):
+    problemes: tolerante(ProblemeControle, 30)
+
+
+class MailResultat(BaseModel):
+    objet: Annotated[court(300, True), NonVide]
+    corps: Annotated[court(10000), NonVide]
+
+
+class QuestionEntretien(BaseModel):
+    question: Annotated[court(500), NonVide]
+    piste: court(1000) = ""
+
+
+class ProjetEntretien(BaseModel):
+    projet: Annotated[court(200), NonVide]
+    pourquoi: court(500) = ""
+
+
+class EntretienResultat(BaseModel):
+    entreprise: court(2000) = ""
+    questions: tolerante(QuestionEntretien, 15)
+    projets: tolerante(ProjetEntretien, 8)
+    a_demander: textes(300, 10)
+    vigilance: textes(300, 10)
+
+
+class MessageResultat(BaseModel):
+    objet: court(300, True) = ""
+    texte: Annotated[court(3000), NonVide]
+
+
+class EntrepriseAnalysee(BaseModel):
+    id: Identifiant
+    site: Annotated[str, BeforeValidator(url_ou_vide)] = ""
+    email: Annotated[str, BeforeValidator(email_ou_vide)] = ""
+    pertinence: Note
+    pourquoi: court(1000) = ""
+
+
+class EntreprisesResultat(BaseModel):
+    entreprises: tolerante(EntrepriseAnalysee, 5)
+
+
+class EvenementTrouve(BaseModel):
+    titre: Annotated[court(300, True), NonVide]
+    type: Annotated[
+        Literal["forum", "job_dating", "salon", "webinaire", "autre"],
+        BeforeValidator(lambda v: v if v in ("forum", "job_dating", "salon", "webinaire") else "autre"),
+    ] = "autre"
+    debut: date
+    fin: Annotated[Optional[date], BeforeValidator(date_ou_none)] = None
+    lieu: court(200, True) = ""
+    en_ligne: Annotated[bool, BeforeValidator(lambda v: v is True)] = False
+    url: Annotated[str, BeforeValidator(url_ou_vide), NonVide]
+    description: court(1000) = ""
+
+
+class EvenementsResultat(BaseModel):
+    evenements: tolerante(EvenementTrouve, 30)

@@ -57,6 +57,11 @@ def parametres_defaut() -> dict:
         "mail_corps": MAIL_CORPS,
         "mail_relance": MAIL_RELANCE,
         "sites_carrieres": [],
+        "note_auto": True,
+        "verification_auto": True,
+        "mail_claude": True,
+        "objectif_semaine": 5,
+        "debut_vise": "",
         "infos_candidat": {
             **{c: "" for c in INFOS_CANDIDAT},
             "pays": "France",
@@ -77,6 +82,10 @@ DEFAUTS = {
     "lettres.json": dict,
     "candidatures.json": dict,
     "formulaires.json": dict,
+    "taches.json": list,
+    "controles.json": dict,
+    "entreprises.json": list,
+    "evenements.json": lambda: {"le": None, "evenements": []},
     "comptes.json": dict,
     "parametres.json": parametres_defaut,
     "recherche.json": lambda: {
@@ -91,6 +100,29 @@ DEFAUTS = {
         "passe_prise_le": None,
     },
 }
+
+
+def offre_defaut() -> dict:
+    return {
+        "spontanee": False,
+        "autres_liens": [],
+        "note": None,
+        "note_pourquoi": "",
+        "note_points_forts": [],
+        "note_blocages": [],
+        "note_le": None,
+        "expiree": False,
+        "expiree_raison": "",
+        "verifiee_le": None,
+    }
+
+
+def vue_offre(offre: dict) -> dict:
+    return {**offre_defaut(), **offre}
+
+
+def vue_contact(contact: dict) -> dict:
+    return {"relance_le": None, "dernier_echange_le": None, "message": None, **contact}
 
 
 def dossier_donnees() -> str:

@@ -20,9 +20,30 @@ from pydantic import ValidationError
 from pypdf import PdfReader
 
 import boite
+import controles
+import courriers
 import documents
+import entreprises
+import entretiens
+import evenements
 import github
+import offres_claude
+import statistiques
 import stockage
+import taches
+from commun import (
+    DERNIER_APPEL,
+    ajouter_evenement,
+    candidature_vide,
+    entree_modifiable,
+    lire_candidature,
+    lire_date,
+    maintenant,
+    nouvelle_offre,
+    signaler,
+    trouver,
+    trouver_offre,
+)
 from modeles import (
     AgentFormulaireEntree,
     AgentLettreEntree,
@@ -56,6 +77,9 @@ async def duree_de_vie(_: FastAPI):
 
 app = FastAPI(title="Work-tracking", lifespan=duree_de_vie)
 
+for module in (taches, offres_claude, entreprises, evenements, controles, entretiens, courriers, statistiques):
+    app.include_router(module.router)
+
 
 @app.middleware("http")
 async def refuser_inter_sites(request: Request, appel):
@@ -73,26 +97,9 @@ async def erreur_validation(_: Request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": " ; ".join(messages) or "Requête invalide"})
 
 
-def maintenant() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def nouvelle_offre(entree, statut: str) -> dict:
-    offre = entree.model_dump(mode="json", exclude={"statut"})
-    offre.update(id=uuid.uuid4().hex, trouvee_le=maintenant(), statut=statut, notes="")
-    return offre
-
-
-def trouver(liste: list, identifiant: str, message: str) -> dict:
-    for element in liste:
-        if element["id"] == identifiant:
-            return element
-    raise HTTPException(status_code=404, detail=message)
-
-
 @app.get("/api/offres")
 def lister_offres():
-    return sorted(stockage.lire("offres.json"), key=lambda o: o["trouvee_le"], reverse=True)
+    return sorted((stockage.vue_offre(o) for o in stockage.lire("offres.json")), key=lambda o: o["trouvee_le"], reverse=True)
 
 
 @app.post("/api/offres", status_code=201)
@@ -116,7 +123,7 @@ def modifier_offre(identifiant: str, entree: OffreModif):
         offre = trouver(offres, identifiant, "Offre introuvable")
         ancien["statut"] = offre["statut"]
         offre.update(entree.model_dump(exclude_none=True))
-        return offre
+        return stockage.vue_offre(offre)
 
     offre = stockage.modifier("offres.json", action)
     if offre["statut"] != ancien["statut"]:
@@ -137,13 +144,16 @@ def supprimer_offre(identifiant: str):
     stockage.modifier("offres.json", action)
     stockage.modifier("lettres.json", lambda lettres: lettres.pop(identifiant, None))
     stockage.modifier("candidatures.json", lambda donnees: donnees.pop(identifiant, None))
+    stockage.modifier("controles.json", lambda donnees: donnees.pop(identifiant, None))
+    stockage.modifier("entreprises.json", lambda liste: [e.update(statut="proposee", offre_id=None) for e in liste if e.get("offre_id") == identifiant])
+    taches.supprimer(identifiant)
     supprimer_formulaires([identifiant])
     return Response(status_code=204)
 
 
 @app.post("/api/reinitialiser", status_code=204)
 def reinitialiser():
-    for nom in ("offres.json", "lettres.json", "candidatures.json"):
+    for nom in ("offres.json", "lettres.json", "candidatures.json", "taches.json", "controles.json", "entreprises.json", "evenements.json"):
         stockage.modifier(nom, lambda donnees: donnees.clear())
     supprimer_formulaires(None)
 
@@ -158,12 +168,12 @@ def reinitialiser():
 
 @app.get("/api/contacts")
 def lister_contacts():
-    return sorted(stockage.lire("contacts.json"), key=lambda c: c["nom"].lower())
+    return sorted((stockage.vue_contact(c) for c in stockage.lire("contacts.json")), key=lambda c: c["nom"].lower())
 
 
 @app.post("/api/contacts", status_code=201)
 def ajouter_contact(entree: ContactEntree):
-    contact = entree.model_dump()
+    contact = stockage.vue_contact(entree.model_dump(mode="json"))
     contact.update(id=uuid.uuid4().hex, cree_le=maintenant())
     stockage.modifier("contacts.json", lambda contacts: contacts.append(contact))
     return contact
@@ -173,8 +183,8 @@ def ajouter_contact(entree: ContactEntree):
 def remplacer_contact(identifiant: str, entree: ContactEntree):
     def action(contacts):
         contact = trouver(contacts, identifiant, "Contact introuvable")
-        contact.update(entree.model_dump())
-        return contact
+        contact.update(entree.model_dump(mode="json"))
+        return stockage.vue_contact(contact)
 
     return stockage.modifier("contacts.json", action)
 
@@ -316,14 +326,6 @@ def annuler_recherche():
     return stockage.modifier("recherche.json", action)
 
 
-def lire_date(valeur) -> Optional[datetime]:
-    try:
-        date = datetime.fromisoformat(valeur)
-    except (TypeError, ValueError):
-        return None
-    return date if date.tzinfo else date.replace(tzinfo=timezone.utc)
-
-
 def passe_due(recherche: dict) -> bool:
     intervalle = recherche["intervalle_heures"]
     if intervalle <= 0 or not recherche["domaine"].strip():
@@ -336,12 +338,7 @@ def passe_due(recherche: dict) -> bool:
     return datetime.now(timezone.utc) - max(dates) >= timedelta(hours=intervalle)
 
 
-DERNIER_APPEL = {"veille": None, "lettre": None, "formulaire": None}
 PASSE_MAX = timedelta(minutes=45)
-
-
-def signaler(agent: str):
-    DERNIER_APPEL[agent] = maintenant()
 
 
 @app.post("/api/agent/demande")
@@ -398,25 +395,6 @@ def enregistrer_passe(entree: PasseEntree):
     return {"ajoutees": ajoutees, "ignorees": len(entree.offres) - ajoutees}
 
 
-def candidature_vide() -> dict:
-    return {"brouillon": None, "envois": [], "reponses": [], "evenements": [], "relance_le": None}
-
-
-def lire_candidature(donnees: dict, identifiant: str) -> dict:
-    return {**candidature_vide(), **donnees.get(identifiant, {})}
-
-
-def entree_modifiable(donnees: dict, identifiant: str) -> dict:
-    entree = donnees.setdefault(identifiant, {})
-    for cle, defaut in candidature_vide().items():
-        entree.setdefault(cle, defaut)
-    return entree
-
-
-def ajouter_evenement(entree: dict, type_: str, texte: str, le: Optional[str] = None) -> None:
-    entree["evenements"].append({"le": le or maintenant(), "type": type_, "texte": texte})
-
-
 def reponse_humaine(candidature: dict) -> bool:
     return any(not r["automatique"] for r in candidature["reponses"])
 
@@ -448,6 +426,8 @@ def vue_candidature(identifiant: str, offre: dict, candidature: dict, lettre: di
         "reponses": candidature["reponses"],
         "evenements": candidature["evenements"],
         "relance_le": candidature["relance_le"],
+        "entretiens": candidature["entretiens"],
+        "demarches": candidature["demarches"],
         "a_relancer": est_a_relancer(candidature),
         "reponses_non_lues": sum(1 for r in candidature["reponses"] if not r["automatique"] and not r["vue"]),
         "etape": calculer_etape(offre["statut"], candidature, lettre, formulaire),
@@ -632,10 +612,6 @@ def expirer_lettres_orphelines() -> None:
                 e.update(statut="erreur", erreur="Rédaction interrompue : relance-la.", jeton="", maj_le=maintenant())
 
     stockage.modifier("lettres.json", action)
-
-
-def trouver_offre(identifiant: str) -> dict:
-    return trouver(stockage.lire("offres.json"), identifiant, "Offre introuvable")
 
 
 @app.get("/api/profil")
@@ -1487,4 +1463,12 @@ def lire_activite():
                 "depuis": e.get("commencee_le") or e.get("maj_le"),
             }
             break
-    return {"recherche": {"etat": etat, "depuis": depuis}, "lettres": lettres, "formulaire": formulaire, "agents": dict(DERNIER_APPEL), "boite": boite.etat()}
+    return {
+        "maintenant": maintenant(),
+        "recherche": {"etat": etat, "depuis": depuis},
+        "lettres": lettres,
+        "formulaire": formulaire,
+        "taches": taches.actives(),
+        "agents": dict(DERNIER_APPEL),
+        "boite": boite.etat(),
+    }
