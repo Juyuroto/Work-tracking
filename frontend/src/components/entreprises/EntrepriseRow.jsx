@@ -26,7 +26,7 @@ export default function EntrepriseRow({ entreprise: e, coche, onCoche, occupe, o
     if (await onEmail(valeur)) setEdition(false)
   }
 
-  const details = [e.ville, e.activite, e.effectif].filter(Boolean).join(' · ')
+  const details = [e.ville, e.activite, e.effectif?.replace(/(\d) (?=\d)/g, '$1\u00a0')].filter(Boolean).join(' · ')
 
   return (
     <li className="entreprise-row">

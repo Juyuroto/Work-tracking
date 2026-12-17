@@ -31,6 +31,7 @@ export default function EntreprisesPage({ filtre = '' }) {
   const [onglet, setOnglet] = useState('proposee')
   const [choisies, setChoisies] = useState([])
   const [occupe, setOccupe] = useState(false)
+  const [retenue, setRetenue] = useState(null)
 
   const recharger = useCallback(async (signal) => {
     try {
@@ -93,8 +94,14 @@ export default function EntreprisesPage({ filtre = '' }) {
     }
   }
 
-  const retenir = (id) =>
-    modifier(id, async () => ({ statut: 'retenue', offre_id: (await api.retenirEntreprise(id)).offre_id }))
+  const retenir = async (entreprise) => {
+    let offreId = null
+    const ok = await modifier(entreprise.id, async () => {
+      offreId = (await api.retenirEntreprise(entreprise.id)).offre_id
+      return { statut: 'retenue', offre_id: offreId }
+    })
+    if (ok) setRetenue({ nom: entreprise.nom, offreId })
+  }
 
   let liste
   if (erreur && !entreprises) {
@@ -122,7 +129,7 @@ export default function EntreprisesPage({ filtre = '' }) {
             onCoche={onglet === 'proposee' ? () => basculer(e.id) : null}
             occupe={occupe}
             onStatut={(statut) => modifier(e.id, () => api.updateEntreprise(e.id, { statut }))}
-            onRetenir={() => retenir(e.id)}
+            onRetenir={() => retenir(e)}
             onEmail={(email) => modifier(e.id, () => api.updateEntreprise(e.id, { email }))}
           />
         ))}
@@ -141,6 +148,14 @@ export default function EntreprisesPage({ filtre = '' }) {
       </aside>
 
       <div className="entreprises-page__centre">
+        <div role="status">
+          {retenue && (
+            <p className="entreprises-page__retenue">
+              {retenue.nom} est retenue.{' '}
+              <a href={`#/candidature/${retenue.offreId}`}>Préparer ma candidature</a>
+            </p>
+          )}
+        </div>
         {alerte && (
           <p className="entreprises-page__erreur" role="alert">
             {alerte}

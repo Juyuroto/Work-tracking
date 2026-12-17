@@ -55,3 +55,7 @@
 .entreprise-row__edition .field {
   flex: 1 1 14rem;
 }
+
+.entreprise-row__actions .button {
+  white-space: nowrap;
+}
