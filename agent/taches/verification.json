@@ -1,0 +1,1 @@
+{"type":"object","additionalProperties":false,"required":["offres"],"properties":{"offres":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["offre_id","etat","raison"],"properties":{"offre_id":{"type":"string"},"etat":{"type":"string","enum":["ouverte","expiree","inconnue"]},"raison":{"type":"string"}}}}}}

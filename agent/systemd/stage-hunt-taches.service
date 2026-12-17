@@ -1,0 +1,17 @@
+[Unit]
+Description=Petites tâches de Claude pour l'app : notes, contrôles, mails, entretiens, entreprises
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=claude
+WorkingDirectory=/opt/worktracking/agent
+Environment=PATH=/home/claude/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/worktracking/agent/taches.sh
+Restart=always
+RestartSec=10
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

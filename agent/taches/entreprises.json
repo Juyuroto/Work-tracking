@@ -1,0 +1,1 @@
+{"type":"object","additionalProperties":false,"required":["entreprises"],"properties":{"entreprises":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","site","email","pertinence","pourquoi"],"properties":{"id":{"type":"string"},"site":{"type":"string"},"email":{"type":"string"},"pertinence":{"type":"integer"},"pourquoi":{"type":"string"}}}}}}
