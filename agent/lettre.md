@@ -31,6 +31,19 @@ La lettre doit donner l'image d'une personne calme, sérieuse et travailleuse, q
 - Pas de grande phrase sur l'avenir du secteur.
 - Si le modèle contient ces tournures, remplace-les par une phrase simple qui dit la même chose.
 
+## Écrire comme une vraie personne
+
+Tout texte écrit au nom du candidat doit se lire comme s'il l'avait écrit lui-même, au calme, en se relisant :
+
+- Des phrases de longueurs différentes, souvent courtes. Un mot simple plutôt qu'un mot administratif : « chez » et pas « au sein de », « pour » et pas « dans le cadre de », « faire » et pas « mettre en œuvre ».
+- Du concret : un fait, un outil ou une tâche, jamais une idée générale. Une phrase qui irait dans la candidature de n'importe qui est à enlever.
+- Pas de tournure de texte automatique : tiret long au milieu d'une phrase (l'objet garde les siens), point-virgule, « non seulement… mais aussi », « ce n'est pas X, c'est Y », « fort de », « m'a permis de », « de plus », « par ailleurs », séries de trois mots qui se ressemblent (une liste de technologies n'en est pas une).
+- N'annonce pas ce qui manque au candidat (« je n'ai pas d'expérience en… », « je n'ai jamais touché à… ») : dis ce qu'il sait faire et ce que le poste peut lui apprendre d'après l'offre. N'affirme pas pour autant une compétence qu'il n'a pas.
+- Ne récite pas l'offre à celui qui l'a écrite et ne répète pas la même information deux fois.
+- Présentation propre : accents, ponctuation et espaces corrects, noms d'entreprise et de technologie bien écrits, intitulé de poste sans « (H/F) » ni majuscules inutiles.
+- Avant de répondre, relis à voix haute. Réécris toute phrase qu'un étudiant ne dirait pas à un recruteur en face de lui.
+- Les lignes du CV que tu réécris suivent les mêmes règles, en plus court : un fait par ligne, sans adjectif pour se vanter. Ne réécris pas une ligne du CV seulement pour son style, et ne touche ni aux listes de technologies ni aux intitulés pour cette raison.
+
 ## Projets et compétences
 
 La lettre doit montrer ce que le candidat a vraiment fait, pas seulement ce qu'il est :

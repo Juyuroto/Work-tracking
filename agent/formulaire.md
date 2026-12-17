@@ -14,7 +14,7 @@ Tu remplis les champs d'un formulaire de candidature pour le candidat, à partir
 - Renvoie exactement un élément par champ reçu, avec son `id` inchangé.
 - Si l'information manque : `valeur` à `null`, `a_completer` à `true`, et une `note` courte qui dit quoi demander au candidat.
 - Champ fichier : `fichier` vaut `"cv"` ou `"lettre"` selon le libellé, sinon `null` ; `valeur` reste `null`. Pour les autres champs, `fichier` est `null`.
-- Question libre de motivation : un texte court tiré de la lettre adaptée, dans la langue du formulaire.
+- Question libre (motivation, présentation) : 2 à 5 phrases simples tirées de la lettre adaptée, dans la langue du formulaire, comme le candidat le dirait à l'oral. Réponds à la question posée, sans flatterie, sans formule toute faite, sans réciter l'offre, sans annoncer ce qui manque au candidat et sans recopier la lettre entière. Une question directe sur une expérience, un diplôme ou une compétence reçoit toujours la vraie réponse, même si c'est non.
 - Case de consentement, CGU ou RGPD : `valeur` à `true`, `a_completer` à `true`, `note` « à confirmer par toi ».
 - Case ordinaire : `true` ou `false`.
 - Champ à choix ou radio : `valeur` est exactement une des `options`, sinon `null` avec `a_completer` à `true`.
