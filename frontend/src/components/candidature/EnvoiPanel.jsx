@@ -38,15 +38,14 @@ function dateHeure(iso) {
 const MODELE_OBJET = 'Candidature – {Type} – {poste}'
 const MODELE_CORPS = [
   'Bonjour,',
-  'Dans le cadre de ma recherche {de_type}, je vous adresse ma candidature pour le poste « {poste} » au sein de {entreprise}.',
-  'Vous trouverez ci-joint mon CV ainsi que ma lettre de motivation.',
-  'Je reste à votre disposition pour échanger à ce sujet.',
+  'Je vous envoie ma candidature pour le poste « {poste} » chez {entreprise}.',
+  'Vous trouverez mon CV et ma lettre de motivation en pièces jointes. Je suis disponible pour en parler, sur place ou à distance.',
   'Cordialement,\n{nom}',
 ].join('\n\n')
 const MODELE_RELANCE = [
   'Bonjour,',
-  'Je me permets de revenir vers vous au sujet de ma candidature pour le poste « {poste} » au sein de {entreprise}.',
-  "Auriez-vous eu l'occasion de l'examiner ? Ma motivation reste entière et je serais ravi d'échanger avec vous.",
+  'Je reviens vers vous au sujet de ma candidature « {poste} » chez {entreprise}. Avez-vous pu la regarder ?',
+  'Elle est toujours d\'actualité et je suis disponible pour en parler.',
   'Cordialement,\n{nom}',
 ].join('\n\n')
 

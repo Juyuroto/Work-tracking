@@ -10,14 +10,14 @@ VERROU = threading.Lock()
 
 MAIL_OBJET = "Candidature – {Type} – {poste}"
 MAIL_CORPS = (
-    "Bonjour,\n\nDans le cadre de ma recherche {de_type}, je vous adresse ma candidature pour le poste « {poste} » "
-    "au sein de {entreprise}.\n\nVous trouverez ci-joint mon CV ainsi que ma lettre de motivation.\n\n"
-    "Je reste à votre disposition pour échanger à ce sujet.\n\nCordialement,\n{nom}"
+    "Bonjour,\n\nJe vous envoie ma candidature pour le poste « {poste} » chez {entreprise}.\n\n"
+    "Vous trouverez mon CV et ma lettre de motivation en pièces jointes. "
+    "Je suis disponible pour en parler, sur place ou à distance.\n\nCordialement,\n{nom}"
 )
 MAIL_RELANCE = (
-    "Bonjour,\n\nJe me permets de revenir vers vous au sujet de ma candidature pour le poste « {poste} » "
-    "au sein de {entreprise}.\n\nAuriez-vous eu l'occasion de l'examiner ? Ma motivation reste entière et je serais "
-    "ravi d'échanger avec vous.\n\nCordialement,\n{nom}"
+    "Bonjour,\n\nJe reviens vers vous au sujet de ma candidature « {poste} » chez {entreprise}. "
+    "Avez-vous pu la regarder ?\n\nElle est toujours d'actualité et je suis disponible pour en parler.\n\n"
+    "Cordialement,\n{nom}"
 )
 
 INFOS_CANDIDAT = (
