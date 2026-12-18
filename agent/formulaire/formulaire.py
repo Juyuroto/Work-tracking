@@ -96,7 +96,7 @@ RE_CONF_FORTE = re.compile(
 RE_CGU_LOGIN = re.compile(r"cgu|cgv|conditions|terms|privacy|rgpd|gdpr|accept|consent|agree", re.I)
 RE_SUSPECT_LOGIN = re.compile(r"confirm|resaisi|ressaisi|retap|repeat|re-?enter|pr[ée]nom|first.?name|last.?name|family.?name|surname|nom de famille|new-password|\bnom\b(?! d.utilisateur)|(?<!user)(?<!user[ _-])\bname\b|t[ée]l[ée]phone|\bphone\b|cgu|terms", re.I)
 RE_LIEN_CONNEXION = re.compile(r"connectez-vous|se connecter|déjà (?:inscrit|enregistr|un compte)|already (?:registered|have an account)|sign ?in|log ?in", re.I)
-RE_PAGE_COMPTE = re.compile(r"(?:^|[/#])(?:sign-?up|register|inscription|activat(?:ion|e)|onboarding)(?:[/#]|$)", re.I)
+RE_PAGE_COMPTE = re.compile(r"(?:^|[/#])(?:sign-?up|register|inscription|activat(?:ion|e)|onboarding|welcome)(?:[/#]|$)", re.I)
 RE_CREER = re.compile(r"cr[ée]er (?:un |mon |votre )?compte|s'inscrire|inscription|sign ?up|register|create (?:an |your )?account|join|rejoindre|s'enregistrer|cr[ée]ez", re.I)
 RE_ROBOT = re.compile(
     r"access denied|accès refusé|acces refuse|just a moment|checking your browser|verify you are (?:a )?human|attention required|pardon our interruption|unusual traffic|are you a robot|êtes-vous un robot",
@@ -599,7 +599,7 @@ def msg_inscription(dom):
 
 
 def msg_activation(dom):
-    return f"{dom} demande de compléter ton compte avant de postuler : connecte-toi une fois toi-même sur ce site, termine l'activation, puis clique sur « Réessayer »"
+    return f"{dom} demande de compléter ton compte avant de postuler : connecte-toi une fois toi-même sur ce site, termine l'activation ou le profil demandé, puis clique sur « Réessayer »"
 
 
 def msg_connexion(dom):
