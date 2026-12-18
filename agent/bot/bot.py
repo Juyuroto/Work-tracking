@@ -652,7 +652,7 @@ class Bot(discord.Client):
             embed = discord.Embed(title=couper(f"Candidature : {titre}", 256), url=lien_offre or None, colour=BLEU)
             lien = lien_offre or "sur le site de l’offre"
             if statut in ("a_preparer", "en_preparation"):
-                embed.description = f"Pas d'adresse mail : je prépare le formulaire sur le site, je te le montre dès qu'il est prêt.\n{lien}"
+                embed.description = f"Pas d'adresse mail : je cherche l'offre sur le site carrières de l'entreprise pour y préparer le formulaire, je te le montre dès qu'il est prêt.\nAnnonce : {lien}"
             elif statut == "erreur":
                 embed.description = f"La préparation du formulaire a échoué : {couper(formulaire.get('raison') or formulaire.get('note') or 'raison inconnue', 500)}\n{lien}"
             else:
