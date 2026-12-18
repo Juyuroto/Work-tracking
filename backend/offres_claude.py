@@ -91,7 +91,7 @@ def contexte_note(tache: dict) -> dict:
         "competences": infos.get("competences", ""),
         "projets": infos.get("projets", ""),
         "recherche": {c: recherche[c] for c in ("domaine", "type", "lieux", "mots_cles")},
-        "infos": {c: infos.get(c, "") for c in ("disponibilite", "duree", "mobilite")},
+        "infos": {c: infos.get(c, "") for c in ("disponibilite", "duree", "mobilite", "niveau_etudes", "formation", "fin_etudes")},
         "offres": [
             {**{c: o.get(c, "") for c in ("id", "titre", "entreprise", "lieu", "type", "teletravail")}, "description": o.get("description", "")[:3000]}
             for o in offres

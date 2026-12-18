@@ -68,7 +68,7 @@ assert [o["id"] for o in offres_claude.a_noter()].count("sp") == 0
 offres_claude.demander_notes()
 assert taches.lister_taches("note") == []
 stockage.modifier("profil.json", lambda p: p.update(cv_modele="CV texte, adresse a la rue X"))
-stockage.modifier("parametres.json", lambda p: p["infos_candidat"].update(competences="Python", telephone="0600000000", adresse="rue X"))
+stockage.modifier("parametres.json", lambda p: p["infos_candidat"].update(competences="Python", niveau_etudes="Bac+4", telephone="0600000000", adresse="rue X"))
 offres_claude.demander_notes()
 assert len(taches.lister_taches("note")) == 1
 assert taches.lister_taches("note")[0]["statut"] == "demandee"
@@ -77,6 +77,7 @@ reponse = taches.prendre_demande_tache()
 assert reponse["type"] == "note"
 contexte = reponse["contexte"]
 assert {o["id"] for o in contexte["offres"]} == set(ids[:2]) and contexte["cv"] and contexte["competences"] == "Python"
+assert contexte["infos"]["niveau_etudes"] == "Bac+4" and "formation" in contexte["infos"] and "fin_etudes" in contexte["infos"]
 assert "0600000000" not in str(contexte) and "rue X" not in str(contexte["offres"])
 resultat = {"notes": [
     {"offre_id": ids[0], "note": 4, "pourquoi": "Colle", "points_forts": ["Python"], "blocages": []},
