@@ -55,6 +55,8 @@ principale = next(o for o in offres() if o["url"] == "https://a.fr/1")
 main.modifier_offre(principale["id"], main.OffreModif(statut="refusee"))
 assert passe(offre("https://e.fr/9"))["regroupees"] == 1
 assert code(main.ajouter_offre, main.OffreManuelle(url="https://e.fr/9/", titre="X", entreprise="Y", type="stage")) == 409
+assert main.ajouter_offre(main.OffreManuelle(url="https://f.fr/10", titre="X", entreprise="Y", type="stage", spontanee=True))["spontanee"] is True
+assert main.ajouter_offre(main.OffreManuelle(url="https://f.fr/11", titre="X", entreprise="Y", type="stage"))["spontanee"] is False
 
 stockage.modifier("offres.json", lambda liste: liste.clear())
 passe(offre("https://a.fr/1", titre="Dev A"), offre("https://a.fr/2", titre="Dev B"), offre("https://a.fr/3", titre="Dev C"))

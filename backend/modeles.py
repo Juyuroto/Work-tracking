@@ -89,6 +89,7 @@ class OffreBase(BaseModel):
 
 class OffreManuelle(OffreBase):
     statut: Statut = "enregistree"
+    spontanee: bool = False
 
 
 class OffreAgent(OffreBase):
