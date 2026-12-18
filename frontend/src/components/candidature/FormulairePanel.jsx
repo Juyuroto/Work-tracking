@@ -457,11 +457,16 @@ export default function FormulairePanel({ offre }) {
     contenu = (
       <>
         <p className="formulaire-panel__neutre">{data.raison || 'Ce formulaire est à finir à la main.'}</p>
-        {data.url && (
-          <Button variant="secondary" href={data.url} externe icon="externe">
-            Ouvrir le formulaire
+        <div className="formulaire-panel__actions">
+          {data.url && (
+            <Button variant="secondary" href={data.url} externe icon="externe">
+              Ouvrir le formulaire
+            </Button>
+          )}
+          <Button variant="secondary" disabled={occupe} onClick={() => lancer(() => api.preparerFormulaire(id))}>
+            Réessayer
           </Button>
-        )}
+        </div>
         {champs.length > 0 && (
           <dl className="formulaire-panel__reponses">
             {champs.map((c) => {
