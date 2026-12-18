@@ -1292,7 +1292,7 @@ def prendre_demande_formulaire():
                 "jeton": entree["jeton"],
                 "offre": {**{c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "url", "description")}, "spontanee": bool(offre.get("spontanee"))},
                 "site": site_carriere_active(offre["url"]),
-                "candidat": {"nom": profil["nom"], **parametres["infos_candidat"]},
+                "candidat": {"nom": profil["nom"], **stockage.parametres_defaut()["infos_candidat"], **parametres["infos_candidat"]},
                 "lettre": lettre.get("lettre", ""),
                 "cv": lettre.get("cv", ""),
                 "fichiers": {"cv": f"/api/offres/{identifiant}/cv.pdf?repli=1", "lettre": f"/api/offres/{identifiant}/lettre.pdf?repli=1"},

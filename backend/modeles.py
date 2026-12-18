@@ -203,6 +203,18 @@ def verifier_github(valeur: str) -> str:
 Github200 = Annotated[texte(200), UneLigne, AfterValidator(verifier_github)]
 
 
+def verifier_naissance(valeur: str) -> str:
+    if valeur == "":
+        return valeur
+    try:
+        jour = date.fromisoformat(valeur)
+    except ValueError:
+        raise ValueError("date attendue au format AAAA-MM-JJ")
+    if not date(1900, 1, 1) <= jour <= date.today():
+        raise ValueError("date de naissance hors limites")
+    return jour.isoformat()
+
+
 class InfosCandidatEntree(BaseModel):
     email: Optional[Annotated[texte(200), UneLigne, AfterValidator(verifier_email)]] = None
     telephone: Optional[Ligne200] = None
@@ -222,6 +234,17 @@ class InfosCandidatEntree(BaseModel):
     pretentions: Optional[Ligne200] = None
     autorisation_travail: Optional[Ligne200] = None
     autres: Optional[texte(2000)] = None
+    civilite: Optional[Literal["", "Monsieur", "Madame", "Autre"]] = None
+    date_naissance: Optional[Annotated[str, AfterValidator(verifier_naissance)]] = None
+    nationalite: Optional[Ligne200] = None
+    preavis: Optional[Ligne200] = None
+    niveau_etudes: Optional[Literal["", "Bac", "Bac+1", "Bac+2", "Bac+3", "Bac+4", "Bac+5", "Bac+6 et plus"]] = None
+    ecole: Optional[Ligne200] = None
+    formation: Optional[Ligne200] = None
+    fin_etudes: Optional[Ligne200] = None
+    langues: Optional[Ligne200] = None
+    experience: Optional[Ligne200] = None
+    handicap: Optional[Literal["", "Non", "Oui", "Je préfère ne pas répondre"]] = None
 
 
 class GithubEntree(BaseModel):
