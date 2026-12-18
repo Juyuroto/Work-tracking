@@ -1221,14 +1221,14 @@ def meme_portail(page, etat):
 
 
 def reprises(publics, precedents):
-    sortie = {}
+    sortie, pris = {}, set()
+    valides = [p for p in precedents or [] if isinstance(p, dict) and not p.get("a_completer") and (p.get("valeur") is not None or p.get("fichier"))]
     for e in publics:
-        for p in precedents or []:
-            if not isinstance(p, dict) or p.get("a_completer") or (p.get("valeur") is None and not p.get("fichier")):
-                continue
-            if p.get("type") == e["type"] and (p.get("id") == e["id"] or p.get("label") == e["label"]):
-                sortie[e["id"]] = {"valeur": p.get("valeur"), "fichier": p.get("fichier"), "a_completer": False, "note": "", "confirme": True}
-                break
+        cands = [i for i, p in enumerate(valides) if i not in pris and p.get("type") == e["type"] and p.get("label") == e["label"]]
+        if cands:
+            i = next((i for i in cands if valides[i].get("id") == e["id"]), cands[0])
+            pris.add(i)
+            sortie[e["id"]] = {"valeur": valides[i].get("valeur"), "fichier": valides[i].get("fichier"), "a_completer": False, "note": "", "confirme": True}
     return sortie
 
 
