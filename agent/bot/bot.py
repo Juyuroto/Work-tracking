@@ -403,7 +403,7 @@ class Bot(discord.Client):
             if cree is None:
                 await self.dire("Cette offre est déjà dans l'app.")
                 return
-        sans_mail = " Je n'ai pas trouvé d'adresse mail : donne-m'en une." if offre["spontanee"] and not offre["email"] else ""
+        sans_mail = " Pas d'adresse mail trouvée : je cherche son formulaire de candidature spontanée." if offre["spontanee"] and not offre["email"] else ""
         await self.dire(f"Ajoutée : {couper(cree['titre'], 100)} — {couper(cree['entreprise'], 60)}.{sans_mail} " + await self.interesse(cree["id"]))
 
     async def ecarter(self, offre_id: str) -> str:
@@ -674,7 +674,8 @@ class Bot(discord.Client):
             embed = discord.Embed(title=couper(f"Candidature : {titre}", 256), url=lien_offre or None, colour=BLEU)
             lien = lien_offre or "sur le site de l’offre"
             if statut in ("a_preparer", "en_preparation"):
-                embed.description = f"Pas d'adresse mail : je cherche l'offre sur le site carrières de l'entreprise pour y préparer le formulaire, je te le montre dès qu'il est prêt.\nAnnonce : {lien}"
+                cible = "sa page de candidature spontanée" if offre.get("spontanee") else "l'offre"
+                embed.description = f"Pas d'adresse mail : je cherche {cible} sur le site carrières de l'entreprise pour y préparer le formulaire, je te le montre dès qu'il est prêt.\nAnnonce : {lien}"
             elif statut == "erreur":
                 embed.description = f"La préparation du formulaire a échoué : {couper(formulaire.get('raison') or formulaire.get('note') or 'raison inconnue', 500)}\n{lien}"
             else:
