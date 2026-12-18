@@ -49,6 +49,9 @@ LOGICIELS = tuple(re.compile(x) for x in (
     r"(?:[a-z0-9-]+\.)+taleo\.net", r"careers-[a-z0-9-]+\.icims\.com", r"(?:[a-z0-9-]+\.)+csod\.com",
     r"jobs\.jobvite\.com", r"jobs\.smartrecruiters\.com",
 ))
+PORTAILS_PARTAGES = (re.compile(r"career\d*\.successfactors\.(?:eu|com)"),)
+MOTS_PORTAIL = {"www", "careers", "career", "carrieres", "carriere", "jobs", "job", "emploi", "emplois", "recrutement", "talent", "talents", "rh", "fr", "en"}
+RE_SPONTANEE = re.compile(r"candidatures? spontan[ée]es?|candidater spontan[ée]ment|postuler spontan[ée]ment|spontaneous application|open application|unsolicited application|apply spontaneously", re.I)
 PARAMS_OFFRE = {"company", "career_company", "career_job_req_id", "jobid", "job_id", "jk", "job", "gh_jid", "reqid", "requisitionid", "jobreqid", "offerid", "id"}
 MAX_SAUTS = 4
 CACHE_DNS = {}
@@ -512,7 +515,34 @@ RE_POSTULER_EXACT = re.compile(r"(?:easy )?(?:postuler|candidater|apply|je postu
 RE_PAS_POSTULER = re.compile(RE_SSO.pattern + r"|indeed|filtre|filter|alerte|alert", re.I)
 
 
-def trouver_postuler(page):
+def trouver_spontanee(page):
+    for zone in (page.locator("main, [role=dialog]"), page):
+        for role in ("button", "link"):
+            loc = zone.get_by_role(role, name=RE_SPONTANEE).or_(zone.get_by_role(role).filter(has_text=RE_SPONTANEE))
+            if loc.count():
+                return loc.first
+    return None
+
+
+def mailto_de(bouton):
+    href = (bouton.get_attribute("href") or "").strip()
+    if not href.lower().startswith("mailto:"):
+        return None
+    adresse = urllib.parse.unquote(href[7:].partition("?")[0]).strip()
+    return adresse if re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", adresse, re.I) else "l'adresse indiquée sur le site"
+
+
+def trouver_postuler(page, spontanee=False, clique=False):
+    if spontanee:
+        bouton = None if clique else trouver_spontanee(page)
+        if bouton is not None:
+            return bouton
+        try:
+            entete = page.title() + " " + " ".join(page.locator("h1").all_inner_texts()[:3])
+        except PWError:
+            entete = ""
+        if not RE_SPONTANEE.search(entete):
+            return None
     for zone in (page.locator("main, [role=dialog]"), page):
         for role in ("button", "link", "tab"):
             loc = zone.get_by_role(role, name=RE_POSTULER).or_(zone.get_by_role(role).filter(has_text=RE_POSTULER))
@@ -555,13 +585,40 @@ def attendre_page(page):
         pass
 
 
-def verifier_hote(page, dom):
-    if not hote_ok(page.url, dom):
+def verifier_hote(page, dom, etat=None):
+    lie = (etat or {}).get("portail_lie")
+    if not hote_ok(page.url, dom) or (lie and dom == lie[1] and locataire(page.url) != lie[2]):
         raise Finir(MSG_HORS_DOMAINE)
+
+
+def locataire(url):
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+    return ((q.get("company") or q.get("career_company") or [""])[0]).strip().lower()
+
+
+def portail_lie(url, etat):
+    lie = etat.get("portail_lie")
+    return lie if lie and hote_ok(url, lie[1]) and locataire(url) == lie[2] else None
+
+
+def meme_entreprise(locataire_, domaine):
+    labels = [x for x in domaine.split(".")[:-1] if x not in MOTS_PORTAIL and len(x) >= 3]
+    return len(locataire_) >= 3 and any(x.startswith(locataire_) or locataire_.startswith(x) for x in labels)
+
+
+def lier_portail(avant, page, doms, etat):
+    depart = next((x for x in doms if hote_ok(avant, x)), None)
+    h = hote_page(page).lower()
+    lc = locataire(page.url)
+    if depart and not job_board(avant, etat) and meme_entreprise(lc, depart) and any(x.fullmatch(h) for x in PORTAILS_PARTAGES):
+        etat["portail_lie"] = (depart, h, lc)
 
 
 def choisir_compte(url, doms, etat):
     candidats = sorted((x for x in doms if hote_ok(url, x)), key=len, reverse=True)
+    lie = portail_lie(url, etat)
+    if not candidats and lie and compte_de(lie[0], etat) is not None:
+        return lie[1], compte_de(lie[0], etat)
     if not candidats:
         raise Finir(MSG_HORS_DOMAINE)
     for x in candidats:
@@ -647,7 +704,7 @@ def connecter(page, doms, etat):
         try:
             if not mot_de_passe_visible(page):
                 champ = champ_identifiant(page)
-                verifier_hote(page, dom)
+                verifier_hote(page, dom, etat)
                 champ.fill(identifiant, timeout=5000)
                 suite = trouver(zone_de(champ, page), RE_SUIVANT_LOGIN) or trouver(page, RE_SUIVANT_LOGIN)
                 if suite is None:
@@ -666,10 +723,10 @@ def connecter(page, doms, etat):
                 champ = champ_identifiant(page)
                 if champ is None:
                     raise Finir("Champ identifiant introuvable : à finir à la main")
-                verifier_hote(page, dom)
+                verifier_hote(page, dom, etat)
                 champ.fill(identifiant, timeout=5000)
             mdp = page.locator("input[type=password]:visible").first
-            verifier_hote(page, dom)
+            verifier_hote(page, dom, etat)
             mdp.fill(secret, timeout=5000)
             valider = trouver(zone_de(mdp, page), RE_VALIDER_LOGIN) or trouver(page, RE_VALIDER_LOGIN)
             if valider is None:
@@ -689,13 +746,14 @@ def connecter(page, doms, etat):
 
 
 def gerer_connexion(page, doms, etat):
-    if not any(hote_ok(page.url, x) for x in doms):
+    lie = portail_lie(page.url, etat)
+    if not any(hote_ok(page.url, x) for x in doms) and not lie:
         return False
     if mot_de_passe_visible(page) and not vrai_login(page):
         lien = page.get_by_role("link", name=RE_LIEN_CONNEXION)
-        hotes = [x for x in doms if hote_ok(page.url, x)]
+        hotes = [x for x in doms if hote_ok(page.url, x)] or [lie[0]]
         if not lien.count() or not any(compte_de(x, etat) for x in hotes):
-            raise Inscription(msg_inscription(hotes[0]), page)
+            raise Inscription(msg_inscription(hote_page(page) if lie else hotes[0]), page)
         try:
             lien.first.click(timeout=5000)
         except PWTimeout:
@@ -803,23 +861,28 @@ def ouvrir_formulaire(page, ctx, offre_url, doms, etat):
         aller(page, offre_url)
     r, vu = None, False
     for _ in range(MAX_SAUTS):
-        bouton = trouver_postuler(page)
+        bouton = trouver_postuler(page, etat.get("spontanee"), etat.get("spontanee_clique"))
         if bouton is None:
             break
         vu = True
         r = formulaire_deja_present(page, bouton)
         if r is not None:
             break
+        adresse = mailto_de(bouton)
+        if adresse is not None:
+            raise Finir(f"Ce site prend les candidatures par mail ({adresse}) : saisis cette adresse dans l'app, partie Envoi")
         avant = page.url
         page = suivre(page, ctx, bouton)
-        etat["postule"] = True
+        etat.update(postule=True, spontanee_clique=bool(etat.get("spontanee")))
+        lier_portail(avant, page, doms, etat)
         if gerer_connexion(page, doms, etat):
             aller(page, offre_url)
+            etat["spontanee_clique"] = False
             r = None
             continue
         if anti_robot(page):
             raise Robot(MSG_ROBOT)
-        suite = trouver_postuler(page) is not None
+        suite = trouver_postuler(page, etat.get("spontanee"), True) is not None
         r = attendre_formulaire(page, 2 if suite else 10)
         if r["champs"] or not suite or page.url == avant:
             break
@@ -860,7 +923,9 @@ def origine_sure(url, d, etat, bloquee):
     h = (p.hostname or "").lower()
     if not schema_ok(p) or h == (urllib.parse.urlsplit(bloquee).hostname or "").lower() or hote_local(url) or job_board(url, d):
         return False
-    if (d.get("offre") or {}).get("spontanee") and not p.path.strip("/"):
+    offre = d.get("offre") or {}
+    accueil = (urllib.parse.urlsplit(offre.get("url") or "").hostname or "").lower()
+    if offre.get("spontanee") and not p.path.strip("/") and (not accueil or h == accueil):
         return False
     mot = premier_mot((d.get("offre") or {}).get("entreprise"))
     return logiciel_connu(url) or hote_declare(url, etat["declares"]) or bool(mot) and any(x.startswith(mot) for x in h.split(".")[:-1])
@@ -890,8 +955,8 @@ def chercher_origine(d, etat, bloquee):
 
 def ouvrir_avec_repli(d, page, ctx, doms, etat, res):
     essais = [d["offre"]["url"]]
-    if d["mode"] == "envoyer" and d.get("url"):
-        essais.append(d["url"])
+    if d["mode"] == "envoyer":
+        essais += [u for u in (d.get("depart"), d.get("url")) if u and u not in essais]
     bloques, origine = [], ""
     spontanee = bool(d["offre"].get("spontanee"))
     if d["mode"] == "preparer" and (spontanee or job_board(essais[0], d)):
@@ -907,9 +972,11 @@ def ouvrir_avec_repli(d, page, ctx, doms, etat, res):
     for url in essais:
         if page.is_closed():
             page = ctx.new_page()
-        etat.update(postule=False, connecte=False, origine=url == origine)
+        etat.update(postule=False, connecte=False, origine=url == origine, portail_lie=None, spontanee_clique=False)
         try:
-            return ouvrir_formulaire(page, ctx, url, doms, etat)
+            ouvert = ouvrir_formulaire(page, ctx, url, doms, etat)
+            res["depart"] = url_offre(url)
+            return ouvert
         except Robot:
             bloques.append(url)
         if d["mode"] == "preparer" and len(bloques) == 1 and not origine:
@@ -1455,7 +1522,7 @@ def executer(d, dossier, res, journal):
     fichiers = telecharger(d, dossier)
     session = SESSIONS / (re.sub(r"[^a-z0-9.-]", "_", dom) + ".json") if dom else None
     etat = {"phase": "avant", "mode": mode, "dom": None, "portail": None, "portail_cle": None, "valeurs": [],
-            "comptes": {}, "postule": False, "connecte": False, "jeton": d["jeton"], "declares": domaines_declares(d, site, doms), "compte_decl": domaines_declares(d, site, doms, True)}
+            "comptes": {}, "postule": False, "connecte": False, "jeton": d["jeton"], "spontanee": bool((d.get("offre") or {}).get("spontanee")), "portail_lie": None, "job_boards": d.get("job_boards") or [], "declares": domaines_declares(d, site, doms), "compte_decl": domaines_declares(d, site, doms, True)}
     captures = []
     with sync_playwright() as pw:
         navigateur = lancer(pw)
@@ -1564,7 +1631,7 @@ def traiter(d):
     for b in journal:
         print(f"Requête bloquée : {b}", file=sys.stderr)
     print(f"Offre {id_} ({d['mode']}) : {res['statut']}", file=sys.stderr)
-    corps = {"jeton": jeton, "statut": res["statut"], "raison": res["raison"], "url": res["url"], "champs": res["champs"]}
+    corps = {"jeton": jeton, "statut": res["statut"], "raison": res["raison"], "url": res["url"], "depart": res.get("depart", ""), "champs": res["champs"]}
     if res["png"]:
         q = urllib.parse.urlencode({"jeton": jeton, "type": res["type"]})
         appel_repete("PUT", f"/api/agent/formulaire/{id_}/capture?{q}", res["png"], "image/png")

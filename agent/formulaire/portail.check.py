@@ -1,0 +1,102 @@
+import ast
+import re
+import urllib.parse
+from pathlib import Path
+
+SOURCE = Path(__file__).with_name("formulaire.py").read_text()
+FONCTIONS = {"job_board", "hote_dans", "domaine_site", "ouvrir_avec_repli", "origine_sure", "locataire", "portail_lie",
+             "lier_portail", "choisir_compte", "hote_ok", "meme_entreprise", "verifier_hote"}
+CONSTANTES = ("JOB_BOARDS", "MSG_", "PORTAILS_PARTAGES", "MOTS_PORTAIL", "RE_SPONTANEE")
+
+
+class Finir(Exception):
+    pass
+
+
+class Robot(Finir):
+    pass
+
+
+class Page:
+    def __init__(self, url):
+        self.url = url
+
+    def is_closed(self):
+        return False
+
+
+COMPTES = {"careers.acme.com": ("moi", "x"), "www.jobteaser.com": ("jt", "y")}
+noeuds = [n for n in ast.parse(SOURCE).body if (isinstance(n, ast.FunctionDef) and n.name in FONCTIONS)
+          or (isinstance(n, ast.Assign) and any(getattr(t, "id", "").startswith(CONSTANTES) for t in n.targets))]
+ns = {"re": re, "urllib": urllib, "Finir": Finir, "Robot": Robot, "schema_ok": lambda p: p.scheme == "https", "hote_local": lambda u: False,
+      "premier_mot": lambda e: (e or "").lower().split()[0] if e else "", "logiciel_connu": lambda u: False, "hote_declare": lambda u, x: False,
+      "compte_de": lambda dom, etat: COMPTES.get(dom), "hote_page": lambda p: urllib.parse.urlsplit(p.url).hostname or "", "url_offre": lambda u: u}
+exec(compile(ast.Module(noeuds, []), "formulaire.py", "exec"), ns)
+
+assert ns["RE_SPONTANEE"].search("CANDIDATURE SPONTANÉE") and ns["RE_SPONTANEE"].search("Candidatures spontanées")
+assert not ns["RE_SPONTANEE"].search("Toutes les offres")
+
+SF = "https://career5.successfactors.eu/career?career_company=acme&company=acme&loginFlowRequired=true&_s_crb=x"
+DOMS = ["careers.acme.com", "www.jobteaser.com"]
+etat = {"portail_lie": None, "job_boards": []}
+ns["lier_portail"]("https://careers.acme.com/fr/", Page(SF), DOMS, etat)
+assert etat["portail_lie"] == ("careers.acme.com", "career5.successfactors.eu", "acme")
+assert ns["choisir_compte"](SF, DOMS, etat) == ("career5.successfactors.eu", ("moi", "x"))
+ns["verifier_hote"](Page(SF), "career5.successfactors.eu", etat)
+for url in (SF.replace("company=acme", "company=autre"), "https://career5.successfactors.eu/career"):
+    try:
+        ns["verifier_hote"](Page(url), "career5.successfactors.eu", etat)
+        raise AssertionError(url)
+    except Finir:
+        pass
+    try:
+        ns["choisir_compte"](url, DOMS, etat)
+        raise AssertionError(url)
+    except Finir:
+        pass
+for avant, cible in (("https://careers.acme.com/fr/", SF.replace("company=acme", "company=autre")),
+                     ("https://www.jobteaser.com/fr/job/1", "https://career5.successfactors.eu/career?company=jobteaser"),
+                     ("https://careers.acme.com/fr/", "https://evil.example/career?company=acme"),
+                     ("https://www.hellowork.com/x", SF)):
+    e = {"portail_lie": None, "job_boards": []}
+    ns["lier_portail"](avant, Page(cible), DOMS, e)
+    assert e["portail_lie"] is None, (avant, cible)
+
+offre = {"entreprise": "Acme", "spontanee": True, "url": "https://www.acme.com/"}
+assert ns["origine_sure"]("https://careers.acme.com/fr/", {"offre": offre}, {"declares": []}, "")
+assert not ns["origine_sure"]("https://www.acme.com/", {"offre": offre}, {"declares": []}, "")
+assert not ns["origine_sure"]("https://www.hellowork.com/acme", {"offre": offre}, {"declares": []}, "")
+
+ouverts = []
+
+
+def ouvrir(page, ctx, url, doms, etat):
+    ouverts.append(url)
+    if "bloque" in url:
+        raise Robot("bloque")
+    return page, {}
+
+
+def essai(d, origine):
+    ouverts.clear()
+    ns["ouvrir_formulaire"] = ouvrir
+    ns["chercher_origine"] = lambda d, etat, url: origine
+    res = {}
+    try:
+        ns["ouvrir_avec_repli"](d, Page(""), None, [], {}, res)
+        sortie = "ok"
+    except Finir as e:
+        sortie = f"{type(e).__name__}:{e}"
+    return sortie, list(ouverts), res.get("depart")
+
+
+CARRIERES = "https://careers.acme.com/fr/"
+assert essai({"mode": "preparer", "offre": offre}, CARRIERES) == ("ok", [CARRIERES], CARRIERES)
+assert essai({"mode": "preparer", "offre": offre}, "")[0].startswith("Finir:Pas de page de candidature spontanée")
+assert essai({"mode": "envoyer", "offre": offre, "depart": CARRIERES, "url": SF}, "") == ("ok", [CARRIERES], CARRIERES)
+assert essai({"mode": "preparer", "offre": {"url": "https://www.hellowork.com/x"}}, "https://careers.acme.com/job/1")[1] == ["https://careers.acme.com/job/1"]
+assert essai({"mode": "preparer", "offre": {"url": "https://www.hellowork.com/x"}}, "")[0].startswith("Finir:Offre de job board")
+assert essai({"mode": "envoyer", "offre": {"url": "https://www.hellowork.com/x"}, "url": "https://www.hellowork.com/x"}, "")[0].startswith("Finir:Préparation faite sur un job board")
+assert essai({"mode": "envoyer", "offre": {"url": "https://bloque.acme.com/o"}, "depart": "https://careers.acme.com/o", "url": "https://careers.acme.com/apply"}, "")[1] == [
+    "https://bloque.acme.com/o", "https://careers.acme.com/o"]
+print("ok")
