@@ -1081,7 +1081,7 @@ def preparer_formulaire(identifiant: str, offre: dict) -> dict:
         instant = maintenant()
         precedents = champs_repondus(formulaires.get(identifiant, {}))
         formulaires[identifiant] = {
-            "statut": "a_preparer", "raison": "", "url": "", "site": hote, "jeton": uuid.uuid4().hex,
+            "statut": "a_preparer", "raison": "", "url": "", "depart": "", "site": hote, "jeton": uuid.uuid4().hex,
             "demandee_le": instant, "maj_le": instant, "envoye_le": None,
             "champs": [], "capture": False, "capture_envoi": False,
             "champs_precedents": precedents,
@@ -1297,6 +1297,7 @@ def prendre_demande_formulaire():
                 "cv": lettre.get("cv", ""),
                 "fichiers": {"cv": f"/api/offres/{identifiant}/cv.pdf?repli=1", "lettre": f"/api/offres/{identifiant}/lettre.pdf?repli=1"},
                 "url": entree["url"],
+                "depart": entree.get("depart", ""),
                 "champs": champs_avec_etape(entree["champs"]) if envoi else [],
                 "champs_precedents": [] if envoi else entree.get("champs_precedents", []),
                 "sites_compte": sites_compte,
@@ -1345,6 +1346,7 @@ def enregistrer_formulaire_agent(offre_id: str, entree: AgentFormulaireEntree):
         instant = maintenant()
         if formulaire["statut"] == "en_preparation":
             formulaire["champs"] = [c.model_dump() for c in entree.champs]
+            formulaire["depart"] = entree.depart
         if entree.url:
             formulaire["url"] = entree.url
         formulaire.update(statut=entree.statut, raison=entree.raison, maj_le=instant)

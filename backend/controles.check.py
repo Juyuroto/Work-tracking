@@ -161,4 +161,14 @@ stockage.modifier("offres.json", lambda o: o.append({**stockage.offre_defaut(), 
 main.modifier_offre("o3", main.OffreModif(statut="enregistree"))
 assert "o3" not in stockage.lire("formulaires.json")
 
+main.signaler = lambda *args: None
+tache = main.prendre_demande_formulaire()
+assert tache["mode"] == "preparer" and tache["depart"] == ""
+jeton = tache["jeton"]
+main.enregistrer_formulaire_agent("o2", main.AgentFormulaireEntree(jeton=jeton, statut="a_valider", url="https://x.fr/final", depart="https://x.fr/carrieres"))
+assert stockage.lire("formulaires.json")["o2"]["depart"] == "https://x.fr/carrieres"
+main.valider_formulaire("o2")
+tache = main.prendre_demande_formulaire()
+assert tache["mode"] == "envoyer" and tache["depart"] == "https://x.fr/carrieres" and tache["url"] == "https://x.fr/final"
+
 print("controles.check.py ok")
