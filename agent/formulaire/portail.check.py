@@ -5,8 +5,8 @@ from pathlib import Path
 
 SOURCE = Path(__file__).with_name("formulaire.py").read_text()
 FONCTIONS = {"job_board", "hote_dans", "domaine_site", "ouvrir_avec_repli", "origine_sure", "locataire", "portail_lie",
-             "lier_portail", "choisir_compte", "hote_ok", "meme_entreprise", "verifier_hote"}
-CONSTANTES = ("JOB_BOARDS", "MSG_", "PORTAILS_PARTAGES", "MOTS_PORTAIL", "RE_SPONTANEE", "RE_REFUS_COOKIES")
+             "lier_portail", "choisir_compte", "hote_ok", "meme_entreprise", "verifier_hote", "fusionner"}
+CONSTANTES = ("JOB_BOARDS", "MSG_", "PORTAILS_PARTAGES", "MOTS_PORTAIL", "RE_SPONTANEE", "RE_REFUS_COOKIES", "RE_DEPLIER")
 
 
 class Finir(Exception):
@@ -33,6 +33,14 @@ ns = {"re": re, "urllib": urllib, "Finir": Finir, "Robot": Robot, "schema_ok": l
       "compte_de": lambda dom, etat: COMPTES.get(dom), "hote_page": lambda p: urllib.parse.urlsplit(p.url).hostname or "", "url_offre": lambda u: u}
 exec(compile(ast.Module(noeuds, []), "formulaire.py", "exec"), ns)
 
+assert ns["RE_DEPLIER"].search("Développer toutes les sections") and ns["RE_DEPLIER"].search("Expand all")
+assert not ns["RE_DEPLIER"].search("Réduire toutes les sections")
+champ = lambda t, actuelle, options=(): {"id": "x", "label": "L", "type": t, "requis": True, "options": list(options), "actuelle": actuelle}
+garde = ns["fusionner"]([champ("email", "moi@exemple.fr"), champ("choix", "France", ["France"]), champ("choix", "Autre", ["France"]), champ("case", "")],
+                        {"x": {"valeur": "", "a_completer": False}}, {})
+assert [c["valeur"] for c in garde] == ["moi@exemple.fr", "France", None, None], garde
+assert ns["fusionner"]([champ("texte", "ancien")], {"x": {"valeur": "nouveau"}}, {})[0]["valeur"] == "nouveau"
+assert ns["fusionner"]([champ("texte", "ancien")], {"x": {"valeur": "", "confirme": True}}, {})[0]["valeur"] == ""
 assert ns["RE_SPONTANEE"].search("CANDIDATURE SPONTANÉE") and ns["RE_SPONTANEE"].search("Candidatures spontanées")
 assert not ns["RE_SPONTANEE"].search("Toutes les offres")
 for texte in ("Poursuivre sans accepter", "Tout refuser", "Reject all", "Decline all cookies", "Accepter uniquement les cookies nécessaires"):

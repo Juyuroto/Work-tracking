@@ -50,6 +50,7 @@ LOGICIELS = tuple(re.compile(x) for x in (
     r"jobs\.jobvite\.com", r"jobs\.smartrecruiters\.com",
 ))
 PORTAILS_PARTAGES = (re.compile(r"career\d*\.successfactors\.(?:eu|com)"),)
+RE_DEPLIER = re.compile(r"(?:développer|déplier|afficher|ouvrir) toutes les sections|tout (?:développer|déplier)|expand all(?: sections)?|show all sections", re.I)
 RE_COOKIES = re.compile(r"cookie|traceur|tracker", re.I)
 RE_REFUS_COOKIES = re.compile(r"\s*(?:tout refuser|refuser tout|refuser (?:les|tous les) cookies|(?:poursuivre|continuer) sans accepter|(?:reject|decline|deny) all(?: cookies)?|(?:reject|decline|refuse) (?:all )?cookies|(?:only|strictly) necessary(?: cookies)?|necessary cookies only|(?:cookies )?(?:strictement )?nécessaires uniquement|(?:accepter )?uniquement les cookies (?:strictement )?nécessaires)\s*", re.I)
 SEL_COOKIES = ("[role=dialog], [role=alertdialog], [aria-modal=true], [id*=cookie i], [class*=cookie i], [id*=consent i], [class*=consent i], "
@@ -124,7 +125,8 @@ SEL_CAPTCHA = ", ".join([
 ])
 
 JS_EXTRAIRE = """
-() => {
+(spontanee) => {
+  const DANGER = /supprim|delete|remove|effacer|désinscri|desinscri|unsubscribe|retirer|annuler|cancel|déconnexion|deconnexion|logout|log out|sign out|close (?:my )?account|fermer (?:mon|le) compte/i;
   document.querySelectorAll('[data-wt], [data-wt-envoi], [data-wt-suivant]').forEach(e => { e.removeAttribute('data-wt'); e.removeAttribute('data-wt-envoi'); e.removeAttribute('data-wt-suivant'); });
   const vis = e => { if (!e.getClientRects().length) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none'; };
   const txt = s => (s || '').replace(/\\s+/g, ' ').trim().slice(0, 200);
@@ -160,9 +162,10 @@ JS_EXTRAIRE = """
       const lg = e.closest('fieldset') && e.closest('fieldset').querySelector('legend');
       const c = e.closest('div,p,li,section');
       let label = lg ? txt(lg.innerText) : (c ? txt(c.innerText.split('\\n')[0]) : '');
+      const coche = groupe.find(x => x.checked);
       champs.push({id: unique(e.name || e.id || chemin(e)), label: label.replace(/\\s*\\*$/, ''), type: 'radio',
         requis: groupe.some(x => x.required) || /\\*/.test(label),
-        options: groupe.map(x => etiquette(x) || x.value), cibles: groupe.map(marque)});
+        options: groupe.map(x => etiquette(x) || x.value), actuelle: coche ? (etiquette(coche) || coche.value) : '', cibles: groupe.map(marque)});
       continue;
     }
     let label = etiquette(e);
@@ -178,7 +181,8 @@ JS_EXTRAIRE = """
     else if (t === 'tel') type = 'tel';
     else if (t === 'number') type = 'nombre';
     else if (t === 'date') type = 'date';
-    champs.push({id: unique(id), label: label.replace(/\\s*\\*$/, ''), type, requis: e.required || e.getAttribute('aria-required') === 'true' || /\\*\\s*$/.test(label), options, cibles: [marque(e)]});
+    const actuelle = type === 'fichier' || type === 'case' ? '' : type === 'choix' ? (e.value !== '' && e.selectedOptions[0] ? txt(e.selectedOptions[0].textContent) : '') : (e.value || '');
+    champs.push({id: unique(id), label: label.replace(/\\s*\\*$/, ''), type, requis: e.required || e.getAttribute('aria-required') === 'true' || /\\*\\s*$/.test(label), options, actuelle, cibles: [marque(e)]});
   }
   let portee = form;
   if (!portee && els.length) { portee = els[0].parentElement; while (portee && !els.every(x => portee.contains(x))) portee = portee.parentElement; }
@@ -188,6 +192,7 @@ JS_EXTRAIRE = """
     const boutons = [...portee.querySelectorAll('button, input[type=submit], input[type=button], a[role=button]')].filter(vis);
     for (const b of boutons) {
       const texte = txt(b.innerText || b.value);
+      if (DANGER.test(texte)) continue;
       const envoiTexte = /envoyer|postuler|soumettre|candidater|submit|send|apply|valider|terminer|finish/i.test(texte);
       const estSuivant = LIB_SUIVANT.test(texte.replace(/^[\\s«‹←]+|[\\s>»›→❯]+$/gu, '')) && !envoiTexte;
       const explicite = b.getAttribute('type') === 'submit' || (b.tagName === 'INPUT' && b.type === 'submit');
@@ -195,6 +200,7 @@ JS_EXTRAIRE = """
       if (estSuivant && !suivantBtn) suivantBtn = b;
       if (estFinal && !final) final = b;
     }
+    if (!final && !suivantBtn && spontanee) final = boutons.filter(b => /^(?:enregistrer|sauvegarder|save)$/i.test(txt(b.innerText || b.value))).pop() || null;
     if (final) final.setAttribute('data-wt-envoi', '1');
     if (suivantBtn) suivantBtn.setAttribute('data-wt-suivant', '1');
   }
@@ -230,6 +236,7 @@ class Inscription(Finir):
 
 
 SECRETS = []
+PROFIL = {"spontanee": False}
 
 
 def masquer(texte):
@@ -810,16 +817,28 @@ def couper(champ):
 
 
 def extraire(page):
-    r = page.evaluate(JS_EXTRAIRE)
+    r = page.evaluate(JS_EXTRAIRE, PROFIL["spontanee"])
     r["champs"] = [couper(c) for c in r["champs"]]
     return r
 
 
-def attendre_formulaire(page, delai=10):
+def deplier(page):
+    bouton = trouver(page, RE_DEPLIER)
+    if bouton is None:
+        return False
+    try:
+        bouton.click(timeout=3000)
+        page.wait_for_timeout(1500)
+    except PWError:
+        return False
+    return True
+
+
+def attendre_formulaire(page, delai=10, hors_fichiers=False):
     fin = time.monotonic() + delai
     while True:
         r = extraire(page)
-        if r["champs"] or time.monotonic() > fin:
+        if (any(c["type"] != "fichier" for c in r["champs"]) if hors_fichiers else r["champs"]) or time.monotonic() > fin:
             return r
         page.wait_for_timeout(500)
 
@@ -940,6 +959,8 @@ def ouvrir_formulaire(page, ctx, offre_url, doms, etat):
         r = None
     if r is None or not r["champs"]:
         r = attendre_formulaire(page, 8)
+    if all(c["type"] == "fichier" for c in r["champs"]) and deplier(page):
+        r = attendre_formulaire(page, 5, True)
     if mot_de_passe_visible(page):
         garde_inscription(page)
         raise Finir(msg_connexion(hote_page(page)))
@@ -1119,6 +1140,9 @@ def fusionner(extraits, reponses, fichiers):
                 valeur = None
             elif valeur is not None:
                 valeur = str(valeur)[:10000]
+            actuelle = e.get("actuelle")
+            if valeur in (None, "") and not r.get("confirme") and t != "case" and isinstance(actuelle, str) and actuelle.strip() and (t not in ("choix", "radio") or actuelle in e["options"]):
+                valeur = actuelle[:10000]
             if t in ("choix", "radio") and valeur is not None and valeur not in e["options"]:
                 valeur, a_completer, note = None, True, note or "Choisis une des options."
             if e["requis"] and valeur in (None, "") and not a_completer:
@@ -1568,6 +1592,7 @@ def domaines_compte(d, dom, site):
 def executer(d, dossier, res, journal):
     mode = d["mode"]
     offre, site = d["offre"], d.get("site")
+    PROFIL["spontanee"] = bool(offre.get("spontanee"))
     dom = domaine_site(site)
     doms = domaines_compte(d, dom, site)
     fichiers = telecharger(d, dossier)
