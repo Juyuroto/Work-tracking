@@ -14,7 +14,7 @@ from pathlib import Path
 import discord
 
 from api import Api, ErreurApi
-from cerveau import repondre, trier
+from cerveau import lire_offre, repondre, trier
 
 ETAT = Path.home() / ".local/share/worktracking/bot.json"
 INTERVALLE_ALERTES = 60
@@ -383,6 +383,28 @@ class Bot(discord.Client):
         self.etat.d["active"] = offre_id
         self.etat.sauver()
         return "Je prépare ta candidature…"
+
+    async def ajouter_offre(self, action: dict):
+        await self.dire("Je cherche l'entreprise…" if action["spontanee"] else "Je lis l'offre…")
+        recherche = await self.appel("GET", "/api/recherche")
+        canal = await self.obtenir_canal()
+        async with canal.typing():
+            offre = await asyncio.to_thread(lire_offre, action, recherche)
+        if "raison" in offre:
+            await self.dire(offre["raison"])
+            return
+        try:
+            cree = await self.appel("POST", "/api/offres", {**offre, "statut": "nouvelle"})
+        except ErreurApi as e:
+            if e.code != 409:
+                raise
+            cle = offre["url"].split("#")[0].rstrip("/").lower()
+            cree = next((o for o in await self.offres() if o["url"].split("#")[0].rstrip("/").lower() == cle), None)
+            if cree is None:
+                await self.dire("Cette offre est déjà dans l'app.")
+                return
+        sans_mail = " Je n'ai pas trouvé d'adresse mail : donne-m'en une." if offre["spontanee"] and not offre["email"] else ""
+        await self.dire(f"Ajoutée : {couper(cree['titre'], 100)} — {couper(cree['entreprise'], 60)}.{sans_mail} " + await self.interesse(cree["id"]))
 
     async def ecarter(self, offre_id: str) -> str:
         offre = await self.offre(offre_id)
@@ -845,6 +867,9 @@ class Bot(discord.Client):
             return
         if genre == "recapituler_demarches":
             await self.recapituler()
+            return
+        if genre == "ajouter_offre":
+            await self.ajouter_offre(action)
             return
         if genre == "afficher_document" and "offre_id" not in action:
             await self.afficher_document(action["document"], None)

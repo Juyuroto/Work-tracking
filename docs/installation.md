@@ -117,7 +117,7 @@ Journal : `journalctl -u stage-hunt-formulaire`.
 
 ## Bot Discord
 
-`stage-hunt-bot.service` (`agent/bot/`) t'écrit en message privé quand la veille trouve une offre qui colle à ton CV (note de 4 ou 5 sur 5), avec « Intéressé » et « Pas pour moi ». Après « Intéressé », il fait écrire la lettre (et préparer le formulaire si l'offre est sur un site carrière), puis t'envoie l'aperçu du mail ou du formulaire avec un bouton « Envoyer » : rien ne part sans ce clic. Tu peux aussi lui écrire librement (« trouve-moi des stages SOC à Lyon », « raccourcis le 2e paragraphe ») ; Claude répond sans aucun outil, et une nouvelle recherche demande ta confirmation.
+`stage-hunt-bot.service` (`agent/bot/`) t'écrit en message privé pour chaque nouvelle offre trouvée par la veille, la mieux notée d'abord, avec « Intéressé » et « Pas pour moi ». Après « Intéressé », il fait écrire la lettre (et préparer le formulaire si l'offre est sur un site carrière), puis t'envoie l'aperçu du mail ou du formulaire avec un bouton « Envoyer » : rien ne part sans ce clic. Tu peux aussi lui écrire librement (« trouve-moi des stages SOC à Lyon », « raccourcis le 2e paragraphe ») ; Claude répond sans aucun outil, et une nouvelle recherche demande ta confirmation. Tu peux aussi lui coller le lien d'une offre ou lui écrire « postule chez Acme » : un appel Claude séparé (WebSearch et WebFetch, `agent/bot-offre.md`) lit l'offre ou trouve le site officiel et l'adresse de recrutement de l'entreprise, puis le bot l'ajoute à l'app et prépare la candidature comme après « Intéressé ». Seul un lien écrit dans tes messages est accepté.
 
 Côté Discord (portail développeur) :
 
