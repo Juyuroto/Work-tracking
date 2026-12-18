@@ -19,8 +19,6 @@ from cerveau import repondre, trier
 ETAT = Path.home() / ".local/share/worktracking/bot.json"
 INTERVALLE_ALERTES = 60
 INTERVALLE_SUIVI = 15
-NOTE_MIN = 4
-CARTES_MAX = 8
 HISTORIQUE_MAX = 20
 VUES_MAX = 5000
 EMAIL_VALIDE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
@@ -359,14 +357,7 @@ class Bot(discord.Client):
             if notes is None:
                 return
             par_note = {n["offre_id"]: n for n in notes}
-            retenues = sorted(
-                ((o, par_note[o["id"]]) for o in nouvelles if o["id"] in par_note and par_note[o["id"]]["note"] >= NOTE_MIN),
-                key=lambda c: -c[1]["note"],
-            )
-            cartes = retenues[:CARTES_MAX]
-            envoyees = {o["id"] for o, _ in cartes}
-            e["vues"] += [o["id"] for o in nouvelles if o["id"] not in envoyees]
-            self.etat.sauver()
+            cartes = sorted(((o, par_note.get(o["id"], {"note": 0, "pourquoi": ""})) for o in nouvelles), key=lambda c: -c[1]["note"])
         if cartes:
             canal = await self.obtenir_canal()
             for offre, n in cartes:
@@ -375,9 +366,6 @@ class Bot(discord.Client):
                 self.etat.sauver()
         e["derniere_passe"] = passe
         self.etat.sauver()
-        reste = len(nouvelles) - len(cartes)
-        if cartes and reste:
-            await canal.send(f"{reste} autres offres moins proches sont dans l'app.")
 
     async def interesse(self, offre_id: str) -> str:
         offre = await self.offre(offre_id)
