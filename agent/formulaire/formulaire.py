@@ -463,6 +463,15 @@ def installer_filtres(ctx, etat, journal):
                 return route.abort()
             if req.method in ("GET", "HEAD"):
                 return route.continue_()
+            hote = etat.get("hote_connecte")
+            if phase == "avant" and hote and sp.netloc.lower() == hote and req.resource_type in ("xhr", "fetch") and schema_ok(sp):
+                try:
+                    corps = (req.post_data_buffer or b"").decode("utf-8")
+                except Exception:
+                    corps = None
+                if corps is not None and not contient_saisie(url, SECRETS) and not contient_saisie(corps, SECRETS):
+                    journal.append(f"{req.method} {propre(url)} (transmis)")
+                    return transmettre(route, req, etat, journal, hote)
             if phase != "envoi":
                 journal.append(f"{req.method} {propre(url)}")
                 return route.abort()
@@ -497,11 +506,11 @@ def transmettre_login(route, req, etat, journal):
     route.fulfill(response=rep)
 
 
-def transmettre(route, req, etat, journal):
+def transmettre(route, req, etat, journal, hote=None):
     rep = route.fetch(max_redirects=0)
     if 300 <= rep.status < 400:
         cible = urllib.parse.urlsplit(urllib.parse.urljoin(req.url, rep.headers.get("location", "")))
-        if cible.netloc.lower() != etat["portail"] or not schema_ok(cible) or hote_local(cible.geturl()):
+        if cible.netloc.lower() != (hote or etat["portail"]) or not schema_ok(cible) or hote_local(cible.geturl()):
             journal.append(f"redirection {req.method} {propre(req.url)}")
             return route.abort()
     route.fulfill(response=rep)
@@ -737,6 +746,7 @@ def connecter(page, doms, etat):
             if valider is None:
                 raise Finir("Bouton de connexion introuvable : à finir à la main")
             refuser_cookies(page)
+            etat["hote_connecte"] = urllib.parse.urlsplit(page.url).netloc.lower()
             valider.click(timeout=5000)
         except PWTimeout:
             raise Finir("Connexion impossible : à finir à la main")
@@ -1013,7 +1023,7 @@ def ouvrir_avec_repli(d, page, ctx, doms, etat, res):
     for url in essais:
         if page.is_closed():
             page = ctx.new_page()
-        etat.update(postule=False, connecte=False, origine=url == origine, portail_lie=None, spontanee_clique=False)
+        etat.update(postule=False, connecte=False, origine=url == origine, portail_lie=None, spontanee_clique=False, hote_connecte=None)
         try:
             ouvert = ouvrir_formulaire(page, ctx, url, doms, etat)
             res["depart"] = url_offre(url)
@@ -1563,7 +1573,7 @@ def executer(d, dossier, res, journal):
     fichiers = telecharger(d, dossier)
     session = SESSIONS / (re.sub(r"[^a-z0-9.-]", "_", dom) + ".json") if dom else None
     etat = {"phase": "avant", "mode": mode, "dom": None, "portail": None, "portail_cle": None, "valeurs": [],
-            "comptes": {}, "postule": False, "connecte": False, "jeton": d["jeton"], "spontanee": bool((d.get("offre") or {}).get("spontanee")), "portail_lie": None, "job_boards": d.get("job_boards") or [], "declares": domaines_declares(d, site, doms), "compte_decl": domaines_declares(d, site, doms, True)}
+            "comptes": {}, "postule": False, "connecte": False, "jeton": d["jeton"], "spontanee": bool((d.get("offre") or {}).get("spontanee")), "portail_lie": None, "hote_connecte": None, "job_boards": d.get("job_boards") or [], "declares": domaines_declares(d, site, doms), "compte_decl": domaines_declares(d, site, doms, True)}
     captures = []
     with sync_playwright() as pw:
         navigateur = lancer(pw)
