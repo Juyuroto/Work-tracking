@@ -6,7 +6,7 @@ from pathlib import Path
 SOURCE = Path(__file__).with_name("formulaire.py").read_text()
 FONCTIONS = {"job_board", "hote_dans", "domaine_site", "ouvrir_avec_repli", "origine_sure", "locataire", "portail_lie",
              "lier_portail", "choisir_compte", "hote_ok", "meme_entreprise", "verifier_hote"}
-CONSTANTES = ("JOB_BOARDS", "MSG_", "PORTAILS_PARTAGES", "MOTS_PORTAIL", "RE_SPONTANEE")
+CONSTANTES = ("JOB_BOARDS", "MSG_", "PORTAILS_PARTAGES", "MOTS_PORTAIL", "RE_SPONTANEE", "RE_REFUS_COOKIES")
 
 
 class Finir(Exception):
@@ -35,6 +35,10 @@ exec(compile(ast.Module(noeuds, []), "formulaire.py", "exec"), ns)
 
 assert ns["RE_SPONTANEE"].search("CANDIDATURE SPONTANÉE") and ns["RE_SPONTANEE"].search("Candidatures spontanées")
 assert not ns["RE_SPONTANEE"].search("Toutes les offres")
+for texte in ("Poursuivre sans accepter", "Tout refuser", "Reject all", "Decline all cookies", "Accepter uniquement les cookies nécessaires"):
+    assert ns["RE_REFUS_COOKIES"].fullmatch(texte), texte
+for texte in ("Tout accepter", "Paramétrer", "Accept all", "Refuser la candidature", "Postuler", "Refuser", "Decline", "Reject"):
+    assert not ns["RE_REFUS_COOKIES"].fullmatch(texte), texte
 
 SF = "https://career5.successfactors.eu/career?career_company=acme&company=acme&loginFlowRequired=true&_s_crb=x"
 DOMS = ["careers.acme.com", "www.jobteaser.com"]

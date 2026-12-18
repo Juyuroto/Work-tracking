@@ -50,6 +50,10 @@ LOGICIELS = tuple(re.compile(x) for x in (
     r"jobs\.jobvite\.com", r"jobs\.smartrecruiters\.com",
 ))
 PORTAILS_PARTAGES = (re.compile(r"career\d*\.successfactors\.(?:eu|com)"),)
+RE_COOKIES = re.compile(r"cookie|traceur|tracker", re.I)
+RE_REFUS_COOKIES = re.compile(r"\s*(?:tout refuser|refuser tout|refuser (?:les|tous les) cookies|(?:poursuivre|continuer) sans accepter|(?:reject|decline|deny) all(?: cookies)?|(?:reject|decline|refuse) (?:all )?cookies|(?:only|strictly) necessary(?: cookies)?|necessary cookies only|(?:cookies )?(?:strictement )?nécessaires uniquement|(?:accepter )?uniquement les cookies (?:strictement )?nécessaires)\s*", re.I)
+SEL_COOKIES = ("[role=dialog], [role=alertdialog], [aria-modal=true], [id*=cookie i], [class*=cookie i], [id*=consent i], [class*=consent i], "
+               "[id*=didomi i], [id*=onetrust i], [id*=axeptio i], [id*=tarteaucitron i], [id*=cookiebot i], [id*=usercentrics i]")
 MOTS_PORTAIL = {"www", "careers", "career", "carrieres", "carriere", "jobs", "job", "emploi", "emplois", "recrutement", "talent", "talents", "rh", "fr", "en"}
 RE_SPONTANEE = re.compile(r"candidatures? spontan[ée]es?|candidater spontan[ée]ment|postuler spontan[ée]ment|spontaneous application|open application|unsolicited application|apply spontaneously", re.I)
 PARAMS_OFFRE = {"company", "career_company", "career_job_req_id", "jobid", "job_id", "jk", "job", "gh_jid", "reqid", "requisitionid", "jobreqid", "offerid", "id"}
@@ -808,7 +812,32 @@ def attendre_formulaire(page, delai=10):
         page.wait_for_timeout(500)
 
 
-def suivre(page, ctx, bouton):
+def refuser_cookies(page):
+    try:
+        zones = page.locator(SEL_COOKIES).filter(has_text=RE_COOKIES)
+        for i in range(min(zones.count(), 10)):
+            zone = zones.nth(i)
+            bouton = zone.get_by_role("button").filter(has_text=RE_REFUS_COOKIES).or_(zone.get_by_role("link").filter(has_text=RE_REFUS_COOKIES))
+            for j in range(min(bouton.count(), 5)):
+                b = bouton.nth(j)
+                if RE_REFUS_COOKIES.fullmatch(re.sub(r"\s+", " ", b.inner_text(timeout=1000))) and b.is_visible():
+                    b.click(timeout=3000)
+                    page.wait_for_timeout(500)
+                    return True
+    except PWError:
+        pass
+    return False
+
+
+def lien_http(bouton):
+    try:
+        href = bouton.evaluate("e => e.tagName === 'A' && e.href ? e.href : ''")
+    except PWError:
+        return ""
+    return href if urllib.parse.urlsplit(href).scheme in ("http", "https") else ""
+
+
+def suivre(page, ctx, bouton, acces=False):
     nouvelle, clique = page, False
     try:
         with ctx.expect_page(timeout=3000) as info:
@@ -816,9 +845,17 @@ def suivre(page, ctx, bouton):
             clique = True
         nouvelle = info.value
     except PWTimeout:
-        if not clique:
+        href = lien_http(bouton) if acces and not clique else ""
+        if not clique and not href:
             raise
+        if href:
+            try:
+                page.goto(href, timeout=DELAI_ETAPE * 2)
+            except PWError:
+                raise Finir("Lien de candidature inaccessible : à finir à la main")
     attendre_page(nouvelle)
+    if acces:
+        refuser_cookies(nouvelle)
     for p in list(ctx.pages):
         if p is not nouvelle:
             try:
@@ -851,6 +888,7 @@ def anti_robot(page):
 def aller(page, url):
     rep = page.goto(url, timeout=DELAI_ETAPE * 2)
     attendre_page(page)
+    refuser_cookies(page)
     if (rep is not None and rep.status in (403, 429)) or anti_robot(page):
         raise Robot(MSG_ROBOT)
 
@@ -872,7 +910,7 @@ def ouvrir_formulaire(page, ctx, offre_url, doms, etat):
         if adresse is not None:
             raise Finir(f"Ce site prend les candidatures par mail ({adresse}) : saisis cette adresse dans l'app, partie Envoi")
         avant = page.url
-        page = suivre(page, ctx, bouton)
+        page = suivre(page, ctx, bouton, True)
         etat.update(postule=True, spontanee_clique=bool(etat.get("spontanee")))
         lier_portail(avant, page, doms, etat)
         if gerer_connexion(page, doms, etat):
