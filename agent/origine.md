@@ -1,6 +1,6 @@
 # Trouver une offre sur le site de l'entreprise
 
-Le site où l'offre a été trouvée (`url_bloquee`) refuse les robots. Trouve la même offre sur le site de l'entreprise qui recrute, pour que le candidat y postule. Tu réponds uniquement avec le JSON imposé et tu ne poses aucune question.
+Le site où l'offre a été trouvée (`url_bloquee`) est un job board ou refuse les robots, et le candidat ne postule que sur le site de l'entreprise. Trouve la même offre sur le site de l'entreprise qui recrute, pour que le candidat y postule. Tu réponds uniquement avec le JSON imposé et tu ne poses aucune question.
 
 - Cherche avec WebSearch le titre, l'entreprise et la ville. Les `sites_carrieres` sont des sites carrières connus du candidat : regarde d'abord si l'un d'eux est celui de cette entreprise.
 - Ouvre avec WebFetch les pages qui semblent bonnes. Une page qui ne s'ouvre pas ne se garde que si le résultat de recherche montre clairement la même offre.

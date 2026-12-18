@@ -1267,6 +1267,7 @@ def prendre_demande_formulaire():
 
     sites_compte = [s["url"] for s in parametres["sites_carrieres"] if s.get("active") and s.get("compte")]
     sites_carrieres = [s["url"] for s in parametres["sites_carrieres"] if s.get("active")]
+    job_boards = list(dict.fromkeys([s["url"] for s in parametres.get("sources", [])] + parametres.get("sources_exclues", [])))
     disparues = []
 
     def action(formulaires):
@@ -1302,6 +1303,7 @@ def prendre_demande_formulaire():
                 "champs_precedents": [] if envoi else entree.get("champs_precedents", []),
                 "sites_compte": sites_compte,
                 "sites_carrieres": sites_carrieres,
+                "job_boards": job_boards,
             }
         return {"demandee": False}
 

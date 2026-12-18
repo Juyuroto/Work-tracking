@@ -35,6 +35,11 @@ DELAI_CLAUDE = 240
 DELAI_ORIGINE = 180
 OUTILS_WEB = "WebSearch,WebFetch"
 MOTS_VIDES = {"groupe", "group", "societe", "cabinet", "agence", "les", "the"}
+JOB_BOARDS = {"hellowork.com", "wizbii.com", "welcometothejungle.com", "jobteaser.com", "indeed.com", "indeed.fr", "linkedin.com",
+              "apec.fr", "francetravail.fr", "pole-emploi.fr", "labonnealternance.apprentissage.beta.gouv.fr", "1jeune1solution.gouv.fr",
+              "meteojob.com", "free-work.com", "choisirleservicepublic.gouv.fr", "jobijoba.com", "iquesta.com", "directemploi.com",
+              "lesjeudis.com", "glassdoor.fr", "glassdoor.com", "jooble.org", "freehire.me", "letudiant.fr", "monster.fr", "monster.com",
+              "cadremploi.fr", "regionsjob.com", "keljob.com", "stage.fr", "studentjob.fr", "optioncarriere.com", "talent.com"}
 MAX_ETAPES = 8
 TAILLE_PNG = 5 * 1024 * 1024
 TEST_HOTES = {h.strip().lower() for h in os.environ.get("WT_TEST_HOTE_LOCAL", "").split(",") if h.strip()}
@@ -54,6 +59,7 @@ MSG_ROBOT = "Ce site bloque les robots (tu peux ne rien voir dans ton navigateur
 MSG_CHANGE = "Le formulaire a changé depuis la préparation : relance la préparation."
 MSG_ROBOT_INTROUVABLE = "Ce site bloque les robots et l'offre n'a pas été trouvée sur le site de l'entreprise : postule toi-même"
 MSG_ROBOT_ORIGINE = "Ce site et celui de l'entreprise bloquent les robots : postule toi-même avec le lien ci-dessous"
+MSG_JOB_BOARD = "Offre de job board, introuvable sur le site carrières de l'entreprise : postule toi-même avec le lien ci-dessous"
 
 SCHEMA_ORIGINE = json.dumps({"type": "object", "additionalProperties": False, "required": ["url"], "properties": {"url": {"type": "string"}}})
 SCHEMA = json.dumps({
@@ -843,10 +849,15 @@ def premier_mot(texte):
     return next((m for m in re.findall(r"[a-z0-9]+", t) if len(m) >= 3 and m not in MOTS_VIDES), "")
 
 
+def job_board(url, d):
+    h = urllib.parse.urlsplit(url).hostname
+    return any(hote_dans(h, x) for x in JOB_BOARDS | {domaine_site({"url": u}) for u in d.get("job_boards") or [] if isinstance(u, str)} if x)
+
+
 def origine_sure(url, d, etat, bloquee):
     p = urllib.parse.urlsplit(url)
     h = (p.hostname or "").lower()
-    if not schema_ok(p) or h == (urllib.parse.urlsplit(bloquee).hostname or "").lower() or hote_local(url):
+    if not schema_ok(p) or h == (urllib.parse.urlsplit(bloquee).hostname or "").lower() or hote_local(url) or job_board(url, d):
         return False
     mot = premier_mot((d.get("offre") or {}).get("entreprise"))
     return logiciel_connu(url) or hote_declare(url, etat["declares"]) or bool(mot) and any(x.startswith(mot) for x in h.split(".")[:-1])
@@ -878,6 +889,14 @@ def ouvrir_avec_repli(d, page, ctx, doms, etat, res):
     if d["mode"] == "envoyer" and d.get("url"):
         essais.append(d["url"])
     bloques, origine = [], ""
+    if d["mode"] == "preparer" and job_board(essais[0], d):
+        origine = chercher_origine(d, etat, essais[0])
+        if origine:
+            res["url"] = url_offre(origine)
+            essais.append(origine)
+    essais = [u for u in essais if not job_board(u, d)]
+    if not essais:
+        raise Finir(MSG_JOB_BOARD if d["mode"] == "preparer" else "Préparation faite sur un job board : relance la préparation")
     for url in essais:
         if page.is_closed():
             page = ctx.new_page()
@@ -886,7 +905,7 @@ def ouvrir_avec_repli(d, page, ctx, doms, etat, res):
             return ouvrir_formulaire(page, ctx, url, doms, etat)
         except Robot:
             bloques.append(url)
-        if d["mode"] == "preparer" and len(bloques) == 1:
+        if d["mode"] == "preparer" and len(bloques) == 1 and not origine:
             origine = chercher_origine(d, etat, url)
             if origine:
                 res["url"] = url_offre(origine)
@@ -1449,6 +1468,8 @@ def executer(d, dossier, res, journal):
                 p_page = urllib.parse.urlsplit(page.url)
                 if RE_PAGE_COMPTE.search(p_page.path + "#" + p_page.fragment):
                     raise Finir(msg_activation(hote_page(page)))
+                if job_board(page.url, d):
+                    raise Finir(f"Le bouton Postuler mène à {hote_page(page)}, un job board : postule toi-même avec le lien ci-dessous")
             except Inscription as e:
                 joindre_reponses(d, e.page, fichiers, res)
                 raise
