@@ -692,6 +692,7 @@ def inscription_probable(page):
 
 
 def connecter(page, doms, etat):
+    refuser_cookies(page)
     if mot_de_passe_visible(page):
         if not vrai_login(page):
             raise Inscription(msg_inscription(hote_page(page)), page)
@@ -735,6 +736,7 @@ def connecter(page, doms, etat):
             valider = trouver(zone_de(mdp, page), RE_VALIDER_LOGIN) or trouver(page, RE_VALIDER_LOGIN)
             if valider is None:
                 raise Finir("Bouton de connexion introuvable : à finir à la main")
+            refuser_cookies(page)
             valider.click(timeout=5000)
         except PWTimeout:
             raise Finir("Connexion impossible : à finir à la main")
@@ -899,6 +901,7 @@ def ouvrir_formulaire(page, ctx, offre_url, doms, etat):
         aller(page, offre_url)
     r, vu = None, False
     for _ in range(MAX_SAUTS):
+        refuser_cookies(page)
         bouton = trouver_postuler(page, etat.get("spontanee"), etat.get("spontanee_clique"))
         if bouton is None:
             break
