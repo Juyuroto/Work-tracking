@@ -993,6 +993,15 @@ def vider(page, champ, cibles):
         c0.fill("", timeout=3000)
 
 
+def indicatif(actuel, v):
+    return f"+33 {v.strip()[1:]}" if re.fullmatch(r"\s*\+33\s*", actuel or "") and re.match(r"\s*0[1-9]", v) else v
+
+
+def meme_tel(lu, v):
+    a, b = re.sub(r"\D", "", lu or ""), re.sub(r"\D", "", v or "")
+    return a == b or (re.match(r"0[1-9]", b) is not None and a == "33" + b[1:])
+
+
 def remplir(page, champ, cibles, fichiers=None, strict=False, televerser=False):
     t, v = champ["type"], champ.get("valeur")
     try:
@@ -1021,7 +1030,8 @@ def remplir(page, champ, cibles, fichiers=None, strict=False, televerser=False):
             except PWTimeout:
                 cible_loc(page, cibles[0]).select_option(value=v, timeout=3000)
         else:
-            cible_loc(page, cibles[0]).fill(str(v), timeout=3000)
+            loc = cible_loc(page, cibles[0])
+            loc.fill(indicatif(loc.input_value(timeout=3000), str(v)) if t == "tel" else str(v), timeout=3000)
     except Finir:
         raise
     except Exception as e:
@@ -1052,6 +1062,8 @@ def relire(page, champ, cibles):
     elif t == "choix":
         choisi = cible_loc(page, cibles[0]).evaluate("e => e.selectedOptions.length ? [e.selectedOptions[0].textContent.trim(), e.selectedOptions[0].value] : []")
         ok = v in choisi
+    elif t == "tel":
+        ok = meme_tel(cible_loc(page, cibles[0]).input_value(), str(v))
     else:
         ok = cible_loc(page, cibles[0]).input_value() == str(v)
     if not ok:
