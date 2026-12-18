@@ -84,6 +84,8 @@ Candidater sur la plateforme elle-même (LinkedIn Easy Apply, Indeed, Welcome to
 
 Le compte candidat se crée toi-même : l'agent ne crée jamais de compte. Si le portail crée le compte à la première candidature (formulaire avec « Choisir un mot de passe »), ou ne propose qu'un lien « Créer un compte », la candidature est « à finir » : crée ton compte sur le portail (en postulant une première fois à la main si besoin), puis ajoute tes identifiants sur le serveur. L'agent ne contourne pas les CAPTCHA ni les blocages anti-robot : la candidature est à finir à la main, avec les réponses préparées.
 
+Quand la page de l'offre bloque les robots (HelloWork, par exemple), l'agent demande à Claude (WebSearch et WebFetch, `agent/origine.md`) la même offre sur le site de l'entreprise, puis prépare le formulaire là-bas. L'adresse trouvée n'est gardée que si son hôte est un site carrières déclaré, un logiciel de recrutement connu ou un hôte dont un nom commence par celui de l'entreprise, et la préparation dit sur quel site elle a été faite, à vérifier avant d'envoyer. Sinon, ou si ce site bloque aussi, la candidature est « à finir » avec le lien. Un CAPTCHA invisible (reCAPTCHA v3, hCaptcha invisible) n'arrête pas la préparation : seule une vérification affichée à l'écran l'arrête.
+
 Installation (utilisateur `claude`, puis root) :
 
 ```sh
