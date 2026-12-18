@@ -569,9 +569,10 @@ def blocs_de_lettre(texte: str) -> list[tuple[str, list[str] | str]] | None:
 
 
 def objet_de_lettre(texte: str) -> str | None:
-    for l in entete_de_lettre(texte):
+    lignes = entete_de_lettre(texte)
+    for n, l in enumerate(lignes):
         if re.match(r"objet\s*:", sans_accents(l).lower()):
-            return re.sub(r"\s+", " ", l)
+            return "\n".join(re.sub(r"\s+", " ", t) for t in lignes[n:])
     return None
 
 

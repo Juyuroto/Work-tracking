@@ -197,6 +197,12 @@ for lignes_objet, objet_lettre in ((2, OBJET_COURT), (1, OBJET_LONG), (1, OBJET_
     dernier_objet = min((l for t, l in lignes.items() if l["y"] < objet["y"] + 1 and l["y"] > suite["y"]), key=lambda l: l["y"])
     assert abs((dernier_objet["y"] - suite["y"]) - 30) < 1.5, (lignes_objet, dernier_objet["y"] - suite["y"])
 
+resultat = documents.pdf_sur_modele(lettre_style("Objet : candidature spontanee,\nd'avril a aout 2027"), modele_style(True, 2), "Acme", "Paris")
+assert resultat is not None
+lignes = lignes_de(resultat)
+assert "Objet : candidature spontanee," in lignes and "d'avril a aout 2027" in lignes
+assert "suite de l'objet" not in lignes
+
 
 def toutes_incluses(pdf: bytes, nom: str = "") -> bool:
     polices = []
