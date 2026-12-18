@@ -519,7 +519,7 @@ export default function EnvoiPanel({ offre, lettre, profil, contacts, onEnvoye }
                 <Icon name="croix" size="sm" />
                 <div>
                   <p className="envoi-panel__sans-adresse-titre">Aucune adresse mail dans cette offre.</p>
-                  <p>{offre.spontanee ? 'Saisis une adresse toi-même.' : "Postule depuis l'annonce ou saisis une adresse toi-même."}</p>
+                  <p>{offre.spontanee ? 'Saisis une adresse toi-même ou prépare le formulaire du site.' : "Postule depuis l'annonce ou saisis une adresse toi-même."}</p>
                   {offre.url && (
                     <a className="envoi-panel__sans-adresse-lien" href={offre.url} target="_blank" rel="noopener noreferrer">
                       {offre.spontanee ? "Voir l'entreprise" : "Voir l'annonce"}

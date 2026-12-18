@@ -309,7 +309,7 @@ export default function CandidaturePage({ filtre = '', param = '' }) {
             {lettre && (
               <aside className="candidature-page__envoi" aria-label="Envoi de la candidature">
                 <EnvoiPanel offre={offre} lettre={lettre} profil={profil} contacts={contacts} onEnvoye={recharger} />
-                {!offre.spontanee && <FormulairePanel key={offre.id} offre={offre} />}
+                <FormulairePanel key={offre.id} offre={offre} />
               </aside>
             )}
           </div>
