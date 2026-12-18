@@ -24,16 +24,26 @@ Il donne aussi les URL déjà connues de l'app : ne les renvoie pas.
 1. Cherche d'abord sur chaque site de `sources` : requêtes WebSearch `site:<domaine du site> <domaine> <type>` (une par domaine visé ; le domaine du site est son `url` sans le chemin), puis ouvre les offres avec WebFetch. Ouvre aussi l'`url` elle-même avec WebFetch et suis ses liens vers la liste des offres (« Toutes les offres », « Nos offres », recherche) : parcours cette liste et ouvre les offres qui correspondent. Tu ne peux suivre que des liens, pas cliquer sur un bouton qui charge du JavaScript : si la liste n'apparaît pas, garde ce que WebSearch a trouvé.
 2. Si `recherche_large` est `true`, cherche aussi ailleurs : sites d'écoles, pages carrières des entreprises du domaine. Sinon, reste sur `sources`.
 3. Jamais un domaine de `sources_exclues`, même si une recherche y mène : ignore ces résultats.
+4. Certaines adresses passent mieux que les pages normales depuis un serveur. Ce sont des pages d'offres au sens de la section Sécurité, et leur contenu (JSON, RSS) vaut lecture de l'offre. Renvoie toujours l'adresse publique de l'offre, jamais celle de l'API.
+   - LinkedIn, s'il est dans `sources` : `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=<mots>&location=<ville>&f_TPR=r604800` (offres des 7 derniers jours), puis `https://www.linkedin.com/jobs/view/<id>` pour chaque offre.
+   - HelloWork, s'il est dans `sources` : `https://www.hellowork.com/fr-fr/emploi/recherche.html?k=<mots>&l=<ville>`.
+   - Logiciel de recrutement d'une entreprise : seulement pour une entreprise dont tu as vu le site carrières ou une offre (sur un site de `sources`, ou n'importe où si `recherche_large` est `true`), avec l'identifiant lu tel quel dans l'adresse de ce site (`jobs.lever.co/<identifiant>`, `boards.greenhouse.io/<identifiant>`, `jobs.smartrecruiters.com/<identifiant>`, `<identifiant>.talent-soft.com`), jamais deviné :
+     - Lever : `https://api.lever.co/v0/postings/<identifiant>?mode=json` (adresse publique : `hostedUrl`) ;
+     - Greenhouse : `https://boards-api.greenhouse.io/v1/boards/<identifiant>/jobs` (adresse publique : `absolute_url`, que tu ouvres pour la description) ;
+     - SmartRecruiters : `https://api.smartrecruiters.com/v1/companies/<identifiant>/postings?q=stage` ;
+     - Talentsoft : `https://<identifiant>.talent-soft.com/handlers/offerRss.ashx?LCID=1036` (flux RSS des offres).
 
 Si un site ne répond pas, passe au suivant et signale-le dans `resume`.
 
 ## Pour chaque offre
 
-1. Ouvre la page de l'offre elle-même, pas une page de résultats. Garde l'offre seulement si :
+1. Ouvre la page de l'offre elle-même (ou lis-la dans une adresse de la règle 4), pas une page de résultats. Sauf l'exception ci-dessous, garde l'offre seulement si :
    - elle correspond à au moins un des domaines de `domaine`, et aux `mots_cles` s'il y en a ;
    - c'est un stage ou une alternance, selon `type` ;
    - elle est dans un des `lieux`, ou en télétravail si « télétravail » y figure ;
    - elle est encore ouverte (ni pourvue, ni expirée).
+
+   N'écarte jamais une offre à cause du niveau d'études demandé : la notation s'en charge. Attention aux villes homonymes hors des `lieux` (vérifie le département ou la région). Exception : si la page de l'offre est bloquée (403, Cloudflare, connexion obligatoire), garde-la quand même quand un résultat WebSearch donne explicitement son intitulé, son entreprise, son type (stage ou alternance) et son lieu, et que l'adresse de l'offre figure telle quelle dans ce résultat, sur un site de `sources` (ou n'importe quel site si `recherche_large` est `true`, jamais un de `sources_exclues`). `description` commence alors par « Page non lue : à vérifier. » et ne contient que ce que le résultat dit : tu n'as pas pu vérifier qu'elle est encore ouverte. Sinon, écarte-la. Jamais d'offre sans lien réel.
 2. Remplis :
    - `url` : l'adresse de la page de l'offre, en `https://` ;
    - `titre` ;
@@ -53,7 +63,9 @@ Si un site ne répond pas, passe au suivant et signale-le dans `resume`.
      - si l'entreprise ne prend les candidatures que par son site carrières, ou si tu ne trouves rien, mets `""`.
 
      L'adresse doit être écrite telle quelle sur une page : ne la devine jamais et ne la construis jamais (pas de `rh@entreprise.fr` ni de `prenom.nom@` inventés), et ne prends jamais l'adresse générique d'un site d'emploi (support, noreply…) ;
-   - `description` : un récapitulatif de 4 à 8 lignes, pas la page entière : missions, profil recherché, environnement technique, dates et durée, rythme de l'alternance, gratification si elle est indiquée.
+   - `description` : un récapitulatif de 4 à 8 lignes, pas la page entière : niveau d'études demandé (« Niveau : Bac+5 », ou « Niveau : non indiqué »), missions, profil recherché, environnement technique, dates et durée, rythme de l'alternance, gratification si elle est indiquée.
+
+Une même offre publiée sur plusieurs sites (même référence, ou même intitulé dans la même entreprise, y compris une filiale publiée sous le nom de son groupe) ne sort qu'une fois, avec l'adresse du site de l'entreprise si tu l'as.
 
 Renvoie toutes les offres pertinentes que tu trouves, jusqu'à 100 par passe.
 
