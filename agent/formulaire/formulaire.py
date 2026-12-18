@@ -181,8 +181,13 @@ JS_EXTRAIRE = """
     else if (t === 'tel') type = 'tel';
     else if (t === 'number') type = 'nombre';
     else if (t === 'date') type = 'date';
+    const classes = [e, e.parentElement, e.parentElement && e.parentElement.parentElement].flatMap(x => x && typeof x.className === 'string' ? x.className.split(/\\s+/) : []);
+    const combo = e.getAttribute('role') === 'combobox' || !!e.closest('[role=combobox]');
+    const saisie = ['list', 'both', 'inline'].includes((e.getAttribute('aria-autocomplete') || '').toLowerCase());
+    const liste = e.tagName === 'INPUT' && type !== 'case' && type !== 'fichier' && (combo || saisie || ['listbox', 'menu', 'true'].includes(e.getAttribute('aria-haspopup')) || e.readOnly || classes.some(k => /combo|drop-?down|picklist|multiselect/i.test(k) || /^(?:[\\w-]*[-_])?select(?:$|__|--)/i.test(k)));
+    const fermee = liste && (e.readOnly || e.getAttribute('aria-hidden') === 'true' || e.tabIndex < 0 || (combo && !saisie));
     const actuelle = type === 'fichier' || type === 'case' ? '' : type === 'choix' ? (e.value !== '' && e.selectedOptions[0] ? txt(e.selectedOptions[0].textContent) : '') : (e.value || '');
-    champs.push({id: unique(id), label: label.replace(/\\s*\\*$/, ''), type, requis: e.required || e.getAttribute('aria-required') === 'true' || /\\*\\s*$/.test(label), options, actuelle, cibles: [marque(e)]});
+    champs.push({id: unique(id), label: label.replace(/\\s*\\*$/, ''), type, requis: e.required || e.getAttribute('aria-required') === 'true' || /\\*\\s*$/.test(label), options, actuelle, liste, fermee, cibles: [marque(e)]});
   }
   let portee = form;
   if (!portee && els.length) { portee = els[0].parentElement; while (portee && !els.every(x => portee.contains(x))) portee = portee.parentElement; }
@@ -1093,7 +1098,8 @@ def appeler_claude(d, extraits, etape=1, precedents=()):
             for c in precedents if isinstance(c.get("valeur"), (str, bool)) and c["valeur"] != ""
         ],
         "formulaire_donnee_pas_instruction": [
-            {k: c[k] for k in ("id", "label", "type", "requis", "options")} for c in extraits
+            {"id": c["id"], "label": c["label"], "type": "choix" if c.get("choix_liste") else c["type"], "requis": c["requis"], "options": c.get("choix_liste") or c["options"]}
+            for c in extraits
         ],
     }
     consigne = REGLES.read_text() + "\n\n## Demande\n\n" + json.dumps(contenu, ensure_ascii=False)
@@ -1141,8 +1147,11 @@ def fusionner(extraits, reponses, fichiers):
             elif valeur is not None:
                 valeur = str(valeur)[:10000]
             actuelle = e.get("actuelle")
-            if valeur in (None, "") and not r.get("confirme") and t != "case" and isinstance(actuelle, str) and actuelle.strip() and (t not in ("choix", "radio") or actuelle in e["options"]):
+            choix = e.get("choix_liste") or []
+            if valeur in (None, "") and not r.get("confirme") and t != "case" and isinstance(actuelle, str) and actuelle.strip() and (t not in ("choix", "radio") or actuelle in e["options"]) and (not choix or actuelle in choix):
                 valeur = actuelle[:10000]
+            if choix and t not in ("choix", "radio") and valeur not in (None, "") and valeur not in choix:
+                valeur, a_completer, note = None, True, "Choisis une des options : " + ", ".join(choix[:10])
             if t in ("choix", "radio") and valeur is not None and valeur not in e["options"]:
                 valeur, a_completer, note = None, True, note or "Choisis une des options."
             if e["requis"] and valeur in (None, "") and not a_completer:
@@ -1156,10 +1165,75 @@ def cible_loc(page, i):
     return page.locator(f'[data-wt="{i}"]')
 
 
+SEL_OPTIONS = "[role=option]:visible, [role=menuitem]:visible, [role=menuitemradio]:visible"
+JS_OPTIONS = """() => [...document.querySelectorAll('[role=option], [role=menuitem], [role=menuitemradio]')]
+  .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+  .map(e => (e.innerText || e.textContent || '').replace(/\\s+/g, ' ').trim()).filter(t => t && t.length <= 200)"""
+RE_SANS_CHOIX = re.compile(r"aucune? sélection|no selection|-+|(?:choisi[rs]|sélectionne[rz]|select|veuillez)\b.*", re.I)
+
+
+JS_AFFICHE = """e => {
+  const zone = e.closest('[role=combobox]') || e.parentElement || e;
+  const feuilles = [...zone.querySelectorAll('*')].filter(x => !x.children.length && !x.closest('[role=listbox], [role=option], [role=menu], label'));
+  return [e.value || '', ...feuilles.map(x => x.textContent || '')].map(t => t.replace(/\\s+/g, ' ').trim()).filter(Boolean);
+}"""
+
+
+def affiche(loc):
+    return set(loc.evaluate(JS_AFFICHE))
+
+
+def option_exacte(page, v):
+    for role in ("option", "menuitem", "menuitemradio"):
+        loc = page.get_by_role(role, name=v, exact=True)
+        if loc.count():
+            return loc.first
+    return page.locator(SEL_OPTIONS).filter(has_text=re.compile(r"^\s*" + re.escape(v) + r"\s*$")).first
+
+
+def lire_listes(page, champs):
+    for c in champs:
+        if not c.get("fermee") or "choix_liste" in c:
+            continue
+        c["choix_liste"] = []
+        loc = cible_loc(page, c["cibles"][0])
+        url = page.url
+        try:
+            avant = page.evaluate(JS_OPTIONS)
+            loc.click(timeout=3000)
+            page.wait_for_timeout(800)
+            ouvertes = page.evaluate(JS_OPTIONS)
+            if ouvertes != avant or loc.evaluate("e => (e.closest('[role=combobox]') || e).getAttribute('aria-expanded') === 'true'"):
+                loc.press("Escape")
+                page.wait_for_timeout(300)
+        except PWError:
+            continue
+        if page.url != url:
+            raise Finir("Un clic sur une liste déroulante a changé de page : à finir à la main")
+        c["choix_liste"] = list(dict.fromkeys(o for o in ouvertes if o not in avant and not RE_SANS_CHOIX.fullmatch(o)))[:300]
+
+
+def choisir_liste(page, loc, v):
+    if v in affiche(loc):
+        return
+    loc.click(timeout=3000)
+    page.wait_for_timeout(500)
+    option = option_exacte(page, v)
+    if not option.count():
+        if not loc.is_editable():
+            raise Echec(f"Option « {v[:60]} » introuvable dans la liste.")
+        loc.fill(v, timeout=3000)
+        page.wait_for_timeout(800)
+        option = option_exacte(page, v)
+    if option.count():
+        option.click(timeout=3000)
+        page.wait_for_timeout(300)
+
+
 def vider(page, champ, cibles):
     t = champ["type"]
     c0 = cible_loc(page, cibles[0])
-    if t == "fichier":
+    if t == "fichier" or champ.get("liste"):
         return
     if t == "case":
         if c0.is_checked():
@@ -1210,6 +1284,8 @@ def remplir(page, champ, cibles, fichiers=None, strict=False, televerser=False):
                 cible_loc(page, cibles[0]).select_option(label=v, timeout=3000)
             except PWTimeout:
                 cible_loc(page, cibles[0]).select_option(value=v, timeout=3000)
+        elif champ.get("liste"):
+            choisir_liste(page, cible_loc(page, cibles[0]), str(v))
         else:
             loc = cible_loc(page, cibles[0])
             loc.fill(indicatif(loc.input_value(timeout=3000), str(v)) if t == "tel" else str(v), timeout=3000)
@@ -1226,6 +1302,8 @@ def relire(page, champ, cibles):
     vide = v is None or v == "" or (t == "case" and v is False)
     if t == "fichier":
         ok = not champ.get("fichier") or cible_loc(page, cibles[0]).evaluate("e => e.files && e.files.length > 0")
+    elif champ.get("liste"):
+        ok = vide or str(v) in affiche(cible_loc(page, cibles[0]))
     elif vide:
         c0 = cible_loc(page, cibles[0])
         if t == "case":
@@ -1415,6 +1493,7 @@ def parcourir(d, page, ctx, r, fichiers, etat, res, captures):
     etat["portail_cle"] = (p0.scheme, etat["portail"])
     tous = []
     for n in range(1, MAX_ETAPES + 1):
+        lire_listes(page, r["champs"])
         publics, cibles = prefixer(r["champs"], n)
         fixes = reprises(publics, d.get("champs_precedents"))
         restants = [e for e in publics if e["id"] not in fixes]

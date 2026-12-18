@@ -6,7 +6,7 @@ from pathlib import Path
 SOURCE = Path(__file__).with_name("formulaire.py").read_text()
 FONCTIONS = {"job_board", "hote_dans", "domaine_site", "ouvrir_avec_repli", "origine_sure", "locataire", "portail_lie",
              "lier_portail", "choisir_compte", "hote_ok", "meme_entreprise", "verifier_hote", "fusionner"}
-CONSTANTES = ("JOB_BOARDS", "MSG_", "PORTAILS_PARTAGES", "MOTS_PORTAIL", "RE_SPONTANEE", "RE_REFUS_COOKIES", "RE_DEPLIER")
+CONSTANTES = ("JOB_BOARDS", "MSG_", "PORTAILS_PARTAGES", "MOTS_PORTAIL", "RE_SPONTANEE", "RE_REFUS_COOKIES", "RE_DEPLIER", "RE_SANS_CHOIX")
 
 
 class Finir(Exception):
@@ -41,6 +41,14 @@ garde = ns["fusionner"]([champ("email", "moi@exemple.fr"), champ("choix", "Franc
 assert [c["valeur"] for c in garde] == ["moi@exemple.fr", "France", None, None], garde
 assert ns["fusionner"]([champ("texte", "ancien")], {"x": {"valeur": "nouveau"}}, {})[0]["valeur"] == "nouveau"
 assert ns["fusionner"]([champ("texte", "ancien")], {"x": {"valeur": "", "confirme": True}}, {})[0]["valeur"] == ""
+liste = lambda actuelle, choix: {**champ("texte", actuelle), "liste": True, "choix_liste": choix}
+assert ns["fusionner"]([liste("Aucune sélection", ["M.", "Mme"])], {"x": {"valeur": None}}, {})[0]["valeur"] is None
+assert ns["fusionner"]([liste("France", ["Belgique", "France"])], {"x": {"valeur": None}}, {})[0]["valeur"] == "France"
+assert ns["fusionner"]([liste("Lyon", [])], {"x": {"valeur": None}}, {})[0]["valeur"] == "Lyon"
+assert ns["fusionner"]([liste("", ["M.", "Mme"])], {"x": {"valeur": "M."}}, {})[0]["valeur"] == "M."
+faux = ns["fusionner"]([liste("", ["M.", "Mme"])], {"x": {"valeur": "Monsieur", "confirme": True}}, {})[0]
+assert faux["valeur"] is None and faux["a_completer"] and "M., Mme" in faux["note"], faux
+assert ns["RE_SANS_CHOIX"].fullmatch("Aucune sélection") and ns["RE_SANS_CHOIX"].fullmatch("Select all") and not ns["RE_SANS_CHOIX"].fullmatch("Aucun")
 assert ns["RE_SPONTANEE"].search("CANDIDATURE SPONTANÉE") and ns["RE_SPONTANEE"].search("Candidatures spontanées")
 assert not ns["RE_SPONTANEE"].search("Toutes les offres")
 for texte in ("Poursuivre sans accepter", "Tout refuser", "Reject all", "Decline all cookies", "Accepter uniquement les cookies nécessaires"):
