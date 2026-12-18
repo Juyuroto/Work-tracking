@@ -76,12 +76,12 @@ SCHEMA = json.dumps({
 
 RE_POSTULER = re.compile(r"postuler|candidater|apply|je postule|déposer ma candidature|submit application", re.I)
 RE_CONNEXION = re.compile(r"se connecter|connexion|log ?in|sign ?in|identifier", re.I)
-RE_VALIDER_LOGIN = re.compile(r"se connecter|connexion|log ?in|sign ?in|identifier", re.I)
+RE_VALIDER_LOGIN = re.compile(r"[sm]e connecter|connexion|log ?in|sign ?in|identifier", re.I)
 RE_SUIVANT_STRICT = re.compile(r"(?:suivant|continuer|next|continue|étape suivante|etape suivante|next step|passer à l'étape suivante|enregistrer et continuer|save and continue|save & continue)", re.I)
 RE_ENVOI_MOT = re.compile(r"envoyer|postuler|soumettre|candidater|submit|send|apply|valider|terminer|finish|confirm", re.I)
 RE_CONSENT = re.compile(r"accept|consent|conditions|cgu|cgv|rgpd|gdpr|terms|privacy|confidentialit|certifie|atteste|d[ée]clare|j'ai lu|i (?:agree|certify|confirm|declare|have read)|autoris|exact", re.I)
 RE_RECAP = re.compile(r"r[ée]capitulatif|review (?:your|and|application)|v[ée]rifiez vos|check your (?:information|answers)|relisez|summary of your", re.I)
-RE_SUIVANT_LOGIN = re.compile(r"suivant|next|continuer|continue|connexion|se connecter|sign ?in|log ?in", re.I)
+RE_SUIVANT_LOGIN = re.compile(r"suivant|next|continuer|continue|connexion|[sm]e connecter|sign ?in|log ?in", re.I)
 RE_SSO = re.compile(r"google|linkedin|microsoft|apple|facebook|github|sso|france ?connect", re.I)
 RE_ID = re.compile(r"mail|user|login|ident|account|compte|courriel", re.I)
 RE_2FA = re.compile(r"code de vérification|verification code|authentification (?:à|a) deux|two-factor|2fa|one-time|code à usage unique|authenticator", re.I)
@@ -1082,7 +1082,7 @@ def capturer(page):
     for taille, pleine in essais:
         if taille:
             page.set_viewport_size({"width": taille[0], "height": taille[1]})
-        png = page.screenshot(full_page=pleine, timeout=DELAI_ETAPE)
+        png = page.screenshot(full_page=pleine, timeout=DELAI_ETAPE, mask=[page.locator("input[type=password]")])
         if len(png) <= 5 * 1024 * 1024:
             return png
     return b""
@@ -1443,6 +1443,12 @@ def executer(d, dossier, res, journal):
                 page, r = ouvrir_avec_repli(d, page, ctx, doms, etat, res)
             except Inscription as e:
                 joindre_reponses(d, e.page, fichiers, res)
+                raise
+            except Finir:
+                if mode == "preparer" and ctx.pages:
+                    etat["phase"] = "tout"
+                    capture_sure(ctx.pages[-1], captures)
+                    res["png"] = assembler(navigateur, captures)
                 raise
             res["url"] = url_offre(page.url)
             p_form = urllib.parse.urlsplit(page.url)
