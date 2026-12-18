@@ -606,8 +606,14 @@ def garde_inscription(page):
         raise Inscription(msg_inscription(hote_page(page)), page)
 
 
+def zone_de(champ, page):
+    form = champ.locator("xpath=ancestor::form[1]")
+    return form if form.count() else page
+
+
 def inscription_probable(page):
-    if page.get_by_role("button", name=RE_CREER).count():
+    champ = champ_identifiant(page)
+    if (page if champ is None else zone_de(champ, page)).get_by_role("button", name=RE_CREER).count():
         return True
     return bool(page.evaluate("cgu => [...document.querySelectorAll('input[type=checkbox]')].some(e => e.getClientRects().length && new RegExp(cgu, 'i').test([e.name, e.id, e.labels && e.labels.length ? e.labels[0].innerText : ''].join(' ')))", RE_CGU_LOGIN.pattern))
 
@@ -631,7 +637,7 @@ def connecter(page, doms, etat):
                 champ = champ_identifiant(page)
                 verifier_hote(page, dom)
                 champ.fill(identifiant, timeout=5000)
-                suite = trouver(page, RE_SUIVANT_LOGIN)
+                suite = trouver(zone_de(champ, page), RE_SUIVANT_LOGIN) or trouver(page, RE_SUIVANT_LOGIN)
                 if suite is None:
                     raise Finir("Connexion en deux étapes non reconnue : à finir à la main")
                 suite.click(timeout=5000)
@@ -653,7 +659,7 @@ def connecter(page, doms, etat):
             mdp = page.locator("input[type=password]:visible").first
             verifier_hote(page, dom)
             mdp.fill(secret, timeout=5000)
-            valider = trouver(page, RE_VALIDER_LOGIN)
+            valider = trouver(zone_de(mdp, page), RE_VALIDER_LOGIN) or trouver(page, RE_VALIDER_LOGIN)
             if valider is None:
                 raise Finir("Bouton de connexion introuvable : à finir à la main")
             valider.click(timeout=5000)
