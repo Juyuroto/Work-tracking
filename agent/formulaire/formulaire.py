@@ -682,8 +682,20 @@ def gerer_connexion(page, doms, etat):
     return True
 
 
+JS_CAPTCHA = """
+sel => [...document.querySelectorAll(sel)].some(e => {
+  if (/invisible/i.test((e.getAttribute('src') || '') + ' ' + (e.getAttribute('data-size') || ''))) return false;
+  const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+  return r.width >= 60 && r.height >= 40 && r.bottom > 0 && r.right > 0 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0';
+})
+"""
+
+
 def captcha(page):
-    return page.locator(SEL_CAPTCHA).count() > 0
+    try:
+        return page.evaluate(JS_CAPTCHA, SEL_CAPTCHA)
+    except PWError:
+        return False
 
 
 def couper(champ):
