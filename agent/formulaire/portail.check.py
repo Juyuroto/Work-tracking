@@ -1,12 +1,13 @@
 import ast
 import re
+import unicodedata
 import urllib.parse
 from pathlib import Path
 
 SOURCE = Path(__file__).with_name("formulaire.py").read_text()
 FONCTIONS = {"job_board", "hote_dans", "domaine_site", "ouvrir_avec_repli", "origine_sure", "locataire", "portail_lie",
-             "lier_portail", "choisir_compte", "hote_ok", "meme_entreprise", "verifier_hote", "fusionner"}
-CONSTANTES = ("JOB_BOARDS", "MSG_", "PORTAILS_PARTAGES", "MOTS_PORTAIL", "RE_SPONTANEE", "RE_REFUS_COOKIES", "RE_DEPLIER", "RE_SANS_CHOIX")
+             "lier_portail", "choisir_compte", "hote_ok", "meme_entreprise", "verifier_hote", "fusionner", "premier_mot"}
+CONSTANTES = ("JOB_BOARDS", "MSG_", "PORTAILS_PARTAGES", "MOTS_PORTAIL", "RE_SPONTANEE", "RE_REFUS_COOKIES", "RE_DEPLIER", "RE_SANS_CHOIX", "ATS_CHEMIN", "MOTS_VIDES")
 
 
 class Finir(Exception):
@@ -29,7 +30,7 @@ COMPTES = {"careers.acme.com": ("moi", "x"), "www.jobteaser.com": ("jt", "y")}
 noeuds = [n for n in ast.parse(SOURCE).body if (isinstance(n, ast.FunctionDef) and n.name in FONCTIONS)
           or (isinstance(n, ast.Assign) and any(getattr(t, "id", "").startswith(CONSTANTES) for t in n.targets))]
 ns = {"re": re, "urllib": urllib, "Finir": Finir, "Robot": Robot, "schema_ok": lambda p: p.scheme == "https", "hote_local": lambda u: False,
-      "premier_mot": lambda e: (e or "").lower().split()[0] if e else "", "logiciel_connu": lambda u: False, "hote_declare": lambda u, x: False,
+      "unicodedata": unicodedata, "logiciel_connu": lambda u: False, "hote_declare": lambda u, x: False,
       "compte_de": lambda dom, etat: COMPTES.get(dom), "hote_page": lambda p: urllib.parse.urlsplit(p.url).hostname or "", "url_offre": lambda u: u}
 exec(compile(ast.Module(noeuds, []), "formulaire.py", "exec"), ns)
 
@@ -86,6 +87,12 @@ offre = {"entreprise": "Acme", "spontanee": True, "url": "https://www.acme.com/"
 assert ns["origine_sure"]("https://careers.acme.com/fr/", {"offre": offre}, {"declares": []}, "")
 assert not ns["origine_sure"]("https://www.acme.com/", {"offre": offre}, {"declares": []}, "")
 assert not ns["origine_sure"]("https://www.hellowork.com/acme", {"offre": offre}, {"declares": []}, "")
+assert ns["origine_sure"]("https://jobs.lever.co/acme/88c753a2-e09d", {"offre": offre}, {"declares": []}, "")
+assert not ns["origine_sure"]("https://jobs.lever.co/autre/88c753a2-e09d", {"offre": offre}, {"declares": []}, "")
+assert not ns["origine_sure"]("https://jobs.lever.co/acmecorp/88c753a2-e09d", {"offre": offre}, {"declares": []}, "")
+assert not ns["origine_sure"]("https://jobs.lever.co/acme", {"offre": offre}, {"declares": []}, "")
+assert ns["origine_sure"]("https://jobs.lever.co/acmelabs/88c", {"offre": {**offre, "entreprise": "Acme Labs"}}, {"declares": []}, "")
+assert not ns["origine_sure"]("https://www.welcometothejungle.com/fr/companies/acme/jobs/spontaneous", {"offre": offre}, {"declares": []}, "")
 
 ouverts = []
 

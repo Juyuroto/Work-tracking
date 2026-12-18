@@ -49,6 +49,8 @@ LOGICIELS = tuple(re.compile(x) for x in (
     r"(?:[a-z0-9-]+\.)+taleo\.net", r"careers-[a-z0-9-]+\.icims\.com", r"(?:[a-z0-9-]+\.)+csod\.com",
     r"jobs\.jobvite\.com", r"jobs\.smartrecruiters\.com",
 ))
+ATS_CHEMIN = {"jobs.lever.co", "jobs.eu.lever.co", "boards.greenhouse.io", "boards.eu.greenhouse.io", "job-boards.greenhouse.io",
+              "job-boards.eu.greenhouse.io", "apply.workable.com", "jobs.ashbyhq.com"}
 PORTAILS_PARTAGES = (re.compile(r"career\d*\.successfactors\.(?:eu|com)"),)
 RE_DEPLIER = re.compile(r"(?:développer|déplier|afficher|ouvrir) toutes les sections|tout (?:développer|déplier)|expand all(?: sections)?|show all sections", re.I)
 RE_COOKIES = re.compile(r"cookie|traceur|tracker", re.I)
@@ -985,8 +987,10 @@ def msg_origine(hote):
     return f"Préparé sur {hote}, trouvé par Claude sur le web : vérifie avant d'envoyer que c'est bien le site de l'entreprise"
 
 
-def premier_mot(texte):
+def premier_mot(texte, colle=False):
     t = "".join(c for c in unicodedata.normalize("NFKD", (texte or "").lower()) if not unicodedata.combining(c))
+    if colle:
+        return "".join(re.findall(r"[a-z0-9]+", t))
     return next((m for m in re.findall(r"[a-z0-9]+", t) if len(m) >= 3 and m not in MOTS_VIDES), "")
 
 
@@ -1004,8 +1008,10 @@ def origine_sure(url, d, etat, bloquee):
     accueil = (urllib.parse.urlsplit(offre.get("url") or "").hostname or "").lower()
     if offre.get("spontanee") and not p.path.strip("/") and (not accueil or h == accueil):
         return False
-    mot = premier_mot((d.get("offre") or {}).get("entreprise"))
-    return logiciel_connu(url) or hote_declare(url, etat["declares"]) or bool(mot) and any(x.startswith(mot) for x in h.split(".")[:-1])
+    mot = premier_mot(offre.get("entreprise"))
+    segments = [x for x in p.path.lower().split("/") if x]
+    ats = h in ATS_CHEMIN and len(segments) >= (2 if offre.get("spontanee") else 1) and re.sub(r"[^a-z0-9]", "", segments[0]) in {mot, premier_mot(offre.get("entreprise"), colle=True)}
+    return logiciel_connu(url) or hote_declare(url, etat["declares"]) or bool(mot) and (any(x.startswith(mot) for x in h.split(".")[:-1]) or ats)
 
 
 def chercher_origine(d, etat, bloquee):
