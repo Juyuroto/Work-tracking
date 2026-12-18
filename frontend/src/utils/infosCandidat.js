@@ -9,6 +9,9 @@ export const OPTIONS_DISPONIBILITE = ['Disponible', 'Non disponible']
 export const OPTIONS_PERMIS = ['Permis B', 'Permis B et véhicule', 'Pas de permis']
 export const OPTIONS_MOBILITE = ['Ville seulement', 'Région', 'France entière', 'International']
 export const OPTIONS_AUTORISATION = ['Oui', 'Non']
+export const OPTIONS_CIVILITE = ['Monsieur', 'Madame', 'Autre']
+export const OPTIONS_NIVEAU_ETUDES = ['Bac', 'Bac+1', 'Bac+2', 'Bac+3', 'Bac+4', 'Bac+5', 'Bac+6 et plus']
+export const OPTIONS_HANDICAP = ['Non', 'Oui', 'Je préfère ne pas répondre']
 
 export const chiffres = (saisie, max) => String(saisie ?? '').replace(/\D/g, '').slice(0, max)
 

@@ -16,6 +16,8 @@ import {
   normaliserPretentions,
   positionCurseur,
   trouverOption,
+  OPTIONS_HANDICAP,
+  OPTIONS_NIVEAU_ETUDES,
   OPTIONS_PERMIS,
 } from './infosCandidat.js'
 
@@ -139,3 +141,7 @@ assert.deepEqual(lirePretentions('1\u202F200 € brut\u00A0/ mois'), { valeur: '
 assert.deepEqual(lireDuree('6\u00A0mois'), { valeur: '6', inconnue: '' })
 assert.deepEqual(lireDisponibilite('Disponible\u00A0à partir du 5\u202Fjanvier 2027'), { option: 'Disponible', date: '2027-01-05', inconnue: '' })
 assert.equal(ecrirePretentions('1200'), '1 200 € brut / mois')
+
+assert.equal(trouverOption('bac+5', OPTIONS_NIVEAU_ETUDES), 'Bac+5')
+assert.equal(trouverOption('je préfère ne pas répondre', OPTIONS_HANDICAP), 'Je préfère ne pas répondre')
+assert.equal(trouverOption('Bac+7', OPTIONS_NIVEAU_ETUDES), '')

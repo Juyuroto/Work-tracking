@@ -7,8 +7,11 @@ import SectionParametres from './SectionParametres'
 import useChampDiffere from './useChampDiffere'
 import {
   OPTIONS_AUTORISATION,
+  OPTIONS_CIVILITE,
   OPTIONS_DISPONIBILITE,
+  OPTIONS_HANDICAP,
   OPTIONS_MOBILITE,
+  OPTIONS_NIVEAU_ETUDES,
   OPTIONS_PERMIS,
   chiffres,
   dateValide,
@@ -51,7 +54,7 @@ function ChoixInfo({ cle, valeur, onSave, ...props }) {
   return <ChampChoix valeur={valeur} onChange={(v) => onSave(cle, v)} {...props} />
 }
 
-function ChampDate({ date, onSave }) {
+function ChampDate({ date, onSave, label, ...props }) {
   const [saisie, setSaisie] = useState(date)
 
   const changer = (e) => {
@@ -64,7 +67,7 @@ function ChampDate({ date, onSave }) {
     else if (!dateValide(saisie)) setSaisie(date)
   }
 
-  return <Field label="À partir du (facultatif)" type="date" value={saisie} onChange={changer} onBlur={quitter} />
+  return <Field label={label} type="date" value={saisie} onChange={changer} onBlur={quitter} {...props} />
 }
 
 function ChampDisponibilite({ valeur, onSave }) {
@@ -78,7 +81,7 @@ function ChampDisponibilite({ valeur, onSave }) {
         valeur={inconnue || option}
         onChange={(v) => enregistrer(ecrireDisponibilite(v))}
       />
-      {option === 'Disponible' && <ChampDate date={date} onSave={(v) => enregistrer(ecrireDisponibilite('Disponible', v))} />}
+      {option === 'Disponible' && <ChampDate label="À partir du (facultatif)" date={date} onSave={(v) => enregistrer(ecrireDisponibilite('Disponible', v))} />}
     </div>
   )
 }
@@ -97,6 +100,16 @@ export default function InfosCandidatSection({ parametres, etat, sauver }) {
       etat={etat}
     >
       <div className="infos-candidat__grille">
+        <ChoixInfo cle="civilite" label="Civilité" options={OPTIONS_CIVILITE} valeur={infos.civilite} onSave={enregistrer} />
+        <ChampDate
+          label="Date de naissance"
+          date={infos.date_naissance ?? ''}
+          onSave={(v) => enregistrer('date_naissance', v)}
+          min="1900-01-01"
+          max={new Date().toLocaleDateString('sv-SE')}
+          autoComplete="bday"
+        />
+        <ChampInfo {...commun('nationalite')} label="Nationalité" autoComplete="country-name" placeholder="Française" />
         <ChampInfo {...commun('email')} label="Adresse e-mail" type="email" autoComplete="email" />
         <ChampTel valeur={infos.telephone} onSave={enregistrer} />
         <ChampInfo {...commun('adresse')} label="Adresse" autoComplete="street-address" />
@@ -115,6 +128,7 @@ export default function InfosCandidatSection({ parametres, etat, sauver }) {
         <ChampInfo {...commun('linkedin')} label="Profil LinkedIn" type="url" autoComplete="url" />
         <ChampInfo {...commun('site')} label="Site personnel ou portfolio" type="url" autoComplete="url" />
         <ChampDisponibilite valeur={infos.disponibilite} onSave={enregistrer} />
+        <ChampInfo {...commun('preavis')} label="Préavis" placeholder="Aucun (étudiant)" />
         <ChampFormate
           cle="duree"
           valeur={infos.duree}
@@ -140,6 +154,12 @@ export default function InfosCandidatSection({ parametres, etat, sauver }) {
           unite="€ brut / mois"
           placeholder="1200"
         />
+        <ChoixInfo cle="niveau_etudes" label="Niveau d’études" options={OPTIONS_NIVEAU_ETUDES} valeur={infos.niveau_etudes} onSave={enregistrer} />
+        <ChampInfo {...commun('ecole')} label="École" />
+        <ChampInfo {...commun('formation')} label="Diplôme préparé" />
+        <ChampInfo {...commun('fin_etudes')} label="Fin des études" placeholder="Juin 2027" />
+        <ChampInfo {...commun('langues')} label="Langues" placeholder="Français (natif), Anglais (B2)" />
+        <ChampInfo {...commun('experience')} label="Expérience" placeholder="Moins d’un an" />
         <ChoixInfo
           cle="autorisation_travail"
           label="Autorisé à travailler en France"
@@ -147,6 +167,7 @@ export default function InfosCandidatSection({ parametres, etat, sauver }) {
           valeur={infos.autorisation_travail}
           onSave={enregistrer}
         />
+        <ChoixInfo cle="handicap" label="Situation de handicap (RQTH)" options={OPTIONS_HANDICAP} valeur={infos.handicap} onSave={enregistrer} />
       </div>
       <datalist id="infos-candidat-pays">
         {PAYS.map((pays) => (
