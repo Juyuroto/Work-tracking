@@ -501,16 +501,17 @@ def trouver(page, rx):
 
 
 RE_POSTULER_EXACT = re.compile(r"(?:easy )?(?:postuler|candidater|apply|je postule|déposer ma candidature|submit application)\b.{0,50}", re.I)
-RE_PAS_POSTULER = re.compile(RE_SSO.pattern + r"|filtre|filter|alerte|alert", re.I)
+RE_PAS_POSTULER = re.compile(RE_SSO.pattern + r"|indeed|filtre|filter|alerte|alert", re.I)
 
 
 def trouver_postuler(page):
     for zone in (page.locator("main, [role=dialog]"), page):
-        for role in ("button", "link"):
-            loc = zone.get_by_role(role, name=RE_POSTULER)
+        for role in ("button", "link", "tab"):
+            loc = zone.get_by_role(role, name=RE_POSTULER).or_(zone.get_by_role(role).filter(has_text=RE_POSTULER))
             for i in range(min(loc.count(), 20)):
-                nom = re.sub(r"\s+", " ", loc.nth(i).evaluate("e => e.getAttribute('aria-label') || e.innerText || e.value || ''")).strip()
-                if RE_POSTULER_EXACT.fullmatch(nom) and not RE_PAS_POSTULER.search(nom):
+                noms = loc.nth(i).evaluate("e => [e.getAttribute('aria-label'), e.innerText, e.value]")
+                noms = [re.sub(r"\s+", " ", x or "").strip() for x in noms]
+                if any(RE_POSTULER_EXACT.fullmatch(n) for n in noms) and not any(RE_PAS_POSTULER.search(n) for n in noms):
                     return loc.nth(i)
     return None
 
