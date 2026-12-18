@@ -1067,8 +1067,6 @@ def verifier_preparable(entree: dict) -> None:
 
 
 def preparer_formulaire(identifiant: str, offre: dict) -> dict:
-    if offre.get("spontanee"):
-        raise HTTPException(status_code=409, detail="Pas de formulaire pour une candidature spontanée")
     if deja_candidate(identifiant):
         raise HTTPException(status_code=409, detail=MESSAGE_DEJA_POSTULE)
     expirer_formulaires_orphelins()
@@ -1121,7 +1119,7 @@ def adresse_candidature(offre: dict) -> str:
 
 
 def declencher_formulaire(offre: dict) -> None:
-    if offre.get("spontanee") or deja_candidate(offre["id"]):
+    if deja_candidate(offre["id"]):
         return
     site = site_carriere_de(offre["url"])
     if site is not None:
@@ -1292,7 +1290,7 @@ def prendre_demande_formulaire():
                 "mode": "envoyer" if envoi else "preparer",
                 "offre_id": identifiant,
                 "jeton": entree["jeton"],
-                "offre": {c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "url", "description")},
+                "offre": {**{c: offre.get(c, "") for c in ("titre", "entreprise", "lieu", "type", "url", "description")}, "spontanee": bool(offre.get("spontanee"))},
                 "site": site_carriere_active(offre["url"]),
                 "candidat": {"nom": profil["nom"], **parametres["infos_candidat"]},
                 "lettre": lettre.get("lettre", ""),

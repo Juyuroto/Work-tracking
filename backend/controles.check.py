@@ -154,8 +154,11 @@ assert EMAIL.match("a.b+c@d.example.fr")
 assert email_ou_vide("a@" + "b" * 250 + ".fr") == "" and url_ou_vide("https://a.fr/" + "x" * 2000) == "" and url_ou_vide("https://a.fr/x") == "https://a.fr/x"
 
 stockage.modifier("offres.json", lambda o: o.append({**stockage.offre_defaut(), **offre, "id": "o2", "url": "https://x.fr/2", "notes": "", "statut": "nouvelle", "spontanee": True}))
-assert code(main.preparer_formulaire, "o2", main.trouver_offre("o2"))[0] == 409
+main.demander_lettre = lambda identifiant: None
 main.modifier_offre("o2", main.OffreModif(statut="enregistree"))
-assert "o2" not in stockage.lire("formulaires.json")
+assert stockage.lire("formulaires.json")["o2"]["statut"] == "a_preparer"
+stockage.modifier("offres.json", lambda o: o.append({**stockage.offre_defaut(), **offre, "id": "o3", "url": "https://x.fr/3", "notes": "", "statut": "nouvelle", "spontanee": True, "email": "rh@x.fr"}))
+main.modifier_offre("o3", main.OffreModif(statut="enregistree"))
+assert "o3" not in stockage.lire("formulaires.json")
 
 print("controles.check.py ok")
